@@ -1,5 +1,15 @@
 import { API_BASE_URL, fetchWithAuth, authenticatedFetch } from '../client';
-import type { Question, KnowledgePoint, GeneratedPaper, PaperSubmitResult, CreateTeacherQuestionInput, CreateKnowledgePointInput, GeneratePaperInput } from '../types';
+import type {
+  Question,
+  KnowledgePoint,
+  GeneratedPaper,
+  PaperSubmitResult,
+  CreateTeacherQuestionInput,
+  CreateKnowledgePointInput,
+  GeneratePaperInput,
+  QuestionImportRequest,
+  QuestionImportResult,
+} from '../types';
 
 export async function fetchQuestions(filters: {
   knowledgePointId?: string; subject?: string; chapter?: string;
@@ -38,6 +48,16 @@ export async function deleteTeacherQuestion(questionId: string): Promise<{ id: s
   const response = await authenticatedFetch(`${API_BASE_URL}/questions/${questionId}`, { method: 'DELETE' });
   if (!response.ok) throw new Error(`Teacher question deletion failed with ${response.status}`);
   return response.json() as Promise<{ id: string; deleted: boolean }>;
+}
+
+export async function importTeacherQuestions(input: QuestionImportRequest): Promise<QuestionImportResult> {
+  const response = await authenticatedFetch(`${API_BASE_URL}/teacher/questions/import`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error(`Teacher question import failed with ${response.status}`);
+  return response.json() as Promise<QuestionImportResult>;
 }
 
 export async function createKnowledgePoint(input: CreateKnowledgePointInput): Promise<KnowledgePoint> {

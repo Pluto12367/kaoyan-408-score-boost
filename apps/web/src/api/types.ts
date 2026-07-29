@@ -480,6 +480,25 @@ export interface CreateTeacherQuestionInput {
   expectedTimeSec?: number;
 }
 
+export interface QuestionImportError {
+  rowNumber: number;
+  field?: string;
+  message: string;
+}
+
+export interface QuestionImportRequest {
+  format: 'csv' | 'json';
+  content?: string;
+  questions?: CreateTeacherQuestionInput[];
+}
+
+export interface QuestionImportResult {
+  createdCount: number;
+  failedCount: number;
+  createdQuestions: Question[];
+  errors: QuestionImportError[];
+}
+
 export interface CreateKnowledgePointInput {
   id: string;
   subject: KnowledgePoint['subject'];
