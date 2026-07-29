@@ -1,0 +1,3 @@
+stem,options,answer,analysis,knowledgePointIds,difficulty,type,source,year,expectedTimeSec
+"Cache 命中率如何计算?","A.命中次数/总次数|B.总次数/命中次数","A","命中次数除以总访问次数。","co-cache","中等","选择题","批量导入样例",2026,90
+"进程同步中互斥信号量的作用是什么?","A.保护临界区|B.提高主频","A","互斥信号量用于保证同一时刻只有一个进程进入临界区。","os-sync","基础","选择题","批量导入样例",2026,80

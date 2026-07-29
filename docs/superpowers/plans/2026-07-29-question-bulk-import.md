@@ -4,7 +4,7 @@
 
 **Goal:** Build teacher/admin CSV and JSON bulk import for curated 408 questions with row-level validation, PostgreSQL persistence, review queue integration, and a compact teacher workspace UI.
 
-**Architecture:** Add an isolated import parser/validator under the API questions module, then expose `POST /teacher/questions/import` through the existing teacher/admin guarded controller. Reuse the existing single-question persistence path by extracting a shared `createQuestionFromValidatedInput()` method, so imported rows and manually created rows produce the same `Question` records and review items. Add a small frontend API function and teacher panel state in `App.tsx`, rendering a paste-based import panel inside `TeacherWorkspace`.
+**Architecture:** Add an isolated import parser/validator under `packages/shared`, then expose `POST /teacher/questions/import` through the existing teacher/admin guarded controller. Reuse the existing single-question persistence path so imported rows and manually created rows produce the same `Question` records and review items. Add a small frontend API function and teacher panel state in `App.tsx`, rendering a paste-based import panel inside `TeacherWorkspace`.
 
 **Tech Stack:** NestJS 10, TypeScript, Prisma 5, PostgreSQL, React 18, Vite 5, Node.js native test runner, existing npm workspaces.
 
@@ -27,7 +27,7 @@
 
 ## File Structure
 
-- Create `apps/api/src/questions/question-import.ts`: CSV parser, JSON normalizer, row validator, and result types. It must not depend on NestJS decorators or Prisma.
+- Create `packages/shared/src/questionImport.ts`: CSV parser, JSON normalizer, row validator, and result types. It must not depend on React, NestJS decorators, or Prisma.
 - Modify `apps/api/src/questions/questions.service.ts`: expose knowledge point existence checks, shared question creation, and `importQuestions()`.
 - Modify `apps/api/src/questions/questions.controller.ts`: add `POST /teacher/questions/import` under the existing teacher/admin guarded controller.
 - Modify `apps/web/src/api/types.ts`: add request/result types for bulk import.
