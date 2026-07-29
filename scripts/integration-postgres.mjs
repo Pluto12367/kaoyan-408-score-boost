@@ -134,6 +134,53 @@ async function main() {
   const filteredTeacherQuestionCatalog = await getJson(`${apiUrl}/teacher/questions?knowledgePointId=co-cache`, teacherHeaders);
   assert(filteredTeacherQuestionCatalog.length > 0 && filteredTeacherQuestionCatalog.every((question) => question.knowledgePointIds.includes('co-cache')), 'teacher question catalog should retain knowledge point filtering');
   await expectGetStatus(`${apiUrl}/dashboard/overview?userId=${registered.user.id}`, teacherHeaders, 403);
+  const bulkImportResult = await postJson(`${apiUrl}/teacher/questions/import`, {
+    format: 'json',
+    questions: [
+      {
+        stem: 'integration bulk import valid question',
+        options: ['A', 'B', 'C', 'D'],
+        answer: 'A',
+        analysis: 'bulk import should create this question',
+        knowledgePointIds: ['co-cache'],
+        difficulty: '中等',
+        type: '选择题',
+        source: 'bulk integration',
+        year: 2026,
+        expectedTimeSec: 90,
+      },
+      {
+        stem: 'integration bulk import invalid question',
+        options: ['A'],
+        answer: 'A',
+        analysis: 'invalid row should be reported without blocking valid rows',
+        knowledgePointIds: ['missing-point'],
+        difficulty: '中等',
+        type: '选择题',
+        source: 'bulk integration',
+      },
+    ],
+  }, teacherHeaders);
+  assert(bulkImportResult.createdCount === 1, 'bulk import should persist valid rows');
+  assert(bulkImportResult.failedCount >= 1, 'bulk import should report invalid rows');
+  assert(bulkImportResult.createdQuestions[0]?.stem === 'integration bulk import valid question', 'bulk import should return created questions');
+  assert(bulkImportResult.errors.some((item) => item.rowNumber === 2 && item.field === 'knowledgePointIds'), 'bulk import should retain row-level validation errors');
+  teacherQuestionsById.set(bulkImportResult.createdQuestions[0].id, bulkImportResult.createdQuestions[0]);
+  const bulkImportedCatalog = await getJson(`${apiUrl}/teacher/questions?knowledgePointId=co-cache`, teacherHeaders);
+  assert(bulkImportedCatalog.some((question) => question.id === bulkImportResult.createdQuestions[0].id), 'bulk imported questions should be visible in the teacher catalog');
+  await expectPostStatus(`${apiUrl}/teacher/questions/import`, {
+    format: 'json',
+    questions: [{
+      stem: 'student should not bulk import this question',
+      options: ['A', 'B'],
+      answer: 'A',
+      analysis: 'forbidden',
+      knowledgePointIds: ['co-cache'],
+      difficulty: '中等',
+      type: '选择题',
+      source: 'forbidden',
+    }],
+  }, 403, studentHeaders);
   const teacherQuestion = await postJson(`${apiUrl}/questions`, {
     stem: 'integration teacher protected write question',
     options: ['A', 'B', 'C', 'D'],

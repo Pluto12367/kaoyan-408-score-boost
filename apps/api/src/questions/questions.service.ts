@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
 import { Difficulty, QuestionType, type Prisma } from '@prisma/client';
-import { requireQuestionKnowledgePoint, type Question } from '@kaoyan408/shared';
+import {
+  parseQuestionImportRequest,
+  requireQuestionKnowledgePoint,
+  validateQuestionImportRows,
+  type Question,
+} from '@kaoyan408/shared';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -158,6 +163,25 @@ export class QuestionsService implements OnModuleInit {
     });
     await this.saveReviewItems();
     return question;
+  }
+
+  async importQuestions(input: unknown) {
+    const parsed = parseQuestionImportRequest(input);
+    const validation = validateQuestionImportRows(parsed.rows, (id) => this.knowledgePointIndex.has(id));
+    const createdQuestions: Question[] = [];
+
+    for (const row of validation.validRows) {
+      const { rowNumber: _rowNumber, ...questionInput } = row;
+      createdQuestions.push(await this.createQuestion(questionInput));
+    }
+
+    const errors = [...parsed.errors, ...validation.errors];
+    return {
+      createdCount: createdQuestions.length,
+      failedCount: errors.length,
+      createdQuestions,
+      errors,
+    };
   }
 
   async updateQuestion(questionId: string, input: Partial<CreateQuestionDto>) {

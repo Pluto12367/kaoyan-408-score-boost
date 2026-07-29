@@ -54,4 +54,9 @@ export class TeacherQuestionsController {
       chapter,
     });
   }
+
+  @Post('import')
+  importQuestions(@Body() input: unknown) {
+    return this.questionsService.importQuestions(input);
+  }
 }
