@@ -1,4 +1,5 @@
-import { ClipboardCheck, ClipboardList, Target } from 'lucide-react';
+import { useState } from 'react';
+import { ClipboardCheck, ClipboardList, Target, Upload } from 'lucide-react';
 import type { GeneratedPaper, PaperSubmitResult, Question, TeacherClassAnalytics } from '../../api';
 import { ModuleInlineUnavailable, ModuleResourceMeta } from '../../components/ModuleResourceState';
 import type { createInitialPaperSession } from '../../constants';
@@ -20,12 +21,16 @@ interface TeacherWorkspaceProps {
   onFilterQuestions: () => void;
   onUpdateQuestion: () => void;
   onDeleteQuestion: () => void;
+  onImportQuestions: (format: 'csv' | 'json', content: string) => void;
   onGeneratePaper: () => void;
   onStartPaperSession: () => void;
   onSubmitPaper: () => void;
 }
 
 export function TeacherWorkspace(props: TeacherWorkspaceProps) {
+  const sampleCsv = 'stem,options,answer,analysis,knowledgePointIds,difficulty,type,source,year,expectedTimeSec\n"Cache 命中率如何计算?","A.命中次数/总次数|B.总次数/命中次数","A","命中次数除以总访问次数。","co-cache","中等","选择题","批量导入样例",2026,90';
+  const [importFormat, setImportFormat] = useState<'csv' | 'json'>('csv');
+  const [importContent, setImportContent] = useState(sampleCsv);
   const questions = props.questions.data;
   const classAnalytics = props.classAnalytics.data;
   const knowledgePointCount = questions
@@ -48,6 +53,62 @@ export function TeacherWorkspace(props: TeacherWorkspaceProps) {
         </div>
       </div>
       <p className="task-status">{props.knowledgeStatus} {props.teacherStatus} {props.paperStatus}</p>
+
+      <div className="question-import-panel">
+        <div className="question-import-heading">
+          <div>
+            <p className="eyebrow">题库批量导入</p>
+            <h4>粘贴 CSV 或 JSON，一次录入多道 408 题目</h4>
+          </div>
+          <div className="segmented-control" aria-label="导入格式">
+            <button
+              type="button"
+              className={importFormat === 'csv' ? 'active' : ''}
+              onClick={() => {
+                setImportFormat('csv');
+                setImportContent(sampleCsv);
+              }}
+            >
+              CSV
+            </button>
+            <button
+              type="button"
+              className={importFormat === 'json' ? 'active' : ''}
+              onClick={() => {
+                setImportFormat('json');
+                setImportContent(JSON.stringify({
+                  questions: [{
+                    stem: '进程同步中互斥信号量的作用是什么?',
+                    options: ['A.保护临界区', 'B.提高主频'],
+                    answer: 'A',
+                    analysis: '互斥信号量用于保证同一时刻只有一个进程进入临界区。',
+                    knowledgePointIds: ['os-sync'],
+                    difficulty: '基础',
+                    type: '选择题',
+                    source: '批量导入样例',
+                    year: 2026,
+                    expectedTimeSec: 80,
+                  }],
+                }, null, 2));
+              }}
+            >
+              JSON
+            </button>
+          </div>
+        </div>
+        <textarea
+          value={importContent}
+          onChange={(event) => setImportContent(event.target.value)}
+          spellCheck={false}
+          aria-label="批量导入题目内容"
+        />
+        <div className="question-import-actions">
+          <span>字段：stem、options、answer、analysis、knowledgePointIds、difficulty、type、source、year、expectedTimeSec</span>
+          <button type="button" className="primary-action" onClick={() => props.onImportQuestions(importFormat, importContent)}>
+            <Upload size={18} /> 导入题目
+          </button>
+        </div>
+      </div>
 
       {questions ? (
         <>

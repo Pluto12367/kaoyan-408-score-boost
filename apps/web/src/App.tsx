@@ -42,6 +42,7 @@ import {
   fetchQuestions,
   fetchStageAssessment,
   generatePaper,
+  importTeacherQuestions,
   prepareExamPaper,
   requestAiFollowUp,
   requestTutorReply,
@@ -536,6 +537,46 @@ export function App() {
       setTeacherStatus(`已新增 ${created.id}，当前题库共 ${nextQuestions.length} 题。`);
     } catch {
       setTeacherStatus('题目录入失败，请检查题干、选项、答案和知识点绑定。');
+      setApiState(isMockAllowed() ? 'mock' : 'error');
+    }
+  }
+
+  async function handleImportTeacherQuestions(format: 'csv' | 'json', content: string) {
+    if (!content.trim()) {
+      setTeacherStatus('请先粘贴要导入的题目内容。');
+      return;
+    }
+
+    setTeacherStatus('正在校验并导入题目...');
+
+    if (isStaticDemoMode()) {
+      const estimatedRows = format === 'csv'
+        ? Math.max(0, content.trim().split(/\r?\n/).filter(Boolean).length - 1)
+        : 1;
+      const mockQuestion = {
+        ...currentQuestion,
+        id: `q-import-${Date.now()}`,
+        stem: `批量导入演示题：${currentQuestion.stem}`,
+        source: '批量导入演示',
+        year: 2026,
+      };
+      setTeacherQuestionList([mockQuestion, ...teacherQuestionList]);
+      setApiState('mock');
+      setTeacherStatus(`静态演示已读取约 ${estimatedRows || 1} 行，并加入 1 道样例题；连接后端后会逐行返回真实导入结果。`);
+      return;
+    }
+
+    try {
+      const payload = format === 'csv'
+        ? { format, content }
+        : { format, questions: JSON.parse(content).questions ?? JSON.parse(content) };
+      const result = await importTeacherQuestions(payload);
+      const nextQuestions = await fetchQuestions();
+      setTeacherQuestionList(nextQuestions);
+      setApiState('connected');
+      setTeacherStatus(`已导入 ${result.createdCount} 道题，${result.failedCount} 条校验问题；当前题库 ${nextQuestions.length} 道。`);
+    } catch {
+      setTeacherStatus('批量导入失败，请检查 JSON/CSV 格式、知识点 ID、题型和难度。');
       setApiState(isMockAllowed() ? 'mock' : 'error');
     }
   }
@@ -1056,6 +1097,7 @@ paperId: paper.id,
             onFilterQuestions={handleFilterTeacherQuestions}
             onUpdateQuestion={handleUpdateTeacherQuestion}
             onDeleteQuestion={handleDeleteTeacherQuestion}
+            onImportQuestions={handleImportTeacherQuestions}
             onGeneratePaper={handleGeneratePaper}
             onStartPaperSession={handleStartPaperSession}
             onSubmitPaper={handleSubmitPaper}

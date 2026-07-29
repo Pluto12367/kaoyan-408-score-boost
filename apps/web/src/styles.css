@@ -1196,6 +1196,80 @@ button {
   font-size: 14px;
 }
 
+.question-import-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.question-import-heading,
+.question-import-actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.question-import-heading h4,
+.question-import-heading p {
+  margin: 0;
+}
+
+.segmented-control {
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  display: inline-flex;
+  padding: 3px;
+}
+
+.segmented-control button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  font-weight: 700;
+  min-width: 56px;
+  padding: 7px 10px;
+}
+
+.segmented-control button.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.question-import-panel textarea {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  min-height: 150px;
+  padding: 12px;
+  resize: vertical;
+  width: 100%;
+}
+
+.question-import-panel textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  outline: none;
+}
+
+.question-import-actions span {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .class-analytics-panel {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -2599,6 +2673,8 @@ button {
   }
 
   .class-analytics-heading,
+  .question-import-heading,
+  .question-import-actions,
   .subject-weakness-list article div {
     display: grid;
   }
