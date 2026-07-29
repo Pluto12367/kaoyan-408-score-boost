@@ -493,9 +493,9 @@ export interface QuestionImportRequest {
 }
 
 export interface QuestionImportResult {
-  createdCount: number;
+  importedCount: number;
   failedCount: number;
-  createdQuestions: Question[];
+  importedQuestions: Question[];
   errors: QuestionImportError[];
 }
 

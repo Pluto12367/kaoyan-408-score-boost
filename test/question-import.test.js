@@ -1,5 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
 import {
   parseQuestionImportRequest,
   validateQuestionImportRows,
@@ -94,4 +95,22 @@ test('rejects more than 200 import rows before row validation', () => {
   assert.equal(result.rows.length, 0);
   assert.equal(result.errors[0].rowNumber, 0);
   assert.match(result.errors[0].message, /IMPORT_LIMIT_EXCEEDED:200/);
+});
+
+test('backend and frontend use the documented import result contract keys', () => {
+  const serviceSource = readFileSync('apps/api/src/questions/questions.service.ts', 'utf8');
+  const webTypeSource = readFileSync('apps/web/src/api/types.ts', 'utf8');
+
+  assert.match(serviceSource, /importedCount/);
+  assert.match(serviceSource, /importedQuestions/);
+  assert.doesNotMatch(serviceSource, /createdCount: createdQuestions\.length/);
+  assert.match(webTypeSource, /importedCount: number/);
+  assert.match(webTypeSource, /importedQuestions: Question\[\]/);
+});
+
+test('backend rejects request-level import parse failures with bad request', () => {
+  const serviceSource = readFileSync('apps/api/src/questions/questions.service.ts', 'utf8');
+
+  assert.match(serviceSource, /isRequestLevelImportError/);
+  assert.match(serviceSource, /throw new BadRequestException\(\{ errors: parsed\.errors \}\)/);
 });

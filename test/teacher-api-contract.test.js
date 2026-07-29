@@ -8,3 +8,11 @@ test('teacher API client exposes the bulk question import endpoint', () => {
   assert.match(source, /export async function importTeacherQuestions/);
   assert.match(source, /\/teacher\/questions\/import/);
 });
+
+test('teacher workspace renders question import row-level errors', () => {
+  const source = readFileSync('apps/web/src/features/teacher/TeacherWorkspace.tsx', 'utf8');
+
+  assert.match(source, /importResult/);
+  assert.match(source, /importResult\.errors/);
+  assert.match(source, /question-import-errors/);
+});

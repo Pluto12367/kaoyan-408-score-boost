@@ -167,19 +167,23 @@ export class QuestionsService implements OnModuleInit {
 
   async importQuestions(input: unknown) {
     const parsed = parseQuestionImportRequest(input);
+    if (parsed.errors.some(isRequestLevelImportError)) {
+      throw new BadRequestException({ errors: parsed.errors });
+    }
+
     const validation = validateQuestionImportRows(parsed.rows, (id) => this.knowledgePointIndex.has(id));
-    const createdQuestions: Question[] = [];
+    const importedQuestions: Question[] = [];
 
     for (const row of validation.validRows) {
       const { rowNumber: _rowNumber, ...questionInput } = row;
-      createdQuestions.push(await this.createQuestion(questionInput));
+      importedQuestions.push(await this.createQuestion(questionInput));
     }
 
     const errors = [...parsed.errors, ...validation.errors];
     return {
-      createdCount: createdQuestions.length,
+      importedCount: importedQuestions.length,
       failedCount: errors.length,
-      createdQuestions,
+      importedQuestions,
       errors,
     };
   }
@@ -300,6 +304,15 @@ export class QuestionsService implements OnModuleInit {
       update: { value },
     });
   }
+}
+
+function isRequestLevelImportError(error: { message: string }) {
+  return [
+    'IMPORT_FORMAT_REQUIRED',
+    'IMPORT_CONTENT_REQUIRED',
+    'CSV_REQUIRES_HEADER_AND_ROWS',
+    'JSON_QUESTIONS_ARRAY_REQUIRED',
+  ].includes(error.message) || error.message.startsWith('IMPORT_LIMIT_EXCEEDED:');
 }
 
 function nextQuestionId(questions: Question[]) {

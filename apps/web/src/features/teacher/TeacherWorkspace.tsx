@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ClipboardCheck, ClipboardList, Target, Upload } from 'lucide-react';
-import type { GeneratedPaper, PaperSubmitResult, Question, TeacherClassAnalytics } from '../../api';
+import type { GeneratedPaper, PaperSubmitResult, Question, QuestionImportResult, TeacherClassAnalytics } from '../../api';
 import { ModuleInlineUnavailable, ModuleResourceMeta } from '../../components/ModuleResourceState';
 import type { createInitialPaperSession } from '../../constants';
 import type { ModuleResource } from '../../hooks/moduleResource';
@@ -11,6 +11,7 @@ interface TeacherWorkspaceProps {
   latestPaper: GeneratedPaper | null;
   paperSession: ReturnType<typeof createInitialPaperSession> | null;
   paperResult: PaperSubmitResult | null;
+  importResult: QuestionImportResult | null;
   knowledgeStatus: string;
   teacherStatus: string;
   paperStatus: string;
@@ -108,6 +109,20 @@ export function TeacherWorkspace(props: TeacherWorkspaceProps) {
             <Upload size={18} /> 导入题目
           </button>
         </div>
+        {props.importResult ? (
+          <div className="question-import-result">
+            <strong>成功 {props.importResult.importedCount} 题，校验问题 {props.importResult.failedCount} 条</strong>
+            {props.importResult.errors.length ? (
+              <div className="question-import-errors">
+                {props.importResult.errors.slice(0, 8).map((error) => (
+                  <span key={`${error.rowNumber}-${error.field ?? 'row'}-${error.message}`}>
+                    第 {error.rowNumber} 行{error.field ? ` · ${error.field}` : ''}：{error.message}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {questions ? (

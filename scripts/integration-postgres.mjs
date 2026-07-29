@@ -161,13 +161,13 @@ async function main() {
       },
     ],
   }, teacherHeaders);
-  assert(bulkImportResult.createdCount === 1, 'bulk import should persist valid rows');
+  assert(bulkImportResult.importedCount === 1, 'bulk import should persist valid rows');
   assert(bulkImportResult.failedCount >= 1, 'bulk import should report invalid rows');
-  assert(bulkImportResult.createdQuestions[0]?.stem === 'integration bulk import valid question', 'bulk import should return created questions');
+  assert(bulkImportResult.importedQuestions[0]?.stem === 'integration bulk import valid question', 'bulk import should return imported questions');
   assert(bulkImportResult.errors.some((item) => item.rowNumber === 2 && item.field === 'knowledgePointIds'), 'bulk import should retain row-level validation errors');
-  teacherQuestionsById.set(bulkImportResult.createdQuestions[0].id, bulkImportResult.createdQuestions[0]);
+  teacherQuestionsById.set(bulkImportResult.importedQuestions[0].id, bulkImportResult.importedQuestions[0]);
   const bulkImportedCatalog = await getJson(`${apiUrl}/teacher/questions?knowledgePointId=co-cache`, teacherHeaders);
-  assert(bulkImportedCatalog.some((question) => question.id === bulkImportResult.createdQuestions[0].id), 'bulk imported questions should be visible in the teacher catalog');
+  assert(bulkImportedCatalog.some((question) => question.id === bulkImportResult.importedQuestions[0].id), 'bulk imported questions should be visible in the teacher catalog');
   await expectPostStatus(`${apiUrl}/teacher/questions/import`, {
     format: 'json',
     questions: [{

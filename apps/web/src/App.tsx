@@ -59,6 +59,7 @@ import {
   type PaperSubmitResult,
   type PrepareExamPaperInput,
   type PracticeSetResult,
+  type QuestionImportResult,
   type StageAssessmentResult,
   type TutorReply,
 } from './api';
@@ -136,6 +137,7 @@ export function App() {
   const [paperStatus, setPaperStatus] = useState('教师可以按知识点生成专项卷、阶段卷或模拟卷。');
   const [latestPaper, setLatestPaper] = useState<GeneratedPaper | null>(null);
   const [paperResult, setPaperResult] = useState<PaperSubmitResult | null>(() => isMockAllowed() ? createMockPaperSubmitResult() : null);
+  const [questionImportResult, setQuestionImportResult] = useState<QuestionImportResult | null>(null);
   const [paperSession, setPaperSession] = useState<PaperSubmitResult['examSession'] | null>(null);
   const [learningSessionType, setLearningSessionType] = useState<SessionView['type'] | null>(null);
   const [examReportSessionId, setExamReportSessionId] = useState<string | null>(null);
@@ -547,6 +549,7 @@ export function App() {
       return;
     }
 
+    setQuestionImportResult(null);
     setTeacherStatus('正在校验并导入题目...');
 
     if (isStaticDemoMode()) {
@@ -561,20 +564,28 @@ export function App() {
         year: 2026,
       };
       setTeacherQuestionList([mockQuestion, ...teacherQuestionList]);
+      setQuestionImportResult({
+        importedCount: 1,
+        failedCount: 0,
+        importedQuestions: [mockQuestion],
+        errors: [],
+      });
       setApiState('mock');
       setTeacherStatus(`静态演示已读取约 ${estimatedRows || 1} 行，并加入 1 道样例题；连接后端后会逐行返回真实导入结果。`);
       return;
     }
 
     try {
+      const parsedJson = format === 'json' ? JSON.parse(content) : null;
       const payload = format === 'csv'
         ? { format, content }
-        : { format, questions: JSON.parse(content).questions ?? JSON.parse(content) };
+        : { format, questions: parsedJson.questions ?? parsedJson };
       const result = await importTeacherQuestions(payload);
       const nextQuestions = await fetchQuestions();
       setTeacherQuestionList(nextQuestions);
+      setQuestionImportResult(result);
       setApiState('connected');
-      setTeacherStatus(`已导入 ${result.createdCount} 道题，${result.failedCount} 条校验问题；当前题库 ${nextQuestions.length} 道。`);
+      setTeacherStatus(`已导入 ${result.importedCount} 道题，${result.failedCount} 条校验问题；当前题库 ${nextQuestions.length} 道。`);
     } catch {
       setTeacherStatus('批量导入失败，请检查 JSON/CSV 格式、知识点 ID、题型和难度。');
       setApiState(isMockAllowed() ? 'mock' : 'error');
@@ -1087,6 +1098,7 @@ paperId: paper.id,
             latestPaper={latestPaper}
             paperSession={paperSession}
             paperResult={paperResult}
+            importResult={questionImportResult}
             knowledgeStatus={knowledgeStatus}
             teacherStatus={teacherStatus}
             paperStatus={paperStatus}

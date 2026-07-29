@@ -1270,6 +1270,34 @@ button {
   line-height: 1.5;
 }
 
+.question-import-result {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 6px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.question-import-result strong {
+  color: #0f172a;
+}
+
+.question-import-errors {
+  display: grid;
+  gap: 6px;
+}
+
+.question-import-errors span {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 6px;
+  color: #9a3412;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 7px 9px;
+}
+
 .class-analytics-panel {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
