@@ -1,0 +1,14 @@
+# 408 AI 服务（backend-python）依赖 —— 与 pyproject.toml [project.dependencies] 保持一致
+# 安装：python -m venv .venv && .venv/Scripts/python.exe -m pip install -r requirements.txt
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+sqlalchemy[asyncio]>=2.0.36
+asyncpg>=0.30
+redis>=5.2
+httpx>=0.28
+# dev / test
+pytest>=8.3
+pytest-asyncio>=0.24
+ruff>=0.8
