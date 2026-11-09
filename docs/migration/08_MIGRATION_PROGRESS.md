@@ -10,7 +10,7 @@
 | 1 全面审计 | **DONE** | 2026-11-10 | 01/02/03/04 文档；4 路代码调研 + path:line 实证 |
 | 2 目标架构设计 | **DONE** | 2026-11-10 | 05/06/07 文档（Design Gate 产物；Owner 任务书即批准依据） |
 | 3 Python 工程 | **DONE** | 2026-11-10 | backend-python 落地 + 22 测试 + 实启动验证 |
-| 4 AI 模块（P0-P3） | NOT STARTED | — | 依赖 Owner 提供 AI_API_KEY 才能做真实模型验证；可先做 Mock 测试 |
+| 4 AI 模块（P0-P3） | **P0 DONE**（2026-11-10）；P1-P3 未开始 | — | 真实模型验证需 AI_API_KEY（UNVERIFIED）；Mock 路径已全覆盖 |
 | 5 算法 Shadow 对照 | NOT STARTED | — | 对照测试集提取计划见 03 文档 §4 |
 | 6 服务间集成 | NOT STARTED | — | 需触碰 NestJS 侧（新模块）→ 单独任务 + Owner 批准 |
 | 7 自动化测试完善 | PARTIAL | 2026-11-10 | Python 侧 22 项已跑；契约/并发/安全测试随阶段 4-6 扩展 |
@@ -63,8 +63,27 @@
 2. **新表需求**（远期：模型调用日志/检索评测表）= RULE-14 Owner Gate，未申请。
 3. **NestJS→Python 调用模块**（阶段 6）触碰 Node 侧 → 届时按任务单独立项。
 
+## 阶段 4-P0 交付明细（2026-11-10）
+
+- `app/ai/`：`base.py`（ChatMessage/Usage/ChatResult/compute_cost/ModelProvider 协议）、
+  `deepseek.py`（OpenAI 兼容客户端：指数退避+抖动，仅重试 timeout/network/429/5xx，429 遵循
+  Retry-After，auth 不重试）、`mock.py`（显式 Mock，AI_PROVIDER=mock 才启用）、
+  `errors.py`（六类错误分类）、`service.py`（工厂，未配置返回 None → 503）。
+- `app/api/v1/ai.py`：`POST /api/v1/ai/chat/completions`——SERVICE_TOKEN 认证
+  （未配置 503 / 错误 401）、AI 未配置 503、上游错误 502（details.kind）。
+- `app/schemas/ai.py` 请求契约；`config.py` 新增 ai_provider/重试/单价配置。
+- 用量=OBSERVED（缺失 null）；costUsd 仅双侧单价齐备时 DERIVED，否则 null（RULE-06）。
+
+验证（OBSERVED）：
+
+- TDD：RED（`ModuleNotFoundError: app.ai`）→ GREEN，**pytest 39 passed**（22 旧 + 17 新），ruff 0 错误。
+- 实启动（AI_PROVIDER=mock + SERVICE_TOKEN）：正路径 200 信封（provider=mock、usage/cost null）、
+  错误 token 401、无 token 401、空 messages 422。
+- 真实 DeepSeek 调用：**UNVERIFIED**（等待 AI_API_KEY；Mock 路径不替代真实验证）。
+
 ## 下一步（按序）
 
-1. M4-P0：`app/ai/` provider 抽象（httpx、超时/重试/错误分类、token 用量日志、Mock provider 测试）。
-2. M5 前置：从 `packages/shared` 提取 mastery/classifyAction/composeDailyPlan/FSRS 固定输入测试集。
-3. M6 设计确认：SERVICE_TOKEN 认证实现（Python 侧先行，NestJS 侧另立任务）。
+1. **M4-P1 RAG v2 + 评测 harness**（面试价值最高）：pgvector / 混合检索 / rerank / 引用；
+   从真题库提取 ~100 条金标准集 → hit@5 / MRR / 忠实度。
+2. M4-P2 Coach（依赖 P0+P1）；M4-P3 Agent 工程化（LangGraph + SSE + 人工确认门）。
+3. Owner 事项：AI_API_KEY 配置后补真实调用验证。

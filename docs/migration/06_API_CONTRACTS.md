@@ -36,12 +36,32 @@
   未处理异常 → 500 信封且**不泄漏内部细节**（有测试钉死）。
 - 每个响应带 `X-Request-ID`（透传上游或生成 uuid4），日志自动携带。
 
-## 3. 规划端点（阶段 4-6，实现前不得依赖）
+## 3. 端点清单
+
+### 3.1 已实现（阶段 3 + 4-P0）
+
+| 端点 | 认证 | 说明 |
+|---|---|---|
+| GET /health | 无 | liveness |
+| GET /api/v1/health | 无 | readiness（依赖三态） |
+| GET /api/v1/info | 无 | 版本 + 布尔 flags |
+| POST /api/v1/ai/chat/completions | Bearer SERVICE_TOKEN | 模型代理（P0） |
+
+**POST /api/v1/ai/chat/completions 契约**（实现：`backend-python/app/api/v1/ai.py`）：
+
+- 请求：`{messages: [{role: system|user|assistant, content}](≥1), temperature?(0-2), maxTokens?(≥1)}`。
+- 成功 `data`：`{content, provider, model, finishReason, usage: {promptTokens, completionTokens, totalTokens}|null, costUsd: number|null, latencyMs}`。
+- 语义：`usage` 为 OBSERVED（上游缺失=null）；`costUsd` 仅双侧单价配置时为 DERIVED，否则 null（不伪造 0）。
+- 失败：`SERVICE_TOKEN` 未配置 → 503 `not_configured`；token 错误 → 401 `invalid_service_token`；
+  AI 未配置 → 503 `not_configured`；上游模型错误 → 502 `model_error`（details.kind: timeout/network/
+  rate_limited/http/auth/invalid_response）；校验失败 → 422。
+- 重试策略（provider 内部）：指数退避+抖动，仅 timeout/network/429/5xx，429 遵循 Retry-After。
+
+### 3.2 规划（实现前不得依赖）
 
 | 端点 | 阶段 | 说明 |
 |---|---|---|
-| POST /api/v1/ai/chat/completions（内部代理） | M4-P0 | 统一模型客户端：超时/重试/用量日志 |
-| POST /api/v1/rag/search | M4-P1 | 混合检索 + 引用来源 |
+| POST /api/v1/rag/search | M4-P1 | 混合检索 + 引用来源 + 评测指标 |
 | POST /api/v1/coach/explain | M4-P2 | 错题解释/学习建议（RAG 增强） |
 | POST /api/v1/agent/run | M4-P3 | 受控工具工作流 + 审计日志 |
 | GET /api/v1/mastery/shadow-compare | M5 | 算法对照（Shadow，只读比较报告） |

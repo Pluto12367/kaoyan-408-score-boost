@@ -26,7 +26,7 @@
 | 1 | 全面审计 → docs/migration 01-04（4 路代码调研 + path:line 实证） | DONE |
 | 2 | 目标架构设计 → docs/migration 05-07 | DONE |
 | 3 | Python 工程（FastAPI 骨架 + 健康检查 + 22 pytest + ruff + uvicorn 实启动 4 态验证） | DONE |
-| 4 | AI 模块迁移（P0 模型客户端 → P1 RAG → P2 Coach → P3 Agent） | PENDING（真实模型验证需 AI_API_KEY，Mock 可先行） |
+| 4 | AI 模块迁移（P0 模型客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0 DONE**（39 测试 + 实启动验证）；P1 RAG v2 + 评测 harness 为下一步；真实模型验证需 AI_API_KEY |
 | 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | PENDING |
 | 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | PENDING |
 | 7 | 自动化测试扩展（契约/并发/安全） | PENDING |
@@ -54,7 +54,8 @@
 - 分支：`feature/python-ai-service`（基于 `1cf04d34`）。
 - 已提交检查点：
   - `eefbcc66` feat(python): FastAPI AI service skeleton（阶段 3，29 文件）
-  - `9cd8ff02` docs(migration): phase 0-3 audit/design/progress（10 文件）
+  - `affcc518` docs(migration): phase 0-3 audit/design/progress（10 文件，amend 后哈希）
+  - M4-P0 模型客户端检查点（本次会话第三次提交，哈希见 `git log --oneline -3`）
 - 未推送（本地提交，等待 Owner 审查；推送需 Owner 指示）。
 - 其他工作线在途文件（.gitignore / recommendation-exposure.service.ts / current-sprint.md /
   recommendation-exposure 测试 / 各未跟踪文档）一律未触碰。

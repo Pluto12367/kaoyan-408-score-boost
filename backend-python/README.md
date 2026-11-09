@@ -40,7 +40,8 @@ cp .env.example .env          # 按需填写 DATABASE_URL / AI_API_KEY 等（.en
 
 ```
 app/
-  api/v1/     路由（health / info；后续 ai / rag / agents）
+  api/v1/     路由（health / info / ai；后续 rag / agents）
+  ai/         模型层：provider 抽象、DeepSeek 客户端（重试/超时/用量/成本）、显式 Mock
   core/       config / logging / errors / responses / request_context
   database/   SQLAlchemy 2.0 async 引擎（初始阶段只读）+ 探活
   cache/      Redis（可选预留）

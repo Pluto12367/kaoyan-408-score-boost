@@ -69,11 +69,19 @@ class Settings(BaseSettings):
     database_url: str | None = None
     redis_url: str | None = None
 
-    # ---- AI 模型（阶段 4 P0 使用）----
+    # ---- AI 模型（阶段 4 P0）----
+    # ai_provider: "auto" = 已配 key 时用真实 provider，否则 None（端点 503）；
+    #             "mock" = 显式启用 Mock（禁止静默回退 —— AGENTS §4）
+    ai_provider: Literal["auto", "mock"] = "auto"
     ai_api_base: str | None = None
     ai_api_key: str | None = None
     ai_model: str | None = None
     ai_timeout_seconds: float = 30.0
+    ai_max_retries: int = 2
+    ai_retry_backoff_seconds: float = 0.5
+    # 单价（USD / 1M tokens）：双侧齐备才派生成本，否则 cost=None（UNAVAILABLE）
+    ai_price_prompt_per_m: float | None = None
+    ai_price_completion_per_m: float | None = None
 
     # ---- 服务间认证（阶段 6 NestJS→Python）----
     service_token: str | None = None
