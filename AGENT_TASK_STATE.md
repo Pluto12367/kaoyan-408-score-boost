@@ -26,7 +26,7 @@
 | 1 | 全面审计 → docs/migration 01-04（4 路代码调研 + path:line 实证） | DONE |
 | 2 | 目标架构设计 → docs/migration 05-07 | DONE |
 | 3 | Python 工程（FastAPI 骨架 + 健康检查 + 22 pytest + ruff + uvicorn 实启动 4 态验证） | DONE |
-| 4 | AI 模块迁移（P0 模型客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0 DONE**（39 测试 + 实启动验证）；P1 RAG v2 + 评测 harness 为下一步；真实模型验证需 AI_API_KEY |
+| 4 | AI 模块迁移（P0 模型客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0 DONE、P1 第一迭代 DONE**（RAG 管线真实库 E2E；金标准指标待带标注语料；57 测试） |
 | 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | PENDING |
 | 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | PENDING |
 | 7 | 自动化测试扩展（契约/并发/安全） | PENDING |

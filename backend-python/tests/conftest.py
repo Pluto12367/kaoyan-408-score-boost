@@ -52,7 +52,12 @@ def build_app(**overrides):
         database = overrides["db_health"]
     if "redis_health" in overrides:
         redis = overrides["redis_health"]
-    return create_app(settings, database=database, redis=redis)
+    return create_app(
+        settings,
+        database=database,
+        redis=redis,
+        rag_service=overrides.get("rag_service"),
+    )
 
 
 @pytest.fixture

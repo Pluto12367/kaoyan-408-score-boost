@@ -10,7 +10,7 @@
 | 1 全面审计 | **DONE** | 2026-11-10 | 01/02/03/04 文档；4 路代码调研 + path:line 实证 |
 | 2 目标架构设计 | **DONE** | 2026-11-10 | 05/06/07 文档（Design Gate 产物；Owner 任务书即批准依据） |
 | 3 Python 工程 | **DONE** | 2026-11-10 | backend-python 落地 + 22 测试 + 实启动验证 |
-| 4 AI 模块（P0-P3） | **P0 DONE**（2026-11-10）；P1-P3 未开始 | — | 真实模型验证需 AI_API_KEY（UNVERIFIED）；Mock 路径已全覆盖 |
+| 4 AI 模块（P0-P3） | **P0 DONE、P1 第一迭代 DONE**（2026-11-10）；P2-P3 未开始 | — | 真实模型/embedding 验证需 key（UNVERIFIED）；Mock 与确定性路径已全覆盖 |
 | 5 算法 Shadow 对照 | NOT STARTED | — | 对照测试集提取计划见 03 文档 §4 |
 | 6 服务间集成 | NOT STARTED | — | 需触碰 NestJS 侧（新模块）→ 单独任务 + Owner 批准 |
 | 7 自动化测试完善 | PARTIAL | 2026-11-10 | Python 侧 22 项已跑；契约/并发/安全测试随阶段 4-6 扩展 |
@@ -81,9 +81,28 @@
   错误 token 401、无 token 401、空 messages 422。
 - 真实 DeepSeek 调用：**UNVERIFIED**（等待 AI_API_KEY；Mock 路径不替代真实验证）。
 
+## 阶段 4-P1 第一迭代交付（2026-11-10）
+
+- `app/rag/`：`embedding.py`（**DeterministicEmbedder 与 NestJS local-deterministic-v1 逐位 parity**，
+  node -e 跨语言锚点钉死；发现并镜像 TS 上游 quirk——英文单词不产出 token/零向量，改进建议已单列
+  不混入迁移）、`store.py`（暴力余弦 VectorIndex + BM25Index）、`service.py`（混合融合 0.7/0.3 +
+  按节点聚合 + 引用明细 + TTL 重建）、`corpus_loader.py`（只读三表加载 + 金标准集提取）、
+  `metrics.py`（hit@k / MRR / evaluate，样本<30 显式 insufficient_data）。
+- 端点 `POST /api/v1/rag/search`（SERVICE_TOKEN 认证）；`scripts/eval_rag.py` 评测 harness。
+- 上游发现登记：TS `extractNgrams` 的 `/g` 正则 quirk（embedding-provider.ts:209-241）→
+  纯英文文本 embedding 为零向量。Python 按 parity 镜像；若 Owner 批准改分词，属算法变更另立任务。
+
+验证（OBSERVED）：
+
+- pytest **57 passed**（新增 18），ruff 0 错误；parity 锚点 [96,140,154,159,219,408,494]=7 slot、1/√7。
+- 评测 harness 在真实 PostgreSQL（测试库）E2E 跑通：语料 6 chunks（1 节点+5 题）→ 索引 → 检索 → 指标。
+- 金标准集 = 0（测试库无 `QuestionKnowledgeNodeTag` 行）→ 如实输出 `insufficient_data: sample=0`；
+  **真实 hit@5/MRR 数字需在带标注语料上运行**（dev 库 846 真题有标签）——harness 已就绪，命令见脚本头。
+- 一次测试修正记录（RULE-02）：初版 parity 参考被 node 脚本截断为前 6 个 slot 造成假失败，
+  已用全量重算修正期望值（7 slot），实现未动。
+
 ## 下一步（按序）
 
-1. **M4-P1 RAG v2 + 评测 harness**（面试价值最高）：pgvector / 混合检索 / rerank / 引用；
-   从真题库提取 ~100 条金标准集 → hit@5 / MRR / 忠实度。
-2. M4-P2 Coach（依赖 P0+P1）；M4-P3 Agent 工程化（LangGraph + SSE + 人工确认门）。
-3. Owner 事项：AI_API_KEY 配置后补真实调用验证。
+1. **P1 续**：在带标注语料（dev 库）跑评测出真实数字；rerank / query 改写（对齐 NestJS V2）。
+2. M4-P2 Coach；M4-P3 Agent 工程化（LangGraph + SSE + 人工确认门）。
+3. Owner 事项：AI_API_KEY / EMBEDDING_API_KEY 配置后补真实调用验证。

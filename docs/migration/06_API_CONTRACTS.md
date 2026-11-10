@@ -46,6 +46,7 @@
 | GET /api/v1/health | 无 | readiness（依赖三态） |
 | GET /api/v1/info | 无 | 版本 + 布尔 flags |
 | POST /api/v1/ai/chat/completions | Bearer SERVICE_TOKEN | 模型代理（P0） |
+| POST /api/v1/rag/search | Bearer SERVICE_TOKEN | 混合检索（P1 第一迭代） |
 
 **POST /api/v1/ai/chat/completions 契约**（实现：`backend-python/app/api/v1/ai.py`）：
 
@@ -57,7 +58,16 @@
   rate_limited/http/auth/invalid_response）；校验失败 → 422。
 - 重试策略（provider 内部）：指数退避+抖动，仅 timeout/network/429/5xx，429 遵循 Retry-After。
 
-### 3.2 规划（实现前不得依赖）
+### 3.2 已实现（续）：POST /api/v1/rag/search（P1 第一迭代）
+
+- 请求：`{query: string(≥1), topK?: int(1-20，默认 5)}`。
+- 成功 `data`：`{results: [{nodeId, title, score, chunks: [{source, text, score}]}], embedding: {provider, dimensions}, latencyMs}`。
+- 检索：向量（cosine，local-deterministic-v1 与 NestJS 逐位 parity）+ BM25 归一融合（0.7/0.3），
+  候选 = topK×4，按节点聚合（chunk 取最高分），每 hit 附 ≤2 条引用 chunk。
+- 语料：只读 `KnowledgeNode`(isActive)/`Question`(isCurrent, ≤2000 带解析)/`QuestionKnowledgeNodeTag`，
+  进程内索引 TTL 重建（`RAG_INDEX_TTL_SECONDS` 默认 3600）。未配置 DATABASE_URL → 503。
+
+### 3.3 规划（实现前不得依赖）
 
 | 端点 | 阶段 | 说明 |
 |---|---|---|

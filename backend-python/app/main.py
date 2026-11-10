@@ -15,6 +15,7 @@ from app.core.logging import setup_logging
 from app.core.request_context import RequestIdMiddleware
 from app.core.responses import register_exception_handlers
 from app.database.session import Database
+from app.rag.service import RagService
 
 
 def create_app(
@@ -23,6 +24,7 @@ def create_app(
     database: Database | None = None,
     redis: Redis | None = None,
     model_service=None,
+    rag_service=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
@@ -47,6 +49,9 @@ def create_app(
     fastapi.state.database = database or Database(settings.database_url)
     fastapi.state.redis = redis or Redis(settings.redis_url)
     fastapi.state.model_service = model_service or build_model_service(settings)
+    fastapi.state.rag_service = rag_service or RagService(
+        settings, database=fastapi.state.database
+    )
 
     fastapi.add_middleware(RequestIdMiddleware)
     register_exception_handlers(fastapi)

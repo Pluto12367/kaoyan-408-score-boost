@@ -6,30 +6,17 @@
 
 from __future__ import annotations
 
-import secrets
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from app.ai.base import ChatMessage
 from app.ai.errors import ModelError
-from app.core.errors import ApiError, NotConfiguredError
+from app.api.v1.deps import require_service_token
+from app.core.errors import NotConfiguredError
 from app.core.responses import envelope, error_response
 from app.schemas.ai import ChatCompletionRequest
 
 router = APIRouter(prefix="/ai", tags=["ai"])
-
-
-async def require_service_token(request: Request) -> None:
-    settings = request.app.state.settings
-    if not settings.service_token:
-        raise NotConfiguredError("SERVICE_TOKEN")
-    auth = request.headers.get("authorization", "")
-    provided = auth[len("Bearer ") :] if auth.startswith("Bearer ") else ""
-    if not provided or not secrets.compare_digest(provided, settings.service_token):
-        raise ApiError(
-            "invalid service token", status_code=401, code="invalid_service_token"
-        )
 
 
 @router.post("/chat/completions", dependencies=[Depends(require_service_token)])

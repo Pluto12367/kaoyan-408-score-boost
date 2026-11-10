@@ -83,6 +83,16 @@ class Settings(BaseSettings):
     ai_price_prompt_per_m: float | None = None
     ai_price_completion_per_m: float | None = None
 
+    # ---- Embedding（RAG；未配 key → 本地确定性 embedder，语义同 NestJS）----
+    embedding_api_key: str | None = None
+    embedding_base_url: str | None = None
+    embedding_model: str | None = None
+    embedding_timeout_seconds: float = 30.0
+
+    # ---- RAG ----
+    rag_corpus_question_limit: int = 2000
+    rag_index_ttl_seconds: float = 3600.0
+
     # ---- 服务间认证（阶段 6 NestJS→Python）----
     service_token: str | None = None
 
