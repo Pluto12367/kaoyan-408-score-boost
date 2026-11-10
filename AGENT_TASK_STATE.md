@@ -28,7 +28,7 @@
 | 3 | Python 工程（FastAPI 骨架 + 健康检查 + 22 pytest + ruff + uvicorn 实启动 4 态验证） | DONE |
 | 4 | AI 模块迁移（P0 客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0-P3 第一迭代全部 DONE + 真实栈验证**（68 测试；P3 续 SSE/LangGraph 评估完成：均不引入，见 docs/migration/10） |
 | 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | **DONE（Shadow 对照 PASS）**：127 金标准案例，0 语义差异（13 ULP 平台差异已归因）；见 docs/migration/09 |
-| 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | PENDING |
+| 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | **提案已出具**（docs/migration/11，待 Owner 审批；未实施） |
 | 7 | 自动化测试扩展（契约/并发/安全） | PENDING |
 | 8 | 最终交付（09-11 文档 + 部署验证） | PENDING |
 

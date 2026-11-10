@@ -153,7 +153,8 @@
 
 ## 下一步（按序）
 
-1. M6 集成（需 Owner 批准的 NestJS 侧新任务）：NestJS→Python 调用模块 + 降级 + SSE 透传同设计。
+1. M6 集成：设计提案已出具 → `11_M6_INTEGRATION_PROPOSAL.md`（**待 Owner 审批 §11 清单**，
+   批准后另立实施任务）。
 2. Owner 可选：补 `AI_PRICE_*` 单价出成本；配 EMBEDDING_API_KEY 启用真实向量检索并复测 RAG。
 3. M7 测试扩展：契约 fuzz / 并发 / 安全。
 4. MCP server（生态加分项，Owner 批准后）。
