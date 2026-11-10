@@ -80,6 +80,15 @@
 
 ## 4. 服务间认证（阶段 6 规划，先立规则）
 
+> **M6-a 实施记录（2026-11-10）**：NestJS 侧 `apps/api/src/ai-bridge/` 已实现本节规则的
+> 调用方一侧——`AI_BACKEND=local|python` 开关（默认 local 零行为变更）、
+> `PYTHON_AI_BASE_URL`/`SERVICE_TOKEN` env（startup-validation 校验，python 模式缺失即
+> 启动报错）、Bearer 认证、X-Request-ID 透传、超时 ≤ AI_TIMEOUT_MS、重试仅 rag/search
+> ≤2 次退避、`idempotencyKey` 随请求体发送、降级矩阵（401/422 不回退；502→模板路径；
+> timeout/network/503→本地回退 `degraded:true`）。**服务端 idempotencyKey 重放去重尚未
+> 实现**（本节规则的 server 侧），属后续 Python 侧行为变更。消费点迁移与流量切换=M6-b
+> （Owner 批准）。
+
 - NestJS → Python：`Authorization: Bearer <SERVICE_TOKEN>`（共享密钥，双方从环境变量注入）。
 - 未配置 `SERVICE_TOKEN` 时，Python 的**业务**端点返回 503 `not_configured`（显式失败，不静默放行）；
   健康检查类端点（/health、/api/v1/health、/api/v1/info）不需要认证（运维可达性优先）。

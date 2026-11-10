@@ -12,6 +12,7 @@ import { RagModule } from './rag/rag.module';
 import { AgentModule } from './agent/agent.module';
 import { AiMetricsModule } from './ai-metrics/ai-metrics.module';
 import { EffectivenessModule } from './effectiveness/effectiveness.module';
+import { AiBridgeModule } from './ai-bridge/ai-bridge.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { EffectivenessModule } from './effectiveness/effectiveness.module';
     PrismaModule,
     OperationsModule,
     AiMetricsModule,
+    AiBridgeModule,
     AuthModule,
     QuestionsModule,
     StudyModule,

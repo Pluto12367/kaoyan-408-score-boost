@@ -27,6 +27,7 @@ export function validateStartupConfiguration(env: NodeJS.ProcessEnv = process.en
   warnings: string[];
   aiProvider: 'configured' | 'missing';
   embeddingProvider: 'configured' | 'missing' | 'provider-unsupported';
+  aiBackend: 'local' | 'python';
 } {
   const checks: ConfigCheck[] = [];
   const errors: string[] = [];
@@ -71,6 +72,38 @@ export function validateStartupConfiguration(env: NodeJS.ProcessEnv = process.en
     checks.push({ name: 'EMBEDDING_API_KEY', required: false, status: 'ok' });
   }
 
+  // AI bridge backend (M6-a): local = direct DeepSeek (default, zero change);
+  // python = route via the Python AI service, which requires base URL + token.
+  const aiBackendRaw = (env.AI_BACKEND ?? 'local').trim().toLowerCase();
+  const aiBackend: 'local' | 'python' = aiBackendRaw === 'python' ? 'python' : aiBackendRaw === 'local' ? 'local' : aiBackendRaw as 'local' | 'python';
+  if (aiBackendRaw !== 'local' && aiBackendRaw !== 'python') {
+    checks.push({ name: 'AI_BACKEND', required: false, status: 'invalid', detail: `must be "local" or "python", got "${aiBackendRaw}"` });
+    errors.push(`AI_BACKEND must be "local" or "python", got "${aiBackendRaw}"`);
+  } else if (aiBackend === 'python') {
+    const pythonBaseUrl = (env.PYTHON_AI_BASE_URL ?? '').trim();
+    const serviceToken = (env.SERVICE_TOKEN ?? '').trim();
+    if (!pythonBaseUrl) {
+      checks.push({ name: 'PYTHON_AI_BASE_URL', required: false, status: 'missing', detail: 'required when AI_BACKEND=python' });
+      errors.push('PYTHON_AI_BASE_URL is required when AI_BACKEND=python');
+    } else if (PLACEHOLDER_PATTERN.test(pythonBaseUrl)) {
+      checks.push({ name: 'PYTHON_AI_BASE_URL', required: false, status: 'invalid', detail: 'placeholder value detected' });
+      errors.push('PYTHON_AI_BASE_URL contains a placeholder value');
+    } else {
+      checks.push({ name: 'PYTHON_AI_BASE_URL', required: false, status: 'ok' });
+    }
+    if (!serviceToken) {
+      checks.push({ name: 'SERVICE_TOKEN', required: false, status: 'missing', detail: 'required when AI_BACKEND=python' });
+      errors.push('SERVICE_TOKEN is required when AI_BACKEND=python');
+    } else if (PLACEHOLDER_PATTERN.test(serviceToken)) {
+      checks.push({ name: 'SERVICE_TOKEN', required: false, status: 'invalid', detail: 'placeholder value detected' });
+      errors.push('SERVICE_TOKEN contains a placeholder value');
+    } else {
+      checks.push({ name: 'SERVICE_TOKEN', required: false, status: 'ok' });
+    }
+  } else {
+    checks.push({ name: 'AI_BACKEND', required: false, status: 'ok', detail: 'local DeepSeek direct (default)' });
+  }
+
   // Redistribute optional vars into checks for visibility
   for (const name of [...OPTIONAL_AI.slice(1), ...OPTIONAL_EMBEDDING.slice(1)]) {
     const value = (env[name] ?? '').trim();
@@ -84,7 +117,7 @@ export function validateStartupConfiguration(env: NodeJS.ProcessEnv = process.en
   const embeddingProvider: 'configured' | 'missing' | 'provider-unsupported' =
     embeddingKey && embeddingBase ? 'configured' : 'missing';
 
-  return { checks, errors, warnings, aiProvider, embeddingProvider };
+  return { checks, errors, warnings, aiProvider, embeddingProvider, aiBackend };
 }
 
 /**

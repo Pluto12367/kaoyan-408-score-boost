@@ -151,10 +151,44 @@
 - LangGraph：**NOT INTRODUCED**（依赖树重、无持久状态需求、Python 3.14 轮子风险）。
 - 详见 `10_P3_SSE_LANGGRAPH_EVALUATION.md`。依赖清单零改动。
 
+## 阶段 6 M6-a 交付（2026-11-10，Owner 已批准 11 文档 §11 清单 1-3）
+
+- **范围**：NestJS 侧 `ai-bridge` 模块 + `AI_BACKEND=local|python` 开关（默认 local，
+  零行为变更）+ E2E。消费点迁移（ai-tutor 等 4 处 DeepSeekClient 直连）**不在本阶段**，
+  属 M6-b 流量切换（Owner 批准 + 预发验证后才可切）。
+- **新增代码**：
+  - `apps/api/src/ai-bridge/ai-bridge-client.ts`：fetch 客户端（Bearer SERVICE_TOKEN、
+    X-Request-ID 透传/生成、AbortController 超时、信封解析、错误分类
+    timeout/network/http/invalid-response）；重试仅幂等端点（rag/search）≤2 次指数退避+抖动，
+    chat 不自动重试。
+  - `apps/api/src/ai-bridge/ai-bridge.service.ts`：降级矩阵（§11 文档 §5）——
+    timeout/network/503 → 本地 DeepSeek 回退并标 `source:"local-fallback"` + `degraded:true`；
+    **401/422 → 抛出不回退**；502 → 返回 null 走模板路径；`onFallback` 观测钩子；
+    env 工厂 `createAiBridgeFromEnv`（仿 agent-llm：local 无 key → null）。
+  - `apps/api/src/ai-bridge/ai-bridge.module.ts`：`AI_BRIDGE` provider，已注册 AppModule。
+  - `startup-validation.ts`：新增 `AI_BACKEND`（非法值→error）、python 模式下
+    `PYTHON_AI_BASE_URL`/`SERVICE_TOKEN` 缺失或占位符→error；返回值新增 `aiBackend` 字段。
+  - `test/ai-bridge.test.js`：22 测试（含 401 不回退 / degraded / 幂等 key 稳定三条拒绝路径）。
+- **Python 侧零改动**（191 passed + ruff 干净不变）。
+- **门禁（RULE-15，OBSERVED 2026-11-10）**：
+  - `npm run build:api`：PASS
+  - `npm test`：PASS（**2752/2754/0/2**，exit 0；基线 2730 + 新增 22，NEW REGRESSION=0）
+  - Python pytest：PASS（191 passed, 5 skipped）；ruff：PASS
+  - `test:integration:postgres`：**FAIL（PRE-EXISTING）**——`integration-postgres.mjs:3175`
+    review scheduler 断言，与交接文档 §6 / 账本登记一致，非本任务引入
+  - **真实栈 E2E（真实 uvicorn + 真实 HTTP）**：PASS——① 错 token → 401
+    `invalid_service_token` 显式抛出（服务端日志佐证）；② Python 不可达 → `AiBridgeError`
+    kind=network 显式失败（无本地 key 时不静默降级）；③ 真 token 小额真实模型调用 →
+    `deepseek-flash`，usage={12,32,44} OBSERVED，`costUsd=null`（未配 AI_PRICE_*，
+    RULE-06 不伪造 0），latencyMs=1134
+- **已知边界**：idempotencyKey 当前为**客户端发送 + body 稳定**（服务端去重缓存未实现，
+  06 契约 §4 仅立规则）；server-side 幂等重放属后续阶段，需 Python 侧行为变更（Owner 知情）。
+- **Owner 可选配置**（未配不影响 M6-a）：`AI_PRICE_*` 出 costUsd；`AI_BACKEND=python` +
+  `PYTHON_AI_BASE_URL` + `SERVICE_TOKEN` 启用桥接（M6-b 预发切换仍需单独批准）。
+
 ## 下一步（按序）
 
-1. M6 集成：设计提案已出具 → `11_M6_INTEGRATION_PROPOSAL.md`（**待 Owner 审批 §11 清单**，
-   批准后另立实施任务）。
+1. M6-b：预发切 `AI_BACKEND=python` + 消费点迁移（Owner 批准后实施）。
 2. Owner 可选：补 `AI_PRICE_*` 单价出成本；配 EMBEDDING_API_KEY 启用真实向量检索并复测 RAG。
 3. M7 测试扩展：契约 fuzz / 并发 / 安全。
 4. MCP server（生态加分项，Owner 批准后）。

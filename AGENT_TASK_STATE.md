@@ -28,7 +28,7 @@
 | 3 | Python 工程（FastAPI 骨架 + 健康检查 + 22 pytest + ruff + uvicorn 实启动 4 态验证） | DONE |
 | 4 | AI 模块迁移（P0 客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0-P3 第一迭代全部 DONE + 真实栈验证**（68 测试；P3 续 SSE/LangGraph 评估完成：均不引入，见 docs/migration/10） |
 | 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | **DONE（Shadow 对照 PASS）**：127 金标准案例，0 语义差异（13 ULP 平台差异已归因）；见 docs/migration/09 |
-| 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | **提案已出具**（docs/migration/11，待 Owner 审批；未实施） |
+| 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | **M6-a DONE**（Owner 已批准；ai-bridge 模块 + AI_BACKEND 开关默认 local + 22 node:test + 真实栈 E2E 三路径 PASS；见 docs/migration/08 M6-a 节。M6-b 流量切换待 Owner） |
 | 7 | 自动化测试扩展（契约/并发/安全） | PENDING |
 | 8 | 最终交付（09-11 文档 + 部署验证） | PENDING |
 
@@ -64,6 +64,10 @@
 
 - **基线链（Node 侧，OBSERVED 2026-11-10）**：`npm run build:api` PASS；`npm test` **2730/2732/0/2 exit 0**；`npm run build:web` PASS（17.62s）。详见 `docs/migration/00_BASELINE.md`。
 - Python 侧：pytest **191 passed, 5 skipped**；ruff 0 错误（OBSERVED 2026-11-10，M5 后）。
+- M6-a 后 Node 侧：`npm test` **2752/2754/0/2 exit 0**（+22 ai-bridge 测试，NEW REGRESSION=0）；
+  `build:api` PASS；`test:integration:postgres` FAIL（PRE-EXISTING `:3175`，非本任务引入）。
+- M6-a 真实栈 E2E（真实 uvicorn + 真实 HTTP）：401 错 token 显式抛出 / Python 不可达
+  network 显式失败 / 真模型调用 usage={12,32,44} OBSERVED，costUsd=null（未配单价）。
 - RAG 金标准（OBSERVED，dev 库 `kaoyan408-dev-pg` 端口 **55433**）：hit@5=0.99 / MRR=0.985
   （n=100，自检索上界，见 08 文档）。
 - M5 Shadow（OBSERVED）：127 金标准案例，108 位级一致 + 13 ULP（confidence 字段）
