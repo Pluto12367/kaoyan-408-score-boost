@@ -10,7 +10,7 @@
 | 1 全面审计 | **DONE** | 2026-11-10 | 01/02/03/04 文档；4 路代码调研 + path:line 实证 |
 | 2 目标架构设计 | **DONE** | 2026-11-10 | 05/06/07 文档（Design Gate 产物；Owner 任务书即批准依据） |
 | 3 Python 工程 | **DONE** | 2026-11-10 | backend-python 落地 + 22 测试 + 实启动验证 |
-| 4 AI 模块（P0-P3） | **P0 DONE、P1 第一迭代 DONE**（2026-11-10）；P2-P3 未开始 | — | 真实模型/embedding 验证需 key（UNVERIFIED）；Mock 与确定性路径已全覆盖 |
+| 4 AI 模块（P0-P3） | **P0-P3 第一迭代全部 DONE + 真实栈验证**（2026-11-10）；P3 续（SSE/LangGraph）未开始 | — | 见 docs/handoff/2026-11-10-python-ai-service-handoff.md |
 | 5 算法 Shadow 对照 | NOT STARTED | — | 对照测试集提取计划见 03 文档 §4 |
 | 6 服务间集成 | NOT STARTED | — | 需触碰 NestJS 侧（新模块）→ 单独任务 + Owner 批准 |
 | 7 自动化测试完善 | PARTIAL | 2026-11-10 | Python 侧 22 项已跑；契约/并发/安全测试随阶段 4-6 扩展 |

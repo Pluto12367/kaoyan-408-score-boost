@@ -47,6 +47,8 @@
 | GET /api/v1/info | 无 | 版本 + 布尔 flags |
 | POST /api/v1/ai/chat/completions | Bearer SERVICE_TOKEN | 模型代理（P0） |
 | POST /api/v1/rag/search | Bearer SERVICE_TOKEN | 混合检索（P1 第一迭代） |
+| POST /api/v1/coach/explain | Bearer SERVICE_TOKEN | 错题解释（P2） |
+| POST /api/v1/agent/run | Bearer SERVICE_TOKEN | 工作流（P3 第一迭代） |
 
 **POST /api/v1/ai/chat/completions 契约**（实现：`backend-python/app/api/v1/ai.py`）：
 
