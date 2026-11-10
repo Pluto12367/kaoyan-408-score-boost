@@ -26,8 +26,8 @@
 | 1 | 全面审计 → docs/migration 01-04（4 路代码调研 + path:line 实证） | DONE |
 | 2 | 目标架构设计 → docs/migration 05-07 | DONE |
 | 3 | Python 工程（FastAPI 骨架 + 健康检查 + 22 pytest + ruff + uvicorn 实启动 4 态验证） | DONE |
-| 4 | AI 模块迁移（P0 客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0-P3 第一迭代全部 DONE + 真实栈验证**（68 测试；P3 续 SSE/LangGraph 未开始） |
-| 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | PENDING（提取计划见 docs/migration/03 §4） |
+| 4 | AI 模块迁移（P0 客户端 → P1 RAG → P2 Coach → P3 Agent） | **P0-P3 第一迭代全部 DONE + 真实栈验证**（68 测试；P3 续 SSE/LangGraph 评估完成：均不引入，见 docs/migration/10） |
+| 5 | 算法迁移（Mastery/推荐/FSRS Shadow 对照） | **DONE（Shadow 对照 PASS）**：127 金标准案例，0 语义差异（13 ULP 平台差异已归因）；见 docs/migration/09 |
 | 6 | 服务间集成（认证、超时、降级；触碰 NestJS 侧需另立任务） | PENDING |
 | 7 | 自动化测试扩展（契约/并发/安全） | PENDING |
 | 8 | 最终交付（09-11 文档 + 部署验证） | PENDING |
@@ -63,7 +63,11 @@
 ## 8. 最近测试结果
 
 - **基线链（Node 侧，OBSERVED 2026-11-10）**：`npm run build:api` PASS；`npm test` **2730/2732/0/2 exit 0**；`npm run build:web` PASS（17.62s）。详见 `docs/migration/00_BASELINE.md`。
-- Python 侧：（待 pytest 首跑后填写）
+- Python 侧：pytest **191 passed, 5 skipped**；ruff 0 错误（OBSERVED 2026-11-10，M5 后）。
+- RAG 金标准（OBSERVED，dev 库 `kaoyan408-dev-pg` 端口 **55433**）：hit@5=0.99 / MRR=0.985
+  （n=100，自检索上界，见 08 文档）。
+- M5 Shadow（OBSERVED）：127 金标准案例，108 位级一致 + 13 ULP（confidence 字段）
+  + 0 语义失败。
 
 ## 9. 已知 Bug / 阻塞
 

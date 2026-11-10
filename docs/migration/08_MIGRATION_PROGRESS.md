@@ -114,8 +114,46 @@
 - **仍未验证**：EMBEDDING（DeepSeek 无 /embeddings 端点；需另配 provider key）；
   RAG 金标准指标（dev 库 localhost:5432 未运行 → BLOCKED，待 Owner 启动开发库）。
 
+## RAG 金标准评测（2026-11-10，dev 库真实语料）
+
+- 前置：dev 库容器 `kaoyan408-dev-pg`（宿主端口 **55433**，非交接文档所记 5432）已启动。
+  语料量级（OBSERVED，psql count）：`QuestionKnowledgeNodeTag`=2322、`Question`=1457、
+  `KnowledgeNode`=1296、当前真题带解析=846。Python 侧全程只读 SELECT。
+- 命令：`DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55433/kaoyan408
+  .venv/Scripts/python.exe -I scripts/eval_rag.py --limit 100 --top-k 5`
+- 结果（**OBSERVED**，n=100 ≥ 30，非 insufficient_data）：
+
+| 指标 | 值 | 量级类别 |
+|---|---|---|
+| hit@5 | **0.99**（99/100） | OBSERVED（确定性检索，可复算） |
+| MRR | **0.985** | OBSERVED（同上） |
+| 平均检索延迟 | 226 ms | OBSERVED |
+| 语料 chunks | 2142（节点 1296 + 题 846） | OBSERVED |
+| embedding | local-deterministic-v1 / 512 维 | —（非真实向量） |
+
+- **已知偏差（诚实披露）**：金标准题本身在语料内 → 数字是"自检索上界"，仅作相对比较基线；
+  embedding 为确定性哈希近似而非语义向量（EMBEDDING_API_KEY 未配置，UNAVAILABLE）。
+  不得将 0.99/0.985 表述为生产检索质量。
+- 门禁结论：RAG 金标准评测 **PASS**（harness 真实库 E2E，样本量充足）。
+
+## 阶段 5 M5 Shadow 对照（2026-11-10，本会话）
+
+- 金标准 fixture **127 案例**（`tests/fixtures/m5_golden.json`，由
+  `scripts/extract_m5_golden.mjs` 从重建后的 shared dist 真实输出生成）。
+- Python 影子实现 `app/mastery/`（mastery_ema / plan / fsrs，纯函数、零 I/O）。
+- 对照结果：**108 位级一致 + 13 ULP 平台差异（仅 `confidence` 字段，V8/CPython exp
+  1-ULP）+ 0 语义失败**。详见 `09_M5_SHADOW_COMPARISON.md`（设计 + 归因 + 门禁）。
+- 门禁：pytest **191 passed**（+123）/ ruff **0 错误** / packages/shared 与 Node 侧零改动。
+
+## P3 续收益评估（2026-11-10）
+
+- SSE 流式：**DEFERRED 到 M6**（无真实消费者；契约分叉需文档先行）。
+- LangGraph：**NOT INTRODUCED**（依赖树重、无持久状态需求、Python 3.14 轮子风险）。
+- 详见 `10_P3_SSE_LANGGRAPH_EVALUATION.md`。依赖清单零改动。
+
 ## 下一步（按序）
 
-1. **P1 续**：在带标注语料（dev 库启动后）跑评测出真实数字；rerank / query 改写（对齐 NestJS V2）。
-2. M4-P2 Coach；M4-P3 Agent 工程化（LangGraph + SSE + 人工确认门）。
-3. Owner 可选：补 `AI_PRICE_*` 单价出成本；配 EMBEDDING_API_KEY 启用真实向量检索。
+1. M6 集成（需 Owner 批准的 NestJS 侧新任务）：NestJS→Python 调用模块 + 降级 + SSE 透传同设计。
+2. Owner 可选：补 `AI_PRICE_*` 单价出成本；配 EMBEDDING_API_KEY 启用真实向量检索并复测 RAG。
+3. M7 测试扩展：契约 fuzz / 并发 / 安全。
+4. MCP server（生态加分项，Owner 批准后）。

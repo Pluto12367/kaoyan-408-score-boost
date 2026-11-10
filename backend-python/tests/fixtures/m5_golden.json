@@ -1,0 +1,2758 @@
+{
+  "meta": {
+    "generatedAt": "2026-11-10T00:47:29.248Z",
+    "source": "packages/shared/dist (rebuilt from src @ working tree)",
+    "nodeVersion": "v24.9.0",
+    "description": "M5 shadow comparison golden master: fixed inputs -> actual TS outputs"
+  },
+  "counts": {
+    "mastery": 44,
+    "plan": 36,
+    "fsrs": 47,
+    "total": 127
+  },
+  "cases": {
+    "mastery": [
+      {
+        "id": "updateMasteryAfterAttempt#0",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 1,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.13949999999999999,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#1",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 3,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.1593,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#2",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 5,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.17909999999999998,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#3",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 1,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.0684,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#4",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 3,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.0522,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#5",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 5,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.036,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#6",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 1,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.05425000000000001,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#7",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 3,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.061950000000000005,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#8",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 5,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.06965,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#9",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 1,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.026600000000000002,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#10",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 3,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.020300000000000006,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#11",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 5,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.014000000000000002,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#12",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0.55,
+            "accuracy": 0.6,
+            "recentAccuracy": 0.5,
+            "attempts": 10,
+            "correctCount": 6,
+            "wrongCount": 4,
+            "confidence": 0.6
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 5,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.48700000000000004,
+          "accuracy": 0.5454545454545454,
+          "recentAccuracy": 0.4,
+          "attempts": 11,
+          "correctCount": 6,
+          "wrongCount": 5,
+          "confidence": 0.6321205588285577
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#13",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0.999,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 30,
+            "correctCount": 30,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 5,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.99828,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 31,
+          "correctCount": 31,
+          "wrongCount": 0,
+          "confidence": 0.9305165487771985
+        }
+      },
+      {
+        "id": "updateMasteryAfterAttempt#14",
+        "call": "updateMasteryAfterAttempt",
+        "input": {
+          "state": {
+            "mastery": 0.001,
+            "accuracy": 0,
+            "recentAccuracy": 0,
+            "attempts": 0,
+            "correctCount": 0,
+            "wrongCount": 0,
+            "confidence": 0
+          },
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 1,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.027530000000000002,
+          "accuracy": 0,
+          "recentAccuracy": 0,
+          "attempts": 1,
+          "correctCount": 0,
+          "wrongCount": 1,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryChain#15",
+        "call": "updateMasteryChain",
+        "input": {
+          "step": 1,
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 2,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.14939999999999998,
+          "accuracy": 1,
+          "recentAccuracy": 0.2,
+          "attempts": 1,
+          "correctCount": 1,
+          "wrongCount": 0,
+          "confidence": 0.15351827510938598
+        }
+      },
+      {
+        "id": "updateMasteryChain#16",
+        "call": "updateMasteryChain",
+        "input": {
+          "step": 2,
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 4,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.29170799999999997,
+          "accuracy": 1,
+          "recentAccuracy": 0.36000000000000004,
+          "attempts": 2,
+          "correctCount": 2,
+          "wrongCount": 0,
+          "confidence": 0.22119921692859512
+        }
+      },
+      {
+        "id": "updateMasteryChain#17",
+        "call": "updateMasteryChain",
+        "input": {
+          "step": 3,
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 5,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.27520056,
+          "accuracy": 0.6666666666666666,
+          "recentAccuracy": 0.28800000000000003,
+          "attempts": 3,
+          "correctCount": 2,
+          "wrongCount": 1,
+          "confidence": 0.28346868942621073
+        }
+      },
+      {
+        "id": "updateMasteryChain#18",
+        "call": "updateMasteryChain",
+        "input": {
+          "step": 4,
+          "signal": {
+            "isCorrect": true,
+            "difficulty": 3,
+            "role": "SECONDARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.31788652079999996,
+          "accuracy": 0.75,
+          "recentAccuracy": 0.4304,
+          "attempts": 4,
+          "correctCount": 3,
+          "wrongCount": 1,
+          "confidence": 0.34075936979955623
+        }
+      },
+      {
+        "id": "updateMasteryChain#19",
+        "call": "updateMasteryChain",
+        "input": {
+          "step": 5,
+          "signal": {
+            "isCorrect": false,
+            "difficulty": 1,
+            "role": "PRIMARY"
+          }
+        },
+        "expected": {
+          "mastery": 0.329066947056,
+          "accuracy": 0.6,
+          "recentAccuracy": 0.34432,
+          "attempts": 5,
+          "correctCount": 3,
+          "wrongCount": 2,
+          "confidence": 0.3934693402873666
+        }
+      },
+      {
+        "id": "estimateRetention#20",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": null,
+          "stabilityDays": null,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.5
+      },
+      {
+        "id": "estimateRetention#21",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-09T08:00:00.000Z",
+          "stabilityDays": null,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.5
+      },
+      {
+        "id": "estimateRetention#22",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": null,
+          "stabilityDays": 5,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.5
+      },
+      {
+        "id": "estimateRetention#23",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-10T08:00:00.000Z",
+          "stabilityDays": 3,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 1
+      },
+      {
+        "id": "estimateRetention#24",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-09T20:00:00.000Z",
+          "stabilityDays": 0.5,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.6065306597126334
+      },
+      {
+        "id": "estimateRetention#25",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-06T08:00:00.000Z",
+          "stabilityDays": 3,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.26359713811572677
+      },
+      {
+        "id": "estimateRetention#26",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-11T08:00:00.000Z",
+          "stabilityDays": 3,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 1
+      },
+      {
+        "id": "estimateRetention#27",
+        "call": "estimateRetention",
+        "input": {
+          "lastReviewedAt": "2026-11-10T07:00:00.000Z",
+          "stabilityDays": 100,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 0.9995834201268338
+      },
+      {
+        "id": "updateStabilityAfterReview#28",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": null,
+          "quality": 0
+        },
+        "expected": 0.6
+      },
+      {
+        "id": "updateStabilityAfterReview#29",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": null,
+          "quality": 3
+        },
+        "expected": 1.35
+      },
+      {
+        "id": "updateStabilityAfterReview#30",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": null,
+          "quality": 5
+        },
+        "expected": 2.1
+      },
+      {
+        "id": "updateStabilityAfterReview#31",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 0.4,
+          "quality": 1
+        },
+        "expected": 0.5
+      },
+      {
+        "id": "updateStabilityAfterReview#32",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 1,
+          "quality": 0
+        },
+        "expected": 0.6
+      },
+      {
+        "id": "updateStabilityAfterReview#33",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 1,
+          "quality": 2
+        },
+        "expected": 1
+      },
+      {
+        "id": "updateStabilityAfterReview#34",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 1,
+          "quality": 4
+        },
+        "expected": 1.7
+      },
+      {
+        "id": "updateStabilityAfterReview#35",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 10,
+          "quality": 5
+        },
+        "expected": 21
+      },
+      {
+        "id": "updateStabilityAfterReview#36",
+        "call": "updateStabilityAfterReview",
+        "input": {
+          "previousStabilityDays": 7.3,
+          "quality": 3
+        },
+        "expected": 9.855
+      },
+      {
+        "id": "deriveNodeMasteryStatus#37",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0.5,
+          "attempts": 0
+        },
+        "expected": "untouched"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#38",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0.7,
+          "attempts": 1
+        },
+        "expected": "mastered"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#39",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0.699,
+          "attempts": 1
+        },
+        "expected": "review"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#40",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0.45,
+          "attempts": 3
+        },
+        "expected": "review"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#41",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0.449,
+          "attempts": 3
+        },
+        "expected": "weak"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#42",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 0,
+          "attempts": 1
+        },
+        "expected": "weak"
+      },
+      {
+        "id": "deriveNodeMasteryStatus#43",
+        "call": "deriveNodeMasteryStatus",
+        "input": {
+          "mastery": 1,
+          "attempts": 10
+        },
+        "expected": "mastered"
+      }
+    ],
+    "plan": [
+      {
+        "id": "classifyAction#0",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 2,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "WRONG_QUESTION"
+      },
+      {
+        "id": "classifyAction#1",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.1,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 5,
+            "forgetting": 0.9,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "WRONG_QUESTION"
+      },
+      {
+        "id": "classifyAction#2",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 1,
+            "forgetting": 0.55,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "REVIEW"
+      },
+      {
+        "id": "classifyAction#3",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 1,
+            "forgetting": 0.8,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "REVIEW"
+      },
+      {
+        "id": "classifyAction#4",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.44,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "LEARN"
+      },
+      {
+        "id": "classifyAction#5",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.2,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "LEARN"
+      },
+      {
+        "id": "classifyAction#6",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.699,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "PRACTICE"
+      },
+      {
+        "id": "classifyAction#7",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.5,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "PRACTICE"
+      },
+      {
+        "id": "classifyAction#8",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.7,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "PRACTICE"
+      },
+      {
+        "id": "classifyAction#9",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.75,
+            "recentAccuracy": 0.9,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "MOCK"
+      },
+      {
+        "id": "classifyAction#10",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.9,
+            "recentAccuracy": 0.95,
+            "recentWrongCount": 0,
+            "forgetting": 0,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": [],
+            "daysToExam": 0
+          },
+          "daysToExam": 0
+        },
+        "expected": "MOCK"
+      },
+      {
+        "id": "classifyAction#11",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.9,
+            "recentAccuracy": 0.95,
+            "recentWrongCount": 0,
+            "forgetting": 0,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": [],
+            "daysToExam": 46
+          },
+          "daysToExam": 46
+        },
+        "expected": "PRACTICE"
+      },
+      {
+        "id": "classifyAction#12",
+        "call": "classifyAction",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.749,
+            "recentAccuracy": 0.9,
+            "recentWrongCount": 0,
+            "forgetting": 0,
+            "retention": null,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "daysToExam": 45
+        },
+        "expected": "PRACTICE"
+      },
+      {
+        "id": "estimateMinutes#13",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "LEARN",
+          "difficulty": 3
+        },
+        "expected": 20
+      },
+      {
+        "id": "estimateMinutes#14",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "LEARN",
+          "difficulty": 4
+        },
+        "expected": 35
+      },
+      {
+        "id": "estimateMinutes#15",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "REVIEW",
+          "difficulty": 3
+        },
+        "expected": 15
+      },
+      {
+        "id": "estimateMinutes#16",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "REVIEW",
+          "difficulty": 4
+        },
+        "expected": 20
+      },
+      {
+        "id": "estimateMinutes#17",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "PRACTICE",
+          "difficulty": 3
+        },
+        "expected": 20
+      },
+      {
+        "id": "estimateMinutes#18",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "PRACTICE",
+          "difficulty": 4
+        },
+        "expected": 30
+      },
+      {
+        "id": "estimateMinutes#19",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "WRONG_QUESTION",
+          "difficulty": 3
+        },
+        "expected": 20
+      },
+      {
+        "id": "estimateMinutes#20",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "WRONG_QUESTION",
+          "difficulty": 4
+        },
+        "expected": 30
+      },
+      {
+        "id": "estimateMinutes#21",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "MOCK",
+          "difficulty": 3
+        },
+        "expected": 30
+      },
+      {
+        "id": "estimateMinutes#22",
+        "call": "estimateMinutes",
+        "input": {
+          "action": "MOCK",
+          "difficulty": 4
+        },
+        "expected": 30
+      },
+      {
+        "id": "cooldownScore#23",
+        "call": "cooldownScore",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": 0.9,
+            "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 33
+      },
+      {
+        "id": "cooldownScore#24",
+        "call": "cooldownScore",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": 0.9,
+            "lastReviewedAt": "2026-11-08T18:00:00.000Z",
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 60
+      },
+      {
+        "id": "cooldownScore#25",
+        "call": "cooldownScore",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": null,
+            "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 60
+      },
+      {
+        "id": "cooldownScore#26",
+        "call": "cooldownScore",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 0,
+            "forgetting": 0.1,
+            "retention": 0.9,
+            "lastReviewedAt": null,
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 60
+      },
+      {
+        "id": "cooldownScore#27",
+        "call": "cooldownScore",
+        "input": {
+          "candidate": {
+            "knowledgePointId": "kp-1",
+            "subject": "DS",
+            "difficulty": 3,
+            "mastery": 0.5,
+            "recentAccuracy": 0.8,
+            "recentWrongCount": 1,
+            "forgetting": 0.1,
+            "retention": 0.9,
+            "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+            "score": 60,
+            "reasonCodes": [],
+            "prerequisites": []
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": 60
+      },
+      {
+        "id": "composeDailyPlan#28",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "n1",
+              "subject": "DS",
+              "difficulty": 4,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 3,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n3",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.7,
+              "retention": 0.9,
+              "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n4",
+              "subject": "CN",
+              "difficulty": 2,
+              "mastery": 0.5,
+              "recentAccuracy": 0.6,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 65,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n5",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.8,
+              "recentAccuracy": 0.9,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n6",
+              "subject": "CN",
+              "difficulty": 5,
+              "mastery": 0.6,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.4,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 50,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n7",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.3,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 40,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n8",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.9,
+              "recentAccuracy": 0.95,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 30,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 30,
+          "daysToExam": 45,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "n2",
+            "score": 80,
+            "action": "WRONG_QUESTION",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#29",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "n1",
+              "subject": "DS",
+              "difficulty": 4,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 3,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n3",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.7,
+              "retention": 0.9,
+              "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n4",
+              "subject": "CN",
+              "difficulty": 2,
+              "mastery": 0.5,
+              "recentAccuracy": 0.6,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 65,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n5",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.8,
+              "recentAccuracy": 0.9,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n6",
+              "subject": "CN",
+              "difficulty": 5,
+              "mastery": 0.6,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.4,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 50,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n7",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.3,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 40,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n8",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.9,
+              "recentAccuracy": 0.95,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 30,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 60,
+          "daysToExam": 45,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "n1",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 35,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n4",
+            "score": 65,
+            "action": "PRACTICE",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#30",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "n1",
+              "subject": "DS",
+              "difficulty": 4,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 3,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n3",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.7,
+              "retention": 0.9,
+              "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n4",
+              "subject": "CN",
+              "difficulty": 2,
+              "mastery": 0.5,
+              "recentAccuracy": 0.6,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 65,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n5",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.8,
+              "recentAccuracy": 0.9,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n6",
+              "subject": "CN",
+              "difficulty": 5,
+              "mastery": 0.6,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.4,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 50,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n7",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.3,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 40,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n8",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.9,
+              "recentAccuracy": 0.95,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 30,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 120,
+          "daysToExam": 45,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "n1",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 35,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n2",
+            "score": 80,
+            "action": "WRONG_QUESTION",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n4",
+            "score": 65,
+            "action": "PRACTICE",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n5",
+            "score": 60,
+            "action": "MOCK",
+            "estimatedMinutes": 30,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n3",
+            "score": 39,
+            "action": "REVIEW",
+            "estimatedMinutes": 15,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#31",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "n1",
+              "subject": "DS",
+              "difficulty": 4,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 3,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n3",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.7,
+              "retention": 0.9,
+              "lastReviewedAt": "2026-11-10T06:00:00.000Z",
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n4",
+              "subject": "CN",
+              "difficulty": 2,
+              "mastery": 0.5,
+              "recentAccuracy": 0.6,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 65,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n5",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.8,
+              "recentAccuracy": 0.9,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n6",
+              "subject": "CN",
+              "difficulty": 5,
+              "mastery": 0.6,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.4,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 50,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n7",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.3,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.2,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 40,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "n8",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.9,
+              "recentAccuracy": 0.95,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 30,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 180,
+          "daysToExam": 45,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "n1",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 35,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n2",
+            "score": 80,
+            "action": "WRONG_QUESTION",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n4",
+            "score": 65,
+            "action": "PRACTICE",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n5",
+            "score": 60,
+            "action": "MOCK",
+            "estimatedMinutes": 30,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n6",
+            "score": 50,
+            "action": "PRACTICE",
+            "estimatedMinutes": 30,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n7",
+            "score": 40,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "n3",
+            "score": 39,
+            "action": "REVIEW",
+            "estimatedMinutes": 15,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#32",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "child",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": [
+                "parent"
+              ]
+            },
+            {
+              "knowledgePointId": "parent",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.3,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 40,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "other",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.6,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 120,
+          "daysToExam": 45,
+          "prerequisiteMastery": {
+            "parent": 0.3
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "other",
+            "score": 60,
+            "action": "REVIEW",
+            "estimatedMinutes": 15,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "parent",
+            "score": 40,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": [
+              "PREREQUISITE_GAP"
+            ],
+            "replacedByPrerequisiteOf": "child"
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#33",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "child",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": [
+                "parent"
+              ]
+            },
+            {
+              "knowledgePointId": "other",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.6,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 120,
+          "daysToExam": 45,
+          "prerequisiteMastery": {
+            "parent": 0.8
+          },
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "child",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "other",
+            "score": 60,
+            "action": "REVIEW",
+            "estimatedMinutes": 15,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#34",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "d1",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "d2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "d3",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.4,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "c1",
+              "subject": "CN",
+              "difficulty": 2,
+              "mastery": 0.45,
+              "recentAccuracy": 0.5,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 65,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 60,
+          "daysToExam": 45,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "d1",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "d2",
+            "score": 80,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "c1",
+            "score": 65,
+            "action": "PRACTICE",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          }
+        ]
+      },
+      {
+        "id": "composeDailyPlan#35",
+        "call": "composeDailyPlan",
+        "input": {
+          "candidates": [
+            {
+              "knowledgePointId": "l1",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 90,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "l2",
+              "subject": "DS",
+              "difficulty": 3,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 85,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "l3",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.2,
+              "recentAccuracy": 0.4,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 80,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "r1",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.5,
+              "recentAccuracy": 0.8,
+              "recentWrongCount": 0,
+              "forgetting": 0.8,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 70,
+              "reasonCodes": [],
+              "prerequisites": []
+            },
+            {
+              "knowledgePointId": "p1",
+              "subject": "CN",
+              "difficulty": 3,
+              "mastery": 0.6,
+              "recentAccuracy": 0.6,
+              "recentWrongCount": 0,
+              "forgetting": 0.1,
+              "retention": null,
+              "lastReviewedAt": null,
+              "score": 60,
+              "reasonCodes": [],
+              "prerequisites": []
+            }
+          ],
+          "availableMinutes": 180,
+          "daysToExam": 200,
+          "now": "2026-11-10T08:00:00.000Z"
+        },
+        "expected": [
+          {
+            "knowledgePointId": "l1",
+            "score": 90,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "l2",
+            "score": 85,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "l3",
+            "score": 80,
+            "action": "LEARN",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "r1",
+            "score": 70,
+            "action": "REVIEW",
+            "estimatedMinutes": 15,
+            "reasonCodes": []
+          },
+          {
+            "knowledgePointId": "p1",
+            "score": 60,
+            "action": "PRACTICE",
+            "estimatedMinutes": 20,
+            "reasonCodes": []
+          }
+        ]
+      }
+    ],
+    "fsrs": [
+      {
+        "id": "meta#0",
+        "call": "meta",
+        "input": {
+          "weights": [
+            0.4872,
+            1.4003,
+            3.7145,
+            13.8206,
+            5.1618,
+            1.2298,
+            0.8975,
+            0.031,
+            1.6474,
+            0.1367,
+            1.0461,
+            2.1072,
+            0.0793,
+            0.3246,
+            1.587,
+            0.2272,
+            2.8755
+          ],
+          "decay": -0.5,
+          "factor": 0.2345679012345679
+        },
+        "expected": {
+          "weights": [
+            0.4872,
+            1.4003,
+            3.7145,
+            13.8206,
+            5.1618,
+            1.2298,
+            0.8975,
+            0.031,
+            1.6474,
+            0.1367,
+            1.0461,
+            2.1072,
+            0.0793,
+            0.3246,
+            1.587,
+            0.2272,
+            2.8755
+          ],
+          "decay": -0.5,
+          "factor": 0.2345679012345679
+        }
+      },
+      {
+        "id": "recallProbability#1",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 0,
+          "stability": 1
+        },
+        "expected": 1
+      },
+      {
+        "id": "recallProbability#2",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 1,
+          "stability": 2
+        },
+        "expected": 0.946058996209746
+      },
+      {
+        "id": "recallProbability#3",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 3,
+          "stability": 2
+        },
+        "expected": 0.8600732686214938
+      },
+      {
+        "id": "recallProbability#4",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 0.5,
+          "stability": 0.1
+        },
+        "expected": 0.6784005252999682
+      },
+      {
+        "id": "recallProbability#5",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 10,
+          "stability": 10000
+        },
+        "expected": 0.9998827366786379
+      },
+      {
+        "id": "recallProbability#6",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 30,
+          "stability": 0.05
+        },
+        "expected": 0.11836983023520724
+      },
+      {
+        "id": "recallProbability#7",
+        "call": "recallProbability",
+        "input": {
+          "elapsedDays": 7,
+          "stability": 3.7145
+        },
+        "expected": 0.8327423038946435
+      },
+      {
+        "id": "nextInterval#8",
+        "call": "nextInterval",
+        "input": {
+          "stability": 0.1,
+          "targetRetention": 0.9
+        },
+        "expected": 1
+      },
+      {
+        "id": "nextInterval#9",
+        "call": "nextInterval",
+        "input": {
+          "stability": 1,
+          "targetRetention": 0.9
+        },
+        "expected": 1
+      },
+      {
+        "id": "nextInterval#10",
+        "call": "nextInterval",
+        "input": {
+          "stability": 2,
+          "targetRetention": 0.9
+        },
+        "expected": 2
+      },
+      {
+        "id": "nextInterval#11",
+        "call": "nextInterval",
+        "input": {
+          "stability": 3.7145,
+          "targetRetention": 0.9
+        },
+        "expected": 4
+      },
+      {
+        "id": "nextInterval#12",
+        "call": "nextInterval",
+        "input": {
+          "stability": 100,
+          "targetRetention": 0.9
+        },
+        "expected": 100
+      },
+      {
+        "id": "nextInterval#13",
+        "call": "nextInterval",
+        "input": {
+          "stability": 10000,
+          "targetRetention": 0.9
+        },
+        "expected": 10000
+      },
+      {
+        "id": "nextInterval#14",
+        "call": "nextInterval",
+        "input": {
+          "stability": 5,
+          "targetRetention": 0.8
+        },
+        "expected": 12
+      },
+      {
+        "id": "nextDifficulty#15",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 5,
+          "grade": 1
+        },
+        "expected": 6.795
+      },
+      {
+        "id": "nextDifficulty#16",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 5,
+          "grade": 2
+        },
+        "expected": 5.898
+      },
+      {
+        "id": "nextDifficulty#17",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 5,
+          "grade": 3
+        },
+        "expected": 5
+      },
+      {
+        "id": "nextDifficulty#18",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 5,
+          "grade": 4
+        },
+        "expected": 4.103
+      },
+      {
+        "id": "nextDifficulty#19",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 1,
+          "grade": 1
+        },
+        "expected": 2.795
+      },
+      {
+        "id": "nextDifficulty#20",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 10,
+          "grade": 4
+        },
+        "expected": 9.103
+      },
+      {
+        "id": "nextDifficulty#21",
+        "call": "nextDifficulty",
+        "input": {
+          "difficulty": 9.9996,
+          "grade": 4
+        },
+        "expected": 9.102
+      },
+      {
+        "id": "initialStability#22",
+        "call": "initialStability",
+        "input": {
+          "grade": 1
+        },
+        "expected": 0.4872
+      },
+      {
+        "id": "initialDifficulty#23",
+        "call": "initialDifficulty",
+        "input": {
+          "grade": 1
+        },
+        "expected": 7.621
+      },
+      {
+        "id": "initialStability#24",
+        "call": "initialStability",
+        "input": {
+          "grade": 2
+        },
+        "expected": 1.4003
+      },
+      {
+        "id": "initialDifficulty#25",
+        "call": "initialDifficulty",
+        "input": {
+          "grade": 2
+        },
+        "expected": 6.392
+      },
+      {
+        "id": "initialStability#26",
+        "call": "initialStability",
+        "input": {
+          "grade": 3
+        },
+        "expected": 3.7145
+      },
+      {
+        "id": "initialDifficulty#27",
+        "call": "initialDifficulty",
+        "input": {
+          "grade": 3
+        },
+        "expected": 5.162
+      },
+      {
+        "id": "initialStability#28",
+        "call": "initialStability",
+        "input": {
+          "grade": 4
+        },
+        "expected": 13.8206
+      },
+      {
+        "id": "initialDifficulty#29",
+        "call": "initialDifficulty",
+        "input": {
+          "grade": 4
+        },
+        "expected": 3.932
+      },
+      {
+        "id": "nextStabilityAfterRecall#30",
+        "call": "nextStabilityAfterRecall",
+        "input": {
+          "state": {
+            "stability": 2,
+            "difficulty": 8
+          },
+          "elapsedDays": 1,
+          "grade": 3,
+          "tag": "hard-correct"
+        },
+        "expected": 2.014621343265879
+      },
+      {
+        "id": "nextStabilityAfterRecall#31",
+        "call": "nextStabilityAfterRecall",
+        "input": {
+          "state": {
+            "stability": 2,
+            "difficulty": 8
+          },
+          "elapsedDays": 1,
+          "grade": 2,
+          "tag": "hard-penalty"
+        },
+        "expected": 2.0033219691900075
+      },
+      {
+        "id": "nextStabilityAfterRecall#32",
+        "call": "nextStabilityAfterRecall",
+        "input": {
+          "state": {
+            "stability": 2,
+            "difficulty": 1
+          },
+          "elapsedDays": 1,
+          "grade": 4,
+          "tag": "easy-bonus"
+        },
+        "expected": 2.1401455752034475
+      },
+      {
+        "id": "nextStabilityAfterRecall#33",
+        "call": "nextStabilityAfterRecall",
+        "input": {
+          "state": {
+            "stability": 100,
+            "difficulty": 5
+          },
+          "elapsedDays": 10,
+          "grade": 3,
+          "tag": "mature"
+        },
+        "expected": 100.0004949989003
+      },
+      {
+        "id": "nextStabilityAfterRecall#34",
+        "call": "nextStabilityAfterRecall",
+        "input": {
+          "state": {
+            "stability": 0.1,
+            "difficulty": 10
+          },
+          "elapsedDays": 0,
+          "grade": 2,
+          "tag": "floor"
+        },
+        "expected": 0.1
+      },
+      {
+        "id": "nextStabilityAfterLapse#35",
+        "call": "nextStabilityAfterLapse",
+        "input": {
+          "state": {
+            "stability": 5,
+            "difficulty": 7
+          },
+          "retrievability": 0.4,
+          "tag": "typical"
+        },
+        "expected": 3.692
+      },
+      {
+        "id": "nextStabilityAfterLapse#36",
+        "call": "nextStabilityAfterLapse",
+        "input": {
+          "state": {
+            "stability": 2,
+            "difficulty": 1
+          },
+          "retrievability": 0.9,
+          "tag": "easy-state"
+        },
+        "expected": 1.058
+      },
+      {
+        "id": "nextStabilityAfterLapse#37",
+        "call": "nextStabilityAfterLapse",
+        "input": {
+          "state": {
+            "stability": 100,
+            "difficulty": 10
+          },
+          "retrievability": 0.1,
+          "tag": "hard-state"
+        },
+        "expected": 25.434
+      },
+      {
+        "id": "nextStability#38",
+        "call": "nextStability",
+        "input": {
+          "stability": 2,
+          "difficulty": 8,
+          "elapsedDays": 1,
+          "correct": true
+        },
+        "expected": {
+          "stability": 2.014621343265879,
+          "difficulty": 8
+        }
+      },
+      {
+        "id": "nextStability#39",
+        "call": "nextStability",
+        "input": {
+          "stability": 2,
+          "difficulty": 1,
+          "elapsedDays": 1,
+          "correct": true
+        },
+        "expected": {
+          "stability": 2.0487378108862626,
+          "difficulty": 1
+        }
+      },
+      {
+        "id": "nextStability#40",
+        "call": "nextStability",
+        "input": {
+          "stability": 2,
+          "difficulty": 8,
+          "elapsedDays": 1,
+          "correct": false
+        },
+        "expected": {
+          "stability": 0.834,
+          "difficulty": 9.795
+        }
+      },
+      {
+        "id": "nextStability#41",
+        "call": "nextStability",
+        "input": {
+          "stability": 10,
+          "difficulty": 5,
+          "elapsedDays": 12,
+          "correct": false
+        },
+        "expected": {
+          "stability": 2.629,
+          "difficulty": 6.795
+        }
+      },
+      {
+        "id": "nextStability#42",
+        "call": "nextStability",
+        "input": {
+          "stability": 3.7145,
+          "difficulty": 5,
+          "elapsedDays": 2,
+          "correct": true
+        },
+        "expected": {
+          "stability": 3.7354691320182596,
+          "difficulty": 5
+        }
+      },
+      {
+        "id": "reviewPriority#43",
+        "call": "reviewPriority",
+        "input": {
+          "stability": 2,
+          "elapsedDays": 1
+        },
+        "expected": {
+          "retrievability": 0.946,
+          "urgency": 0.05,
+          "suggestedIntervalDays": 2
+        }
+      },
+      {
+        "id": "reviewPriority#44",
+        "call": "reviewPriority",
+        "input": {
+          "stability": 10,
+          "elapsedDays": 7
+        },
+        "expected": {
+          "retrievability": 0.927,
+          "urgency": 0.07,
+          "suggestedIntervalDays": 10
+        }
+      },
+      {
+        "id": "reviewPriority#45",
+        "call": "reviewPriority",
+        "input": {
+          "stability": 0.1,
+          "elapsedDays": 30
+        },
+        "expected": {
+          "retrievability": 0.118,
+          "urgency": 0.88,
+          "suggestedIntervalDays": 1
+        }
+      },
+      {
+        "id": "reviewPriority#46",
+        "call": "reviewPriority",
+        "input": {
+          "stability": 10000,
+          "elapsedDays": 100
+        },
+        "expected": {
+          "retrievability": 0.999,
+          "urgency": 0,
+          "suggestedIntervalDays": 10000
+        }
+      }
+    ]
+  }
+}
