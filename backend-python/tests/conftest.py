@@ -39,7 +39,8 @@ def make_settings(**overrides) -> Settings:
         service_token=None,
     )
     defaults.update(overrides)
-    return Settings(**defaults)
+    # _env_file=None：单测密闭，不受工作目录 .env 影响（.env 现为真实存在文件）
+    return Settings(_env_file=None, **defaults)
 
 
 def build_app(**overrides):
@@ -57,6 +58,8 @@ def build_app(**overrides):
         database=database,
         redis=redis,
         rag_service=overrides.get("rag_service"),
+        coach_service=overrides.get("coach_service"),
+        agent_service=overrides.get("agent_service"),
     )
 
 

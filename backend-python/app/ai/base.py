@@ -7,9 +7,20 @@ from typing import Protocol
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    """上游返回的原始工具调用（arguments 保持原样字符串，由调用方解析）。"""
+
+    call_id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
 class ChatMessage:
     role: str
     content: str
+    tool_calls: tuple[ToolCall, ...] | None = None
+    tool_call_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +41,7 @@ class ChatResult:
     usage: Usage | None
     cost_usd: float | None
     latency_ms: int
+    tool_calls: tuple[ToolCall, ...] | None = None
 
 
 def compute_cost(
@@ -59,4 +71,5 @@ class ModelProvider(Protocol):
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> ChatResult: ...

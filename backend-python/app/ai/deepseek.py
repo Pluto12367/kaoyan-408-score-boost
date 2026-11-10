@@ -14,7 +14,7 @@ import time
 
 import httpx
 
-from app.ai.base import ChatMessage, ChatResult, Usage, compute_cost
+from app.ai.base import ChatMessage, ChatResult, ToolCall, Usage, compute_cost
 from app.ai.errors import (
     ModelAuthError,
     ModelHTTPError,
@@ -57,15 +57,31 @@ class DeepSeekProvider:
         *,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> ChatResult:
-        payload: dict = {
-            "model": self._model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
-        }
+        msgs = []
+        for m in messages:
+            entry: dict = {"role": m.role, "content": m.content}
+            if m.tool_calls:
+                entry["tool_calls"] = [
+                    {
+                        "id": tc.call_id,
+                        "type": "function",
+                        "function": {"name": tc.name, "arguments": tc.arguments},
+                    }
+                    for tc in m.tool_calls
+                ]
+            if m.tool_call_id:
+                entry["tool_call_id"] = m.tool_call_id
+            msgs.append(entry)
+        payload: dict = {"model": self._model, "messages": msgs}
         if temperature is not None:
             payload["temperature"] = temperature
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
 
         started = time.perf_counter()
         last_error: Exception | None = None
@@ -112,8 +128,24 @@ class DeepSeekProvider:
             raise ModelInvalidResponseError(f"model response is not JSON: {exc}") from exc
         choices = data.get("choices") or []
         message = choices[0].get("message", {}) if choices else {}
-        if not isinstance(message.get("content"), str):
+        raw_calls = message.get("tool_calls") or []
+        if not isinstance(message.get("content"), str) and not raw_calls:
             raise ModelInvalidResponseError("model response missing choices/content")
+        tool_calls: tuple[ToolCall, ...] | None = None
+        if raw_calls:
+            try:
+                tool_calls = tuple(
+                    ToolCall(
+                        call_id=tc["id"],
+                        name=tc["function"]["name"],
+                        arguments=tc["function"].get("arguments", "{}"),
+                    )
+                    for tc in raw_calls
+                )
+            except (KeyError, TypeError) as exc:
+                raise ModelInvalidResponseError(
+                    f"tool_calls malformed: {exc}"
+                ) from exc
         usage: Usage | None = None
         raw_usage = data.get("usage")
         if isinstance(raw_usage, dict):
@@ -126,13 +158,14 @@ class DeepSeekProvider:
             except (KeyError, TypeError, ValueError):
                 usage = None
         return ChatResult(
-            content=message["content"],
+            content=message.get("content") or "",
             model=str(data.get("model", self._model)),
             provider=self.name,
             finish_reason=choices[0].get("finish_reason"),
             usage=usage,
             cost_usd=compute_cost(usage, self._price_prompt, self._price_completion),
             latency_ms=int((time.perf_counter() - started) * 1000),
+            tool_calls=tool_calls,
         )
 
     async def aclose(self) -> None:

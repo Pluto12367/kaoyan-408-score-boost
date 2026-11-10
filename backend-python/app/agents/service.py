@@ -1,0 +1,185 @@
+"""Agent 工作流：受控 function-calling 循环（第一迭代，镜像 NestJS study-agent 设计）。
+
+- 工具白名单（只读 3 项，见 tools.py）；无写工具 —— 建议类输出经业务侧人工/规则确认。
+- 步数上限（默认 6）+ 运行时限（默认 60s）+ 步骤审计日志（steps）。
+- LLM 失败/步数耗尽 → 确定性 workflow 兜底（fallback_reason 显式标注，不静默）。
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+
+from app.agents.tools import (
+    TOOL_SCHEMAS,
+    get_student_profile,
+    list_weak_nodes,
+    search_knowledge,
+    truncate_result,
+)
+from app.ai.base import ChatMessage, ChatResult, ModelProvider
+from app.ai.errors import ModelError
+
+SYSTEM_PROMPT = (
+    "你是408考研学习分析 Agent。职责：分析学习情况、解释知识点、给出学习建议。\n"
+    "护栏：只能分析与建议；不得声称已修改计划、任务、掌握度或复习安排；"
+    "不得编造工具结果；最终答案必须输出 JSON："
+    '{"summary": "一句话总结", "focusNodes": ["知识点"], "suggestions": ["建议"]}'
+)
+
+
+@dataclass(frozen=True)
+class AgentStep:
+    step: int
+    tool: str
+    ok: bool
+    duration_ms: int
+    summary: str
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    mode: str  # "llm" | "workflow"
+    steps: list[AgentStep] = field(default_factory=list)
+    answer: dict = field(default_factory=dict)
+    fallback_reason: str | None = None
+
+
+class AgentService:
+    def __init__(
+        self,
+        *,
+        provider: ModelProvider,
+        rag_service,
+        database=None,
+        max_steps: int = 6,
+        deadline_seconds: float = 60.0,
+    ) -> None:
+        self._provider = provider
+        self._rag = rag_service
+        self._database = database
+        self._max_steps = max_steps
+        self._deadline = deadline_seconds
+
+    async def run(self, message: str, user_id: str | None = None) -> AgentResult:
+        deadline = time.monotonic() + self._deadline
+        steps: list[AgentStep] = []
+        messages: list[ChatMessage] = [
+            ChatMessage(role="system", content=SYSTEM_PROMPT),
+            ChatMessage(role="user", content=message),
+        ]
+        try:
+            for step_no in range(1, self._max_steps + 1):
+                if time.monotonic() > deadline:
+                    return await self._workflow_fallback(message, steps, "deadline_reached")
+                result = await self._provider.chat(messages, tools=TOOL_SCHEMAS)
+                if not result.tool_calls:
+                    return self._finalize_llm(steps, result)
+                messages.append(
+                    ChatMessage(
+                        role="assistant",
+                        content=result.content,
+                        tool_calls=result.tool_calls,
+                    )
+                )
+                for tc in result.tool_calls:
+                    started = time.perf_counter()
+                    try:
+                        payload = await self._dispatch(tc.name, tc.arguments, user_id)
+                        duration = int((time.perf_counter() - started) * 1000)
+                        steps.append(
+                            AgentStep(
+                                step_no, tc.name, True, duration,
+                                truncate_result(payload, 120),
+                            )
+                        )
+                        messages.append(
+                            ChatMessage(
+                                role="tool",
+                                content=truncate_result(payload),
+                                tool_call_id=tc.call_id,
+                            )
+                        )
+                    except Exception as exc:  # noqa: BLE001 —— 工具失败回填错误继续循环
+                        duration = int((time.perf_counter() - started) * 1000)
+                        error = f"{type(exc).__name__}: {exc}"
+                        steps.append(
+                            AgentStep(
+                                step_no, tc.name, False, duration, "tool failed", error
+                            )
+                        )
+                        messages.append(
+                            ChatMessage(
+                                role="tool",
+                                content=json.dumps({"error": error}, ensure_ascii=False),
+                                tool_call_id=tc.call_id,
+                            )
+                        )
+            return await self._workflow_fallback(message, steps, "max_steps_reached")
+        except ModelError as exc:
+            return await self._workflow_fallback(message, steps, f"llm_error:{exc.kind}")
+
+    async def _dispatch(self, name: str, arguments: str, user_id: str | None) -> dict:
+        if name == "search_knowledge":
+            return await search_knowledge(self._rag, json.loads(arguments or "{}"))
+        if name == "get_student_profile":
+            args = json.loads(arguments or "{}")
+            return await get_student_profile(
+                self._database.engine if self._database else None,
+                args.get("userId") or user_id,
+            )
+        if name == "list_weak_nodes":
+            args = json.loads(arguments or "{}")
+            return await list_weak_nodes(
+                self._database.engine if self._database else None,
+                args.get("userId") or user_id,
+            )
+        raise ValueError(f"unknown tool: {name}")
+
+    def _finalize_llm(self, steps: list[AgentStep], result: ChatResult) -> AgentResult:
+        try:
+            answer = json.loads(result.content)
+            summary = str(answer.get("summary") or "")
+            focus = [str(x) for x in (answer.get("focusNodes") or [])][:5]
+            suggestions = [str(x) for x in (answer.get("suggestions") or [])][:5]
+        except (ValueError, AttributeError):
+            # 模型输出非 JSON：内容降级为 summary（不丢弃，不伪造结构）
+            summary = result.content
+            focus, suggestions = [], []
+        return AgentResult(
+            mode="llm",
+            steps=steps,
+            answer={"summary": summary, "focusNodes": focus, "suggestions": suggestions},
+            fallback_reason=None,
+        )
+
+    async def _workflow_fallback(
+        self, message: str, steps: list[AgentStep], reason: str
+    ) -> AgentResult:
+        focus: list[str] = []
+        suggestions: list[str] = []
+        try:
+            rag = await self._rag.search(message, top_k=3)
+            focus = [hit.title for hit in rag.hits]
+        except Exception:  # noqa: BLE001 —— 兜底路径永不抛
+            pass
+        if self._database is not None and self._database.engine is not None:
+            try:
+                weak = await list_weak_nodes(self._database.engine, None)
+                focus.extend(w["name"] or w["nodeId"] for w in weak["weakNodes"])
+            except Exception:  # noqa: BLE001
+                pass
+        if not suggestions:
+            suggestions = ["先完成上述薄弱知识点的章节练习，再重做相关错题"]
+        return AgentResult(
+            mode="workflow",
+            steps=steps,
+            answer={
+                "summary": "（LLM 不可用，确定性工作流）基于检索与掌握度弱项生成的建议。",
+                "focusNodes": focus[:5],
+                "suggestions": suggestions,
+            },
+            fallback_reason=reason,
+        )

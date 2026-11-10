@@ -43,6 +43,7 @@ def test_normalize_keeps_unknown_params():
 
 def test_defaults_are_unconfigured():
     s = Settings(
+        _env_file=None,  # 密闭：不读工作目录 .env
         app_env="local",
         database_url=None,
         redis_url=None,
@@ -66,6 +67,6 @@ def test_database_url_normalized_in_settings():
 
 def test_ai_configured_requires_all_three():
     base = {"ai_api_base": "https://api.example.com", "ai_api_key": "k", "ai_model": "m"}
-    assert Settings(**base).ai_configured is True
-    assert Settings(**{**base, "ai_model": None}).ai_configured is False
-    assert Settings(**{"ai_api_key": "k"}).ai_configured is False
+    assert Settings(_env_file=None, **base).ai_configured is True
+    assert Settings(_env_file=None, **{**base, "ai_model": None}).ai_configured is False
+    assert Settings(_env_file=None, **{"ai_api_key": "k"}).ai_configured is False
