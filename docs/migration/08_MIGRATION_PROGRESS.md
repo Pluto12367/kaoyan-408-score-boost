@@ -101,8 +101,21 @@
 - 一次测试修正记录（RULE-02）：初版 parity 参考被 node 脚本截断为前 6 个 slot 造成假失败，
   已用全量重算修正期望值（7 slot），实现未动。
 
+## 真实模型调用验证（2026-11-10，Owner 提供 DeepSeek key 后）
+
+- 配置：`backend-python/.env`（AI_PROVIDER=auto / AI_API_BASE=deepseek / AI_MODEL=deepseek-chat）。
+  插曲：Owner 误将根目录 NestJS 模板复制为 `.env - 副本.env`，已由 Agent 移正为
+  `backend-python/.env`（移动未读内容，key 零回显）。
+- **真实调用 PASS**（真实 HTTP → Python 服务 → DeepSeek API）：
+  provider=deepseek、model=deepseek-flash、finishReason=stop、
+  usage=24/184/208 tokens（OBSERVED）、latency=2913ms、中文 408 问题真实解答。
+- costUsd=None：单价未配置 → UNAVAILABLE 语义如实呈现（不伪造 0，RULE-06）；
+  Owner 填 `AI_PRICE_PROMPT_PER_M` / `AI_PRICE_COMPLETION_PER_M` 后即出成本。
+- **仍未验证**：EMBEDDING（DeepSeek 无 /embeddings 端点；需另配 provider key）；
+  RAG 金标准指标（dev 库 localhost:5432 未运行 → BLOCKED，待 Owner 启动开发库）。
+
 ## 下一步（按序）
 
-1. **P1 续**：在带标注语料（dev 库）跑评测出真实数字；rerank / query 改写（对齐 NestJS V2）。
+1. **P1 续**：在带标注语料（dev 库启动后）跑评测出真实数字；rerank / query 改写（对齐 NestJS V2）。
 2. M4-P2 Coach；M4-P3 Agent 工程化（LangGraph + SSE + 人工确认门）。
-3. Owner 事项：AI_API_KEY / EMBEDDING_API_KEY 配置后补真实调用验证。
+3. Owner 可选：补 `AI_PRICE_*` 单价出成本；配 EMBEDDING_API_KEY 启用真实向量检索。
