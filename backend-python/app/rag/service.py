@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import time
 from dataclasses import dataclass, field
 
@@ -64,29 +66,50 @@ class RagService:
         self._vector: VectorIndex | None = None
         self._bm25: BM25Index | None = None
         self._built_at = 0.0
+        # single-flight：并发首次/过期重建只执行一次（避免击穿 PG 与重复建索引）
+        self._lock = asyncio.Lock()
 
     @property
     def embedding_meta(self) -> dict:
         return {"provider": self._embedder.name, "dimensions": self._embedder.dimensions}
 
-    async def _ensure_index(self) -> RagCorpus:
-        if self._vector is not None:
-            if self._static or (
-                time.monotonic() - self._built_at < self._settings.rag_index_ttl_seconds
-            ):
-                return self._corpus  # type: ignore[return-value]
-        if self._corpus is None:
-            if self._database is None or self._database.engine is None:
-                raise NotConfiguredError("RAG corpus (DATABASE_URL)")
-            self._corpus = await load_corpus(
-                self._database.engine,
-                question_limit=self._settings.rag_corpus_question_limit,
-            )
-        self._build_index(self._corpus)
-        return self._corpus
+    def _is_fresh(self) -> bool:
+        if self._vector is None:
+            return False
+        return self._static or (
+            time.monotonic() - self._built_at < self._settings.rag_index_ttl_seconds
+        )
 
-    def _build_index(self, corpus: RagCorpus) -> None:
-        vectors = self._embedder.embed([c.text for c in corpus.chunks])
+    async def _ensure_index(self) -> RagCorpus:
+        if self._is_fresh():
+            return self._corpus  # type: ignore[return-value]
+        async with self._lock:
+            # double-check：等锁期间可能已被其它协程完成构建
+            if self._is_fresh():
+                return self._corpus  # type: ignore[return-value]
+            if self._static:
+                corpus = self._corpus
+            else:
+                if self._database is None or self._database.engine is None:
+                    raise NotConfiguredError("RAG corpus (DATABASE_URL)")
+                # TTL 过期必须重新拉取最新语料（旧实现因 _corpus 非 None 永不刷新）
+                corpus = await load_corpus(
+                    self._database.engine,
+                    question_limit=self._settings.rag_corpus_question_limit,
+                )
+                self._corpus = corpus
+            await self._build_index(corpus)  # type: ignore[arg-type]
+            return corpus  # type: ignore[return-value]
+
+    async def _embed(self, texts: list[str]) -> list[list[float]]:
+        """统一同步/异步 embedder：本地确定性为同步，远程 OpenAI 兼容为 async。"""
+        result = self._embedder.embed(texts)
+        if inspect.isawaitable(result):
+            result = await result
+        return result
+
+    async def _build_index(self, corpus: RagCorpus) -> None:
+        vectors = await self._embed([c.text for c in corpus.chunks])
         vector_index = VectorIndex()
         vector_index.add_many(vectors)
         bm25 = BM25Index(
@@ -101,7 +124,7 @@ class RagService:
         corpus = await self._ensure_index()
         if not corpus.chunks:
             return SearchResult(hits=[], embedding=self.embedding_meta, latency_ms=0)
-        query_vec = self._embedder.embed([query])[0]
+        query_vec = (await self._embed([query]))[0]
         query_tokens = extract_ngrams(normalize_text(query))
         n_candidates = max(top_k * CANDIDATE_MULTIPLIER, 1)
 
