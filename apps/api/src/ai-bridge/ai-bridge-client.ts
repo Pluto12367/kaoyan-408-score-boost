@@ -45,6 +45,8 @@ export interface BridgeChatInput {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   temperature?: number;
   maxTokens?: number;
+  /** Ask the provider for a JSON object response (OpenAI response_format). */
+  jsonMode?: boolean;
   idempotencyKey?: string;
   requestId?: string;
 }
@@ -103,6 +105,7 @@ export class AiBridgeClient {
       messages: input.messages,
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
+      ...(input.jsonMode ? { jsonMode: true } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
     }, input.requestId);
   }

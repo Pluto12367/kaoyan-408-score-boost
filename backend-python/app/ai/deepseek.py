@@ -58,6 +58,7 @@ class DeepSeekProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
+        json_mode: bool = False,
     ) -> ChatResult:
         msgs = []
         for m in messages:
@@ -82,6 +83,8 @@ class DeepSeekProvider:
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
 
         started = time.perf_counter()
         last_error: Exception | None = None

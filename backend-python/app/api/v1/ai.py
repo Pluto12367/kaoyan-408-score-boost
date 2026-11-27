@@ -27,7 +27,10 @@ async def chat_completions(request: Request, body: ChatCompletionRequest) -> JSO
     messages = [ChatMessage(role=m.role, content=m.content) for m in body.messages]
     try:
         result = await provider.chat(
-            messages, temperature=body.temperature, max_tokens=body.max_tokens
+            messages,
+            temperature=body.temperature,
+            max_tokens=body.max_tokens,
+            json_mode=body.json_mode,
         )
     except ModelError as exc:
         return error_response(

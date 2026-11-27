@@ -124,6 +124,7 @@ export class AiBridgeService {
       messages: input.messages,
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
+      ...(input.jsonMode ? { jsonMode: true } : {}),
     });
     return {
       content: completion.content,

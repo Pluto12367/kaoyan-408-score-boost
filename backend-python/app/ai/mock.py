@@ -23,6 +23,7 @@ class MockProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
+        json_mode: bool = False,
     ) -> ChatResult:
         started = time.perf_counter()
         return ChatResult(
