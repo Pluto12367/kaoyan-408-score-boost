@@ -73,7 +73,9 @@ class AgentService:
         try:
             for step_no in range(1, self._max_steps + 1):
                 if time.monotonic() > deadline:
-                    return await self._workflow_fallback(message, steps, "deadline_reached")
+                    return await self._workflow_fallback(
+                        message, steps, "deadline_reached", user_id
+                    )
                 result = await self._provider.chat(messages, tools=TOOL_SCHEMAS)
                 if not result.tool_calls:
                     return self._finalize_llm(steps, result)
@@ -117,25 +119,25 @@ class AgentService:
                                 tool_call_id=tc.call_id,
                             )
                         )
-            return await self._workflow_fallback(message, steps, "max_steps_reached")
+            return await self._workflow_fallback(
+                message, steps, "max_steps_reached", user_id
+            )
         except ModelError as exc:
-            return await self._workflow_fallback(message, steps, f"llm_error:{exc.kind}")
+            return await self._workflow_fallback(
+                message, steps, f"llm_error:{exc.kind}", user_id
+            )
 
     async def _dispatch(self, name: str, arguments: str, user_id: str | None) -> dict:
         if name == "search_knowledge":
             return await search_knowledge(self._rag, json.loads(arguments or "{}"))
-        if name == "get_student_profile":
-            args = json.loads(arguments or "{}")
-            return await get_student_profile(
-                self._database.engine if self._database else None,
-                args.get("userId") or user_id,
-            )
-        if name == "list_weak_nodes":
-            args = json.loads(arguments or "{}")
-            return await list_weak_nodes(
-                self._database.engine if self._database else None,
-                args.get("userId") or user_id,
-            )
+        if name in ("get_student_profile", "list_weak_nodes"):
+            # 安全：忽略工具参数中的 userId，只使用服务端认证透传的身份。
+            # 旧实现 args.get("userId") or user_id 允许 LLM 经 Prompt Injection
+            # 横向读取他人数据（IDOR，TECH_DEBT TD-02）。
+            engine = self._database.engine if self._database else None
+            if name == "get_student_profile":
+                return await get_student_profile(engine, user_id)
+            return await list_weak_nodes(engine, user_id)
         raise ValueError(f"unknown tool: {name}")
 
     def _finalize_llm(self, steps: list[AgentStep], result: ChatResult) -> AgentResult:
@@ -156,7 +158,11 @@ class AgentService:
         )
 
     async def _workflow_fallback(
-        self, message: str, steps: list[AgentStep], reason: str
+        self,
+        message: str,
+        steps: list[AgentStep],
+        reason: str,
+        user_id: str | None,
     ) -> AgentResult:
         focus: list[str] = []
         suggestions: list[str] = []
@@ -167,9 +173,10 @@ class AgentService:
             pass
         if self._database is not None and self._database.engine is not None:
             try:
-                weak = await list_weak_nodes(self._database.engine, None)
+                # 旧实现固定传 None，必抛 ValueError 后被静默吞掉（降级死代码）。
+                weak = await list_weak_nodes(self._database.engine, user_id)
                 focus.extend(w["name"] or w["nodeId"] for w in weak["weakNodes"])
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 —— 无 user_id / DB 失败时优雅降级
                 pass
         if not suggestions:
             suggestions = ["先完成上述薄弱知识点的章节练习，再重做相关错题"]
