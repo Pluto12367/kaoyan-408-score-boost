@@ -68,7 +68,7 @@ import { AssessmentHistoryRepository, type PersistedAssessmentHistoryItem } from
 import type { RecommendationItem } from '@kaoyan408/shared';
 import { RecommendationService } from './recommendation.service';
 import { buildCanonicalPracticeSetIdentity, buildPracticeSetCopy } from './practice-set-recommendation.adapter';
-import { buildReviewResourcesDto } from './review-resources-recommendation.adapter';
+import { buildReviewResourcesDto, resolveReviewPointAccuracyRate } from './review-resources-recommendation.adapter';
 import { PaperRepository } from './paper.repository';
 import { SystemConfigRepository } from './system-config.repository';
 import { ReviewScheduleRepository, scheduleKey, type ReviewAttemptState } from './review-schedule.repository';
@@ -3110,15 +3110,17 @@ export class StudyService implements OnModuleInit {
       const pointIds = kpIdsByNodeId[item.knowledgeNodeId] ?? [];
       return pointIds.map((knowledgePointId) => {
         const point = this.knowledgePoints.find((candidate) => candidate.id === knowledgePointId);
-        const pointRecords = this.records.filter((record) => record.knowledgePointId === knowledgePointId);
         return {
           knowledgePointId,
           title: point?.title ?? node?.name ?? knowledgePointId,
           subject: point?.subject ?? node?.subject ?? '408',
           chapter: point?.chapter ?? '高频章节',
-          accuracyRate: pointRecords.length
-            ? Math.round(pointRecords.filter((record) => record.correct).length / pointRecords.length * 100)
-            : 70,
+          accuracyRate: resolveReviewPointAccuracyRate({
+            userId,
+            knowledgePointId,
+            records: this.records,
+            nodeAccuracyRate: accuracyRateByNode[item.knowledgeNodeId] ?? null,
+          }),
         };
       });
     });
