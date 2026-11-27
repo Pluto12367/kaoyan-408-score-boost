@@ -18,3 +18,11 @@ backups/
 /var/
 /assets/deep-interactions-check/
 /assets/full-student-check/
+
+# dsh 会话本地 overlay（个人偏好，不入库）
+AGENTS.local.md
+CLAUDE.local.md
+
+# 第三方 AI 工具本地状态（不入库）
+.workbuddy/
+.zcode/

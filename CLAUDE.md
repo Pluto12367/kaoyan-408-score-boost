@@ -85,7 +85,7 @@ These functions contain ALL core business logic. They are tested directly. The A
 
 **Dual-mode data source**: Every repository has an `.enabled` getter that checks for `DATABASE_URL`. When absent, services fall back to in-memory arrays. This allows running tests and static preview without PostgreSQL.
 
-**Repository pattern**: 10+ repository classes under `apps/api/src/study/` wrap Prisma calls (e.g., `PracticeRecordRepository`, `LearningSessionRepository`, `ReviewScheduleRepository`). `StudyService` (3524 lines) orchestrates all business logic through these repositories.
+**Repository pattern**: 10+ repository classes under `apps/api/src/study/` wrap Prisma calls (e.g., `PracticeRecordRepository`, `LearningSessionRepository`, `ReviewScheduleRepository`). `StudyService` (5280 lines；2026-11-25 实测) orchestrates all business logic through these repositories.
 
 **Spaced repetition**: Custom SM-2-like algorithm with intervals [1, 3, 7, 14] days and stability states (`learning` → `review` → `mastered`).
 
@@ -106,7 +106,7 @@ src/layouts/     Layout components
 
 ### Prisma schema (`prisma/schema.prisma`)
 
-46 models, key entities (see prisma/schema.prisma for the authoritative list):
+54 models（2026-11-25 核对）, key entities (see prisma/schema.prisma for the authoritative list):
 - **Users & Auth**: `User`, `RefreshToken`, `TeacherStudentAuthorization`
 - **Content**: `KnowledgePoint`, `Question`, `QuestionKnowledgePoint`
 - **Learning**: `PracticeRecord`, `WrongQuestionReview`, `LearningSession`, `StudyPlan`, `StudyTask`, `StudyTaskCompletion`
@@ -161,7 +161,7 @@ Production/staging enforces: HTTPS origins, no placeholder values, `ALLOW_DEMO_A
 
 ### Testing
 
-Tests live in `test/` (371 `*.test.js` / `*.test.mjs` files; 379 files in the directory). No Jest/Vitest — uses `node:test` + `node:assert/strict`. All tests are ESM (`.test.js`/`.test.mjs`). Representative files:
+Tests live in `test/` (411 `*.test.js` / `*.test.mjs` files; single-level directory). No Jest/Vitest — uses `node:test` + `node:assert/strict`. All tests are ESM (`.test.js`/`.test.mjs`). Representative files:
 - `environment.test.js` — 4 env validation tests
 - `deployment-config.test.js` — 4 Docker/Railway/CI config tests
 - `staging-smoke.test.js` — 2 staging config tests
@@ -176,7 +176,7 @@ To add a test: create a `.test.js` file in `test/`, use `import test from 'node:
 
 1. **No `@nestjs/jwt`** — custom JWT implementation for zero-dependency auth.
 2. **Dual-mode** — entire API works without PostgreSQL using in-memory fallbacks. Enables offline dev and fast CI.
-3. **Monolithic StudyService** — all business logic in one service class (3524 lines). Refactoring this would be the first step for major feature work.
+3. **Monolithic StudyService** — all business logic in one service class (5280 lines；2026-11-25 实测). Refactoring this would be the first step for major feature work.
 4. **Repository pattern** — each entity has a dedicated repository class wrapping Prisma, making persistence swappable.
 5. **Shared business logic** — core domain functions live in `packages/shared`, usable by both API and web. This is the source of truth for grading, plan generation, weakness analysis, etc.
 6. **Session concurrency** — practice sessions use a `revision` counter for optimistic concurrency, rejecting stale saves.
