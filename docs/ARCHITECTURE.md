@@ -1,6 +1,6 @@
 # 架构说明（ARCHITECTURE）
 
-> 维护约定：所有路径以仓库根为基准；信息以代码为准，不确定处标注"待确认"。
+> 维护约定：所有路径以仓库根为基准；信息以代码为准，不确定处标注"待确认"。最后核对：2026-11-25（计数按当前代码实测）。
 
 ## 1. 总览
 
@@ -9,7 +9,7 @@ Monorepo（npm workspaces，见根目录 `package.json`）：
 - `apps/web`：React 18 + Vite 前端（ESM）。
 - `apps/api`：NestJS 10 后端（CommonJS）。
 - `packages/shared`：前后端共享的领域类型与纯函数。
-- `prisma`：Schema 与 20 个迁移。
+- `prisma`：Schema 与 41 个迁移（2026-11-25 实测）。
 - `scripts` / `test` / `docs` / `deploy` / `kaoyan-408-content-starter`：运维脚本、测试、文档、部署文件、内容资产库。
 
 ## 2. 前端架构

@@ -1,3 +1,5 @@
+> **HISTORICAL（2026-11-25 归档）**：本文记录 2026-11-10 Python AI 迁移的会话状态，已被 `docs/migration/08_MIGRATION_PROGRESS.md` 超越。保留作历史证据，不作为当前状态入口。
+
 # AGENT_TASK_STATE.md — Python AI 架构升级与自主迁移（会话恢复状态文件）
 
 > 依据任务书 §十二 创建。每完成一个重要步骤即更新。最近更新：2026-11-10。

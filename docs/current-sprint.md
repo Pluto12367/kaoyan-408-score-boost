@@ -1,6 +1,13 @@
 # Current Sprint
 
-> **2026-09-28 体验修复批次 A+B 全量实施完成（D1-D6 六项落地；门禁全绿；CODE READY 未提交；生产部署待 Owner 按增量执行）**：Owner「批准」D-F-1..5 按建议冻结 → 批次 A+B 当日实施。**D1**：`POST /questions/directory-refresh`（admin-only，additive；无 DB 503 显式）+ `import-real-exams.mjs`/`import-questions.mjs` 收尾 `tryRefreshDirectory`（非 dry-run 且 created+updated>0 触发；`DIRECTORY_REFRESH_URL/TOKEN` 可选 env，未配置警告不阻断）。**D2**：TutorPanel `hasActiveQuestion` prop（缺省 true 向后兼容）→ 无题时讲解按钮 disabled + 提示行 + chips 禁用；App→StudentSections→TutorPanel 链（`Boolean(props.currentQuestion?.id)` 派生）；后端无效题 400 契约核验（既有行为，LLM 前拒）。**D3**：`isCacheFresh` 纯函数 + `loadResource` swrMs 选项（题组/复习资源 60s、错题摘要 30s、测评历史 120s）——新鲜直接复用秒开、过期后台静默刷新（不闪 loading、失败保留旧数据）、无 data 原路径。**D4**：练习/测评模式选择题点选 1.2s「已记录」toast（role=status，paper 不显示）。**D5**：today-actions 第四源 `memory_due`（null=服务未启用不产动作；排序复习后错题前；reason 带张数）+ controller 接 `getDueCount` + 面板跳记忆卡。**D6**：约定卡原生 details/summary 默认折叠（「开始使用」后收起）。**门禁（一手）**：体验契约 4/4→13/13（含批次 B 三条）+ today-actions 4→6/6；`npm test` **2729/2729/0/2 exit 0**（基线 2720 +9，NEW REGRESSION=0）；build api/web exit 0。**dev 栈目检**：AI 答疑面板正常渲染（无题禁用态需无题场景，生产 jackchou 复测确认）；demo mock 态答题 toast 场景受限，**D4/D6 的浏览器确认随生产部署后 Owner 复测**（代码路径已由契约钉死）。**生产部署**：纯代码增量（零迁移零 schema），Owner 按 Runbook 执行 `git pull → deploy.sh` 即可；**D1 生效需服务器 `.env.production` 可选追加 `DIRECTORY_REFRESH_URL/TOKEN`**（不配则导入后仍需手动重启，警告会提示）。**批次 C**（移动端巡检）独立另排。任务书+账本未提交（RULE-9）。
+## 当前迁移任务（2026-11-25）
+
+- M0 只读审计已交付。Owner 已批准启动 M6-b1 模型传输接入，代码修改尚未开始。
+- 当前步骤为模块导读和第一道动手练习。完成后进入方案评审，代码实施与流量切换按各自的 Owner 门禁执行。
+- [学习与开发记录](project-learning/学习与开发记录.md) 保存各模块的练习、贡献、测试和独立验收。
+- **WF-M2 规则收敛与备份（2026-11-25，基线 PASS）**：AGENTS.md 增加 Orca 主入口、`PY-M*` / `WF-M*` 编号、贡献三栏与文档计数规则；§1 旧分支快照改为指针；CLAUDE / PROJECT_CONTEXT / ARCHITECTURE 计数更新为 **54 model / 41 迁移 / 411 测试**（本轮实测）；`AGENT_TASK_STATE.md` 归档；`docs/career` 建立索引并声明主项目 = 408；关键文档已按清单 `git add`（未提交）；AI 面试小助手打 tag `pre-m2-20261125`（未推送）；在途代码未动。基线：`npm test` **2752 / 2754 / 0 / 2，exit 0**（2026-11-25，155.8s；日志 `docs/qa/2026-11-25/npm-test-baseline.log`）。
+
+> **2026-10-13 测试时间炸弹修复（recommendation-exposure backlog；CODE READY 未提交）**：`RecommendationExposureService.getFunnel` 注入可控时钟 `now: Date = new Date()`（沿用仓库既有模式，生产默认不变）；测试从固定 2026-09-10 日期改为固定锚点传入，消除跨 30 天窗口后必然过期的问题，并新增「窗口外推荐被过滤」回归测试。**门禁（一手）**：定向 8/8 PASS；`npm test` **2730/2732/0/2 skipped exit 0**（较 2026-09-28 基线 2729/2729 增 1 条回归测试）；build:api/build:web exit 0。**范围**：仅测试时钟注入与服务默认参数，零 schema、零业务语义变更。：Owner「批准」D-F-1..5 按建议冻结 → 批次 A+B 当日实施。**D1**：`POST /questions/directory-refresh`（admin-only，additive；无 DB 503 显式）+ `import-real-exams.mjs`/`import-questions.mjs` 收尾 `tryRefreshDirectory`（非 dry-run 且 created+updated>0 触发；`DIRECTORY_REFRESH_URL/TOKEN` 可选 env，未配置警告不阻断）。**D2**：TutorPanel `hasActiveQuestion` prop（缺省 true 向后兼容）→ 无题时讲解按钮 disabled + 提示行 + chips 禁用；App→StudentSections→TutorPanel 链（`Boolean(props.currentQuestion?.id)` 派生）；后端无效题 400 契约核验（既有行为，LLM 前拒）。**D3**：`isCacheFresh` 纯函数 + `loadResource` swrMs 选项（题组/复习资源 60s、错题摘要 30s、测评历史 120s）——新鲜直接复用秒开、过期后台静默刷新（不闪 loading、失败保留旧数据）、无 data 原路径。**D4**：练习/测评模式选择题点选 1.2s「已记录」toast（role=status，paper 不显示）。**D5**：today-actions 第四源 `memory_due`（null=服务未启用不产动作；排序复习后错题前；reason 带张数）+ controller 接 `getDueCount` + 面板跳记忆卡。**D6**：约定卡原生 details/summary 默认折叠（「开始使用」后收起）。**门禁（一手）**：体验契约 4/4→13/13（含批次 B 三条）+ today-actions 4→6/6；`npm test` **2729/2729/0/2 exit 0**（基线 2720 +9，NEW REGRESSION=0）；build api/web exit 0。**dev 栈目检**：AI 答疑面板正常渲染（无题禁用态需无题场景，生产 jackchou 复测确认）；demo mock 态答题 toast 场景受限，**D4/D6 的浏览器确认随生产部署后 Owner 复测**（代码路径已由契约钉死）。**生产部署**：纯代码增量（零迁移零 schema），Owner 按 Runbook 执行 `git pull → deploy.sh` 即可；**D1 生效需服务器 `.env.production` 可选追加 `DIRECTORY_REFRESH_URL/TOKEN`**（不配则导入后仍需手动重启，警告会提示）。**批次 C**（移动端巡检）独立另排。任务书+账本未提交（RULE-9）。
 
 > **2026-09-28 体验修复落地级详细设计交付（D1-D7 补入任务书；全部停在 Design Gate；零代码变更）**：Owner 指令对 P1-①/P1-②/O-1..O-5 做详细设计。三次审计修正：①刷新端点改挂 `QuestionsController`（`POST /questions/directory-refresh`，复用既有 admin-only 先例而非新开 /admin 控制器）；**记忆卡导入器不接题目目录刷新**（不相关不调用，仅 real-exams 与通用题导入器两处接线，env 可选 token 零依赖可用）；②AI 答疑无题判定改**显式 prop `hasActiveQuestion`**（App 计算 `Boolean(currentQuestion?.id)`，不猜内部状态；后端 400 已有无慢路径仅补契约）；③O-2 范围收敛到 ExamSession（PracticePanel 已有即时反馈链，不重复做）。交付内容（任务书「落地级详细设计」章节，文件:行号级）：D1 端点契约（201/401/403/503）+导入器 tryRefreshDirectory 伪码（失败仅警告+重启提示）；D2 TutorPanel disabled+提示线框+向后兼容缺省；D3 **loadResource 加 swrMs 参数**（overview 120s/practiceSet 60s/其余 30s，后台静默刷新失败保留旧数据，零新依赖）+ shouldServeFromCache 纯函数；D4 微反馈（仅 !isPaperMode，1.2s role=status toast，学习模式不叠加）；D5 today-actions 第四源（`memoryCards.dueCount`，getDueCount 已在 :146；排序 review_due 后 wrong_due 前；TDD 4→7 例）；D6 原生 details/summary 折叠（零 JS 状态）；D7 移动端巡检执行单（8 分区×3 断点，产出缺陷清单文档）。实施批次 A(~1d)/B(~2.5d)/C(~0.5d)，每批 RULE-01 全链。**待 Owner 批 D-F-1..5**；批前不实施。未提交（RULE-9）。
 
@@ -299,14 +306,11 @@ C1 (MASTERY_SEMANTICS)      LOCKED / OFF
 
 ## 1. 当前阶段与目标
 
-> **本节 2026-09-08 校正**（外部接管审计 P0-2 修复）：以下为当前事实；§2-9 为 2026-09-05 时代的历史快照，仅作归档参考，与顶部账本冲突时以账本为准。
+> 2026-11-25 收敛：原 2026-09-08 快照已过时，分支/HEAD/基线不再在本节重复维护。当前状态、在途文件与基线**只以本文件顶部账本与 §9 为准**。
+> 最近一次核对：`feature/python-ai-service` @ `729e120d`（2026-11-25，`git rev-parse`）。
 
-- **分支**：`feature/v3-product-refactor`；**HEAD 随账本最新条目**（见 git log；本节不再维护具体哈希以免再次漂移）。
-- **当前 Mission**：**V12 — Score Improvement Engine**（2026-09-10 所有者确认并授予自主长程模式）。唯一评价标准 = 把"练习闭环"升级为"**提分证据闭环**"：每个学习决策可解释、每次干预可验证、能力变化可对照到分数口径（宪法与路线见 `docs/v12-0-score-improvement-audit.md` §7/§8）。
-- **进度**：**V12-M1 ✅ M2a ✅ M2b ✅ M3（审计 + 影子）✅ M4 ✅ M5 ✅** —— EB-1/EB-2/EB-3/EB-4/EB-5 全部处置：证据层（活动/证据/能力三层语义）+ 推荐曝光遥测与只读漏斗 + 证据账本前端 + 复习语义矩阵与只读影子 + 机会模型（反黑箱、缺数据拒绝出分）+ 分数校准（预测/证据/实测严格分离）。**V12 之后的当前主线见本文件顶部账本（G1 / S1 / S2），本节 §1 的 "下一步" 为 2026-09-10 时点快照。** 门禁基线的唯一权威口径见 §9「测试基线口径」（本条 `2185/2183/0/2` 为该时点历史值，非当前基线）。历史 LE/V10 线：F1 真题对标 ✅；F2 模考诊断 ✅；F3 遗忘防线 M1 影子基线 ✅；F4 content-blocked。V11 M1-M4 全部 code-complete 且已推送 origin。
-- **交付状态**：**本地与 origin 同步**（截至 V12-M4 已推送 `fe878b9`；M5 提交后需再次核对）；**生产部署 DEFERRED（所有者门控）**——生产运行 `43b715e` 前后构建，V11-M2/M3/M4 端点未上线（404，V12-0 路由探测实证），server steps 见 `docs/v11-final-release-server-steps.md`。**（本节为 2026-09-10 时点快照；当前部署状态见本文件顶部 2026-09-12 S1+S2/G1 条目。）**
-- **一句话目标**：诊断 → 学习 → 训练 → 测评 → 修复 → 再学习 的完整提分闭环，每个变更以六指标之一结算。
-- **Phase 3.6.2B-1/B-2/3.6.2C/3.6.3**：Event Contract v1 已冻结（`docs/event-contract.md`）；`UserEvent.eventKey` nullable 字段与 `(userId,eventKey)` 唯一索引已实现；Feedback writer 已使用数据库唯一冲突回读；`POST /events` 仅接受 telemetry allowlist，`plan.generated` 通过 CanonicalEventWriterService 写入。
+- 当前主线：Python AI 服务 **M6-b1「模型传输接入」**（模块导读与练习阶段，代码未开始；编号 `PY-M6-b1`）。
+- 历史 V12 线（已完成）与更早 Sprint 记录保留在 §2 及 `docs/DEVELOPMENT_LOG.md`，本节不再复述。
 
 ---
 

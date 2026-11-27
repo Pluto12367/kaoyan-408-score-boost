@@ -1,6 +1,6 @@
 # 项目上下文（PROJECT_CONTEXT）
 
-> 维护约定：本文档是 AI 代理与开发者的共享上下文。信息一律以代码为准；发现不一致时更新本文档，并在 `docs/DEVELOPMENT_LOG.md` 记录。最后核对基线：commit `333ec3c`（分支 `codex/deployment-ready`），日期 2026-08-05。
+> 维护约定：本文档是 AI 代理与开发者的共享上下文。信息一律以代码为准；发现不一致时更新本文档，并在 `docs/DEVELOPMENT_LOG.md` 记录。最后核对：2026-11-25，分支 `feature/python-ai-service` @ `729e120d`；计数按当前代码实测。
 
 ## 1. 产品目标
 
@@ -30,9 +30,9 @@
 |---|---|---|
 | 前端 | React 18.3 + TypeScript 5.5 + Vite 5.4；无路由库、无状态管理库（单页 + hooks + localStorage） | `apps/web/package.json`、`apps/web/src/App.tsx` |
 | 后端 | NestJS 10.4 + TypeScript（CommonJS）；自研 HMAC-SHA256 JWT + scrypt 密码 | `apps/api/package.json`、`apps/api/src/auth/auth.service.ts` |
-| 数据库/ORM | PostgreSQL 16 + Prisma 5.18，28 个 model、20 个迁移 | `prisma/schema.prisma`、`prisma/migrations/` |
+| 数据库/ORM | PostgreSQL 16 + Prisma 5.18，54 个 model、41 个迁移（2026-11-25 实测） | `prisma/schema.prisma`、`prisma/migrations/` |
 | 共享域逻辑 | `packages/shared`：类型 + 判题/薄弱/计划纯函数 | `packages/shared/src/learning.ts`、`domain.ts` |
-| 测试 | Node 内置 `node:test`（35 个测试文件）；PostgreSQL 集成脚本 | `test/`、`scripts/integration-postgres.mjs` |
+| 测试 | Node 内置 `node:test`（411 个测试文件，2026-11-25 实测）；PostgreSQL 集成脚本 | `test/`、`scripts/integration-postgres.mjs` |
 | 部署 | Docker Compose（API+nginx+PostgreSQL+备份）、Railway、Vercel、Netlify、GitHub Pages、腾讯云脚本 | `compose.production.yml`、`Dockerfile`、`.github/workflows/deploy-pages.yml`、`deploy/tencent-ip/` |
 
 ## 5. 已实现模块
