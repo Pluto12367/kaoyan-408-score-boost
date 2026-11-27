@@ -19,7 +19,7 @@ test('contextual coach supports explicit template fallback', async () => {
   assert.match(service, /async contextualCoach\(/);
   assert.match(service, /contextual-coach-template/);
   assert.match(service, /AI unavailable/);
-  assert.match(service, /DeepSeekClient/);
+  assert.match(service, /AI_BRIDGE/);
 });
 
 test('contextual coach response contains the normalized teaching fields', async () => {

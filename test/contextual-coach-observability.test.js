@@ -23,7 +23,7 @@ const draft = {
 
 function createService(client) {
   const service = new AiTutorService({ create: async () => undefined });
-  service.client = client;
+  service.bridge = client;
   const logs = [];
   service.logger = { log: (message) => logs.push(JSON.parse(message)) };
   return { service, logs };
