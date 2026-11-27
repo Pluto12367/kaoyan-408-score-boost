@@ -82,7 +82,7 @@ export class DeepSeekClient {
     }
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl ?? process.env.AI_BASE_URL ?? 'https://api.deepseek.com').replace(/\/+$/, '');
-    this.defaultModel = options.model ?? process.env.AI_MODEL ?? 'deepseek-v4-flash';
+    this.defaultModel = options.model ?? process.env.AI_MODEL ?? 'deepseek-flash';
     this.defaultTimeoutMs = options.timeoutMs ?? Number(process.env.AI_TIMEOUT_MS ?? 25000);
     this.defaultMaxTokens = options.maxTokens ?? Number(process.env.AI_MAX_TOKENS ?? 2000);
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
@@ -105,8 +105,8 @@ export class DeepSeekClient {
           max_tokens: input.maxTokens ?? this.defaultMaxTokens,
           temperature: input.temperature ?? 0.3,
           stream: false,
-          // deepseek-v4-flash defaults to thinking mode, which can exhaust max_tokens
-          // and return an empty content. Disable thinking for fast, stable tutoring.
+          // Thinking-capable models can spend max_tokens on reasoning and return an
+          // empty content. Disable thinking for fast, stable tutoring.
           // Official API (api.deepseek.com) uses thinking.type=disabled; chat_template_kwargs
           // is kept for vLLM / self-hosted DeepSeek V3.1+ deployments.
           thinking: { type: 'disabled' },

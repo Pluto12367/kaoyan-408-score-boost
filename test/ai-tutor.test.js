@@ -141,7 +141,7 @@ test('stage 7: TutorPanel renders four hint layers, five quick questions and a p
 test('stage 7: production compose exposes AI environment variables', async () => {
   const compose = await source('compose.production.yml');
   assert.match(compose, /AI_API_KEY: \$\{AI_API_KEY:-\}/);
-  assert.match(compose, /AI_MODEL: \$\{AI_MODEL:-deepseek-v4-flash\}/);
+  assert.match(compose, /AI_MODEL: \$\{AI_MODEL:-deepseek-flash\}/);
   assert.match(compose, /AI_BASE_URL: \$\{AI_BASE_URL:-https:\/\/api\.deepseek\.com\}/);
 });
 
@@ -156,7 +156,7 @@ test('stage 7: deepseek client disables thinking mode and falls back to reasonin
 test('stage 7: env examples document the AI tutor configuration', async () => {
   const example = await source('.env.development.example');
   assert.match(example, /AI_API_KEY=/);
-  assert.match(example, /AI_MODEL=deepseek-v4-flash/);
+  assert.match(example, /AI_MODEL=deepseek-flash/);
 });
 
 test('stage 7: gitignore protects the local development env file', async () => {

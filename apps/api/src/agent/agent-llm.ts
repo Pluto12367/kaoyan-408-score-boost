@@ -14,7 +14,7 @@ export class DeepSeekAgentLlm implements AgentLlm {
   readonly name: string;
 
   constructor(private readonly client: DeepSeekClient) {
-    this.name = `agent-llm:${process.env.AI_MODEL ?? 'deepseek-v4-flash'}`;
+    this.name = `agent-llm:${process.env.AI_MODEL ?? 'deepseek-flash'}`;
   }
 
   async complete(input: { messages: AgentLlmTurn[]; tools: unknown[] }): Promise<AgentLlmResponse> {

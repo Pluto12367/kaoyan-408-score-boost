@@ -34,7 +34,7 @@ const PYTHON_ENVELOPE_OK = {
 
 const DEEPSEEK_OK = {
   choices: [{ message: { content: 'local answer' } }],
-  model: 'deepseek-v4-flash',
+  model: 'deepseek-flash',
   usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 },
 };
 
