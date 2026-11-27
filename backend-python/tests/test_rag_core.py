@@ -36,14 +36,13 @@ def test_chinese_embedding_parity_with_ts_reference():
         assert abs(v - INV_SQRT7) < 1e-4
 
 
-def test_english_only_text_is_zero_vector_ts_quirk():
-    # TS 原实现：/g 正则 match() 的 match.index 为 undefined → 英文词不会被分词。
-    # parity 优先：Python 镜像该行为（改进需走独立决策，不混入迁移）。
+def test_english_only_text_is_embedded_after_td05():
+    # TD-05：英文/数字 token 不再被静默丢弃（旧 TS /g 正则 quirk 已双端修正）。
     embedder = DeterministicEmbedder()
     vec = embedder.embed(["hello world"])[0]
-    assert all(v == 0 for v in vec)
+    assert any(v != 0 for v in vec)
     vec2 = embedder.embed(["TCP three-way handshake"])[0]
-    assert all(v == 0 for v in vec2)
+    assert any(v != 0 for v in vec2)
 
 
 def test_empty_text_zero_vector():
@@ -62,7 +61,18 @@ def test_determinism_and_l2_norm():
 
 def test_ngrams_mixed_language():
     tokens = extract_ngrams(normalize_text("TCP 三次握手 handshake"))
-    assert tokens == ["三", "次", "三次", "握", "次握", "手", "握手"]
+    assert tokens == [
+        "tcp",
+        "三",
+        "次",
+        "三次",
+        "握",
+        "次握",
+        "手",
+        "握手",
+        "handshake",
+        "握手handshake",
+    ]
 
 
 def test_batch_embedding_shapes():

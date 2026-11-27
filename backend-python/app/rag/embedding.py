@@ -2,17 +2,17 @@
 + OpenAI 兼容 embedder（配 EMBEDDING_API_KEY 时启用）。
 
 parity 关键事实（tests/test_rag_core.py 有跨语言锚点）：
-- normalize：小写 + JS \s 与控制符/全角标点折叠为空格；
-- 分词：中文 unigram + 相邻中文 bigram；**英文单词不产出 token** —— TS 原实现的
-  `/g` 正则 `match().index === undefined` quirk 导致非中文字符被逐个跳过
-  （apps/api/src/rag/embedding-provider.ts:209-241）。parity 优先镜像该行为；
-  改进（英文分词）属算法变更，须单独决策，不混入迁移（任务书 §七）。
+- normalize：小写 + JS \\s 与控制符/全角标点折叠为空格；
+- 分词：中文 unigram + 相邻中文 bigram；英文/数字按连续 ASCII 词提取（TD-05 修复，
+  与 TS 锚定正则 `^[a-zA-Z0-9]+` 对齐）。此前 TS 带 `/g` 导致 `match().index`
+  恒为 undefined，英文/数字 token 被静默丢弃；双端已同步修正并重跑对齐测试。
 - 哈希：FNV-1a 32bit（按 UTF-16 code unit，与 JS charCodeAt 对齐）→ slot = hash % 512。
 """
 
 from __future__ import annotations
 
 import math
+import re
 from typing import Protocol
 
 from app.ai.errors import (
@@ -54,14 +54,35 @@ def normalize_text(text: str) -> str:
     return "".join(" " if _is_ignored(ord(ch)) else ch for ch in lowered).strip()
 
 
+_WORD_REGEX = re.compile(r"[a-zA-Z0-9]+")
+_WS_REGEX = re.compile(r"\s")
+
+
 def extract_ngrams(text: str) -> list[str]:
     tokens: list[str] = []
-    for i, ch in enumerate(text):
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
         if _is_cjk(ch):
             tokens.append(ch)
             if i > 0 and _is_cjk(text[i - 1]):
                 tokens.append(text[i - 1 : i + 1])
-        # 非中文字符：镜像 TS quirk，不产出 token（见模块 docstring）
+            i += 1
+        else:
+            # 锚定当前位置：只提取从 i 开始的连续 ASCII 词（与 TS `^[a-zA-Z0-9]+` 对齐），
+            # 避免跳过中间的中文。
+            match = _WORD_REGEX.match(text, i)
+            if match:
+                word = match.group(0)
+                tokens.append(word)
+                if len(tokens) > 1 and tokens[-1] == word:
+                    prev = tokens[-2]
+                    if not _WS_REGEX.search(prev) and not _WS_REGEX.search(word):
+                        tokens.append(prev + word)
+                i = match.end()
+            else:
+                i += 1
     return tokens
 
 

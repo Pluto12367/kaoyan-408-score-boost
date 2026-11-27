@@ -195,7 +195,9 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
 // ----- Text normalization -----
 
 const CHINESE_CHAR_REGEX = /[\u4e00-\u9fa5]/;
-const WORD_REGEX = /[a-zA-Z0-9]+/g;
+// 锚定当前位置（^）：只提取从 i 开始的连续 ASCII 词，避免跳过中间的中文。
+// 旧实现带 /g 时 String.match 不返回 index，导致英文/数字 token 被静默丢弃（TD-05）。
+const WORD_REGEX = /^[a-zA-Z0-9]+/;
 const IGNORE_REGEX = /[\s\x00-\x1f\x7f-\x9f\xad\u2000-\u2fff\u3000-\u303f\uff00-\uffef]+/g;
 
 function normalizeText(text: string): string {
@@ -220,9 +222,9 @@ function extractNgrams(text: string): string[] {
       }
       i++;
     } else {
-      // Non-Chinese: extract words
+      // Non-Chinese: extract a contiguous ASCII word starting exactly at i
       const match = text.slice(i).match(WORD_REGEX);
-      if (match && match.index !== undefined) {
+      if (match) {
         const word = match[0];
         tokens.push(word);
         // Bigram with previous token if available and not whitespace
@@ -232,7 +234,7 @@ function extractNgrams(text: string): string[] {
             tokens.push(prev + word);
           }
         }
-        i += match.index + word.length;
+        i += word.length;
       } else {
         i++;
       }
