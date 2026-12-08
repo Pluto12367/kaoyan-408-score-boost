@@ -28,11 +28,12 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "get_student_profile",
-            "description": "读取学生档案：目标分/当前分/考试日期/掌握度概览",
+            "description": (
+                "读取当前认证学生的档案：目标分/当前分/考试日期/掌握度概览（无需传 userId）"
+            ),
             "parameters": {
                 "type": "object",
-                "properties": {"userId": {"type": "string"}},
-                "required": ["userId"],
+                "properties": {},
             },
         },
     },
@@ -40,11 +41,10 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "list_weak_nodes",
-            "description": "列出该学生掌握度最弱的 5 个知识点",
+            "description": "列出当前认证学生掌握度最弱的 5 个知识点（无需传 userId）",
             "parameters": {
                 "type": "object",
-                "properties": {"userId": {"type": "string"}},
-                "required": ["userId"],
+                "properties": {},
             },
         },
     },

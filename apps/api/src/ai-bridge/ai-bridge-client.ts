@@ -41,12 +41,23 @@ export interface AiBridgeClientOptions {
   retry?: { maxRetries?: number; baseDelayMs?: number };
 }
 
+export interface BridgeChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string;
+  /** Present on assistant messages that request tool calls. */
+  tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+  /** Present on tool-result messages; references the assistant tool_call id. */
+  tool_call_id?: string;
+}
+
 export interface BridgeChatInput {
-  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+  messages: BridgeChatMessage[];
   temperature?: number;
   maxTokens?: number;
   /** Ask the provider for a JSON object response (OpenAI response_format). */
   jsonMode?: boolean;
+  /** OpenAI-compatible tool definitions; absent for plain chat. */
+  tools?: Array<Record<string, unknown>>;
   idempotencyKey?: string;
   requestId?: string;
 }
@@ -59,6 +70,8 @@ export interface BridgeChatData {
   usage: { promptTokens: number | null; completionTokens: number | null; totalTokens: number | null } | null;
   costUsd: number | null;
   latencyMs: number;
+  /** Present when the provider requested tool calls (Agent tool-calling). */
+  toolCalls?: Array<{ id?: string; name: string; arguments: string }>;
 }
 
 export interface BridgeRagSearchInput {
@@ -106,6 +119,7 @@ export class AiBridgeClient {
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
       ...(input.jsonMode ? { jsonMode: true } : {}),
+      ...(input.tools ? { tools: input.tools } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
     }, input.requestId);
   }

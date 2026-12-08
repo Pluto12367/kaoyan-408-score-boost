@@ -73,7 +73,8 @@ async def test_validation_error_on_empty_messages():
 async def test_rejects_unknown_role():
     app = build_app(ai_provider="mock", service_token="tok")
     async with await get_client(app) as client:
+        # "tool" 已是合法 role（Agent tool calling）；这里用真正的未知 role。
         resp = await post_chat(
-            client, token="tok", json={"messages": [{"role": "tool", "content": "x"}]}
+            client, token="tok", json={"messages": [{"role": "function", "content": "x"}]}
         )
     assert resp.status_code == 422

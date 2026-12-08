@@ -7,6 +7,8 @@
  * DEGRADED/BLOCKED status — never fakes HEALTHY.
  */
 
+import { isPublicDeployEnv } from '../auth/auth-environment';
+
 export interface ConfigCheck {
   name: string;
   required: boolean;
@@ -32,7 +34,7 @@ export function validateStartupConfiguration(env: NodeJS.ProcessEnv = process.en
   const checks: ConfigCheck[] = [];
   const errors: string[] = [];
   const warnings: string[] = [];
-  const isProduction = env.NODE_ENV === 'production';
+  const isProduction = isPublicDeployEnv(env.NODE_ENV);
 
   // Required configuration
   for (const name of REQUIRED_IN_PRODUCTION) {

@@ -7,13 +7,13 @@
  * silent mock).
  */
 
-import { DeepSeekClient } from '../study/deepseek-client';
+import type { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import type { AgentLlm, AgentLlmResponse, AgentLlmTurn } from './study-agent.service';
 
 export class DeepSeekAgentLlm implements AgentLlm {
   readonly name: string;
 
-  constructor(private readonly client: DeepSeekClient) {
+  constructor(private readonly bridge: AiBridgeService) {
     this.name = `agent-llm:${process.env.AI_MODEL ?? 'deepseek-flash'}`;
   }
 
@@ -41,10 +41,14 @@ export class DeepSeekAgentLlm implements AgentLlm {
       }
       return { role: turn.role, content: turn.content };
     });
-    const result = await this.client.chatCompletions({
+    const result = await this.bridge.chatCompletions({
       messages,
       tools: input.tools as Array<Record<string, unknown>>,
     });
+    if (!result) {
+      // python 模式 502 model_error：无 completion，交由上层走确定性 workflow。
+      return { content: null, toolCalls: [] };
+    }
     return {
       content: result.content ?? null,
       toolCalls: (result.toolCalls ?? []).map((call) => ({
@@ -55,8 +59,8 @@ export class DeepSeekAgentLlm implements AgentLlm {
       ...(result.usage
         ? {
             usage: {
-              promptTokens: result.usage.prompt_tokens ?? 0,
-              completionTokens: result.usage.completion_tokens ?? 0,
+              promptTokens: result.usage.promptTokens ?? 0,
+              completionTokens: result.usage.completionTokens ?? 0,
             },
           }
         : {}),
@@ -64,8 +68,7 @@ export class DeepSeekAgentLlm implements AgentLlm {
   }
 }
 
-export function createAgentLlmFromEnv(): DeepSeekAgentLlm | null {
-  const apiKey = process.env.AI_API_KEY;
-  if (!apiKey) return null;
-  return new DeepSeekAgentLlm(new DeepSeekClient({ apiKey }));
+export function createAgentLlmFromEnv(bridge?: AiBridgeService | null): DeepSeekAgentLlm | null {
+  if (!bridge) return null;
+  return new DeepSeekAgentLlm(bridge);
 }

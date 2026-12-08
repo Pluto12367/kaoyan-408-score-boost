@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from app.ai.base import ChatMessage
+from app.ai.base import ChatMessage, ToolCall
 from app.ai.errors import ModelError
 from app.api.v1.deps import require_service_token
 from app.core.errors import NotConfiguredError
@@ -24,12 +24,32 @@ async def chat_completions(request: Request, body: ChatCompletionRequest) -> JSO
     provider = request.app.state.model_service
     if provider is None:
         raise NotConfiguredError("AI model")
-    messages = [ChatMessage(role=m.role, content=m.content) for m in body.messages]
+    messages = [
+        ChatMessage(
+            role=m.role,
+            content=m.content,
+            tool_calls=(
+                tuple(
+                    ToolCall(
+                        call_id=tc.id,
+                        name=tc.function.name,
+                        arguments=tc.function.arguments,
+                    )
+                    for tc in m.tool_calls
+                )
+                if m.tool_calls
+                else None
+            ),
+            tool_call_id=m.tool_call_id,
+        )
+        for m in body.messages
+    ]
     try:
         result = await provider.chat(
             messages,
             temperature=body.temperature,
             max_tokens=body.max_tokens,
+            tools=body.tools,
             json_mode=body.json_mode,
         )
     except ModelError as exc:
@@ -55,4 +75,9 @@ async def chat_completions(request: Request, body: ChatCompletionRequest) -> JSO
         "costUsd": result.cost_usd,
         "latencyMs": result.latency_ms,
     }
+    if result.tool_calls:
+        payload["toolCalls"] = [
+            {"id": tc.call_id, "name": tc.name, "arguments": tc.arguments}
+            for tc in result.tool_calls
+        ]
     return JSONResponse(content=envelope(payload))

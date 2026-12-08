@@ -36,6 +36,8 @@ export interface AiBridgeChatResult {
   source: AiBridgeSource;
   degraded: boolean;
   requestId?: string;
+  /** Present when the provider requested tool calls (Agent tool-calling). */
+  toolCalls?: Array<{ id?: string; name: string; arguments: string }>;
 }
 
 export interface AiBridgeFallbackEvent {
@@ -90,6 +92,7 @@ export class AiBridgeService {
         source: 'python',
         degraded: false,
         requestId,
+        ...(data.toolCalls ? { toolCalls: data.toolCalls } : {}),
       };
     } catch (error) {
       const fallback = this.classifyFallback(error);
@@ -125,6 +128,7 @@ export class AiBridgeService {
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.maxTokens !== undefined ? { maxTokens: input.maxTokens } : {}),
       ...(input.jsonMode ? { jsonMode: true } : {}),
+      ...(input.tools ? { tools: input.tools } : {}),
     });
     return {
       content: completion.content,
@@ -139,6 +143,7 @@ export class AiBridgeService {
       source,
       degraded,
       ...(requestId ? { requestId } : {}),
+      ...(completion.toolCalls ? { toolCalls: completion.toolCalls } : {}),
     };
   }
 

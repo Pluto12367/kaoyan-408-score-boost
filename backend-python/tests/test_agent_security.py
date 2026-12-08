@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from app.agents.service import AgentService
+from app.agents.tools import TOOL_SCHEMAS
 from app.ai.errors import ModelTimeoutError
 
 
@@ -100,3 +101,11 @@ async def test_workflow_fallback_without_user_degrades_gracefully(monkeypatch):
     assert called["uid"] is None
     assert "传输层连接管理" in result.answer["focusNodes"], "RAG focus 仍应可用"
     assert result.answer["suggestions"]
+
+
+def test_tool_schemas_do_not_expose_userid_parameter():
+    by_name = {item["function"]["name"]: item["function"]["parameters"] for item in TOOL_SCHEMAS}
+    for protected_tool in ("get_student_profile", "list_weak_nodes"):
+        params = by_name[protected_tool]
+        assert "userId" not in params.get("properties", {})
+        assert "userId" not in params.get("required", [])

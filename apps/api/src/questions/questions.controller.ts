@@ -4,7 +4,7 @@ import { CreateQuestionDto } from './dto/create-question.dto';
 import { ConfirmAiVariantDto, GenerateAiVariantDto } from './dto/ai-variant.dto';
 import { AiVariantService } from './ai-variant.service';
 import { RoleGuard } from '../auth/role.guard';
-import { Roles } from '../auth/roles.decorator';
+import { Public, Roles } from '../auth/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { toStudentQuestions } from './question-view';
 import type { UserProfile } from '@kaoyan408/shared';
@@ -16,7 +16,10 @@ export class QuestionsController {
     private readonly aiVariantService: AiVariantService,
   ) {}
 
+  // Public student catalog projection (`toStudentQuestions` strips answers, analyses,
+  // and option traps); kept @Public() to preserve smoke-migration unauthenticated checks.
   @Get()
+  @Public()
   listQuestions(@Query('knowledgePointId') knowledgePointId?: string, @Query('subject') subject?: string, @Query('chapter') chapter?: string) {
     return toStudentQuestions(this.questionsService.listQuestions({
       knowledgePointId,

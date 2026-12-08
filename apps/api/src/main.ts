@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { describeMasterySemantics } from '@kaoyan408/shared';
 import { AppModule } from './app.module';
+import { isPublicDeployEnv } from './auth/auth-environment';
 import { OperationLogService } from './operations/operation-log.service';
 import { validatePublicEnvironment } from './public-environment';
 
@@ -15,8 +16,8 @@ interface AuthenticatedRequest extends IncomingMessage {
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
-  // Production safety checks
-  if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
+  // Production / staging safety checks
+  if (isPublicDeployEnv(process.env.NODE_ENV)) {
     const errors = validatePublicEnvironment(process.env);
     if (errors.length > 0) {
       logger.error(`Unsafe environment configuration: ${errors.join('; ')}`);

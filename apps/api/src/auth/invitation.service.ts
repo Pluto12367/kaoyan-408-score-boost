@@ -3,6 +3,7 @@ import { Prisma, UserRole as PrismaUserRole } from '@prisma/client';
 import { createHmac, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditEventService } from '../operations/audit-event.service';
+import { resolveRuntimeSecret } from './auth-environment';
 import { hashPassword, validatePassword } from './password';
 import { invitationAvailability } from './invitation-policy';
 import type { RegisterAccountDto } from './dto/register-account.dto';
@@ -209,8 +210,9 @@ function validateName(value?: string) {
 }
 
 function invitationSecret() {
-  const secret = process.env.INVITATION_CODE_SECRET || process.env.JWT_SECRET;
-  if (secret) return secret;
-  if (process.env.NODE_ENV === 'production') throw new Error('INVITATION_CODE_SECRET or JWT_SECRET is required in production');
-  return 'development-only-invitation-code-secret';
+  return resolveRuntimeSecret({
+    envKeys: ['INVITATION_CODE_SECRET', 'JWT_SECRET'],
+    devFallback: 'development-only-invitation-code-secret',
+    missingMessage: 'INVITATION_CODE_SECRET or JWT_SECRET is required in non-development environments',
+  });
 }
