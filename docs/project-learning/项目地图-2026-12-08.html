@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>408 提分系统 · 项目全景（2026-12-08 核对）</title>
+<style>
+  :root{
+    color-scheme:light;
+    --page:#f6f7f4; --surface:#fff; --ink:#16211d; --muted:#55625c; --rule:#d9e0db;
+    --brand:#1f4f42; --brand-bg:#e9f2ee; --warn:#7a4a12; --warn-bg:#fbf1df; --code:#eef1f4;
+    font:15px/1.6 system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif;
+    color:var(--ink); background:var(--page);
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  h1,h2,h3,h4,p,ul,ol{margin:0}
+  h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.2}
+  h2{font-size:1.35rem;margin-bottom:.2rem}
+  h3{font-size:1.02rem}
+  code{font:.86em/1.5 ui-monospace,Consolas,monospace;background:var(--code);padding:.05em .3em;border-radius:.25em;overflow-wrap:anywhere}
+  .wrap{width:min(100% - 2rem,78rem);margin-inline:auto}
+  header{background:var(--brand);color:#fff;padding:2rem 0 1.6rem}
+  header .meta{font-size:.82rem;color:#c9ded5;margin-bottom:.6rem}
+  header p{color:#e2efe9;max-width:60rem;margin-top:.7rem}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.6rem;margin-top:1.3rem}
+  .stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:.5rem;padding:.6rem .7rem}
+  .stat b{display:block;font-size:1.35rem;line-height:1.2}
+  .stat span{font-size:.8rem;color:#cfe3da}
+  nav{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.2rem}
+  nav a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:.4rem;padding:.3rem .7rem;font-size:.88rem}
+  nav a:hover{background:rgba(255,255,255,.14)}
+  main{padding:1.8rem 0 3rem}
+  section+section{margin-top:2.2rem}
+  .note{color:var(--muted);font-size:.9rem;margin:.35rem 0 .9rem}
+  .panel{background:var(--surface);border:1px solid var(--rule);border-radius:.6rem;padding:.9rem 1rem}
+  .grid{display:grid;gap:.8rem}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(20rem,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
+  .layer{border:1px solid var(--rule);border-radius:.6rem;background:var(--surface);overflow:hidden}
+  .layer>h3{background:var(--brand-bg);color:var(--brand);padding:.5rem .8rem;border-bottom:1px solid var(--rule)}
+  .layer .body{padding:.7rem .8rem;font-size:.9rem}
+  .layer ul{padding-left:1.1rem}
+  .layer li{margin:.15rem 0}
+  .flow{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0}
+  .flow li{background:var(--brand-bg);border:1px solid var(--rule);border-radius:.4rem;padding:.4rem .65rem;font-size:.86rem}
+  .flow li b{color:var(--brand)}
+  .chain{counter-reset:step;list-style:none;padding:0;margin:0}
+  .chain li{position:relative;padding:.35rem 0 .35rem 2rem;border-bottom:1px dashed var(--rule);font-size:.9rem}
+  .chain li:last-child{border-bottom:0}
+  .chain li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:.4rem;width:1.45rem;height:1.45rem;border-radius:50%;background:var(--brand);color:#fff;font-size:.78rem;display:grid;place-items:center}
+  .tag{display:inline-block;font-size:.74rem;font-weight:600;border-radius:.3rem;padding:.05rem .4rem;margin-left:.35rem;vertical-align:.1em}
+  .t-warn{color:var(--warn);background:var(--warn-bg)}
+  .t-ok{color:var(--brand);background:var(--brand-bg)}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .talk{display:grid;gap:.7rem}
+  .talk .panel h3{color:var(--brand);margin-bottom:.35rem}
+  .red{border-left:4px solid var(--warn);background:var(--warn-bg);padding:.7rem .9rem;border-radius:.4rem;font-size:.9rem}
+  .red ul{margin:.35rem 0 0;padding-left:1.1rem}
+  footer{border-top:1px solid var(--rule);padding:1.2rem 0 2rem;color:var(--muted);font-size:.85rem}
+  @media print{header{background:#fff;color:#000;border-bottom:2px solid #000}header p,.stat span{color:#000}nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="meta">项目全景 · 全部数字于 2026-12-08 在本机实测 · 分支 feature/python-ai-service @ 4a7531fe（工作区含 20 个未提交文件）</div>
+    <h1>计算机考研 408 提分系统</h1>
+    <p>不是题库网站，而是把「答题行为」转成「下一步该学什么」的学习闭环系统：诊断 → 计划 → 练习 → 判题 → 错因 → 掌握度 → 复习推荐 → 阶段测验 → 报告。前端 React + Vite，后端 NestJS + Prisma + PostgreSQL，共享领域包 packages/shared，AI 能力正在迁往独立 Python FastAPI 服务。</p>
+    <div class="stats">
+      <div class="stat"><b>54</b><span>Prisma model（20 enum）</span></div>
+      <div class="stat"><b>41</b><span>数据库迁移（另有 1 个 lock 文件）</span></div>
+      <div class="stat"><b>191</b><span>后端 HTTP 路由</span></div>
+      <div class="stat"><b>2764</b><span>测试（2762 通过 / 0 失败 / 2 跳过）</span></div>
+      <div class="stat"><b>9.4 万</b><span>源码行（不含测试）</span></div>
+      <div class="stat"><b>639</b><span>次提交（2026-06-28 起）</span></div>
+    </div>
+    <nav>
+      <a href="#arch">系统全景</a>
+      <a href="#loop">提分闭环</a>
+      <a href="#subsystems">六大子系统</a>
+      <a href="#chains">核心调用链</a>
+      <a href="#engine">提分引擎</a>
+      <a href="#datamodel">数据模型</a>
+      <a href="#talk">面试讲法</a>
+      <a href="#risks">风险与漂移</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="arch">
+  <h2>1. 系统全景</h2>
+  <p class="note">四层结构。AI 调用正从 NestJS 直连 DeepSeek，改为经 AI_BRIDGE 路由到 Python 服务；这是当前最重要的迁移边界。</p>
+  <div class="grid g2">
+    <div class="layer">
+      <h3>浏览器 · apps/web（React 18 + Vite 5）</h3>
+      <div class="body">
+        <ul>
+          <li>单页工作台，<b>手写 hash 路由</b>（无 react-router），17 个 <code>RoleSection</code>：学生 8 / 教师 3 / 管理 6 个视图</li>
+          <li>数据层 11 个 hooks + <code>ModuleResource</code> 四态（loading / ready / mock / error）与 SWR 静默刷新</li>
+          <li><code>authenticatedFetch</code> 注入 Bearer、401 用 refresh token <b>单飞</b>续期</li>
+          <li>两种模式：本地 DEV 连真实 API；GitHub Pages 静态演示走 mock 工厂</li>
+        </ul>
+      </div>
+    </div>
+    <div class="layer">
+      <h3>API · apps/api（NestJS 10，CommonJS）</h3>
+      <div class="body">
+        <ul>
+          <li>15 个 controller / 191 条路由 / 103 个 service / 26 个 repository</li>
+          <li>全局 <code>RoleGuard</code> <b>默认拒绝</b>（无 <code>@Roles</code>/<code>@Public</code> 直接 403）+ 限流 60 次/分</li>
+          <li>自研 HMAC-SHA256 JWT（15 分钟）+ 一次性 refresh token（30 天，只存哈希）+ scrypt</li>
+          <li>业务巨石 <code>study.service.ts</code> 5666 行；<code>score-center</code> 是掌握度权威写路径</li>
+        </ul>
+      </div>
+    </div>
+    <div class="layer">
+      <h3>AI 服务 · backend-python（FastAPI）</h3>
+      <div class="body">
+        <ul>
+          <li>7 个端点：health / info / ai.chat / rag.search / coach.explain / agent.run</li>
+          <li>服务间认证 <code>SERVICE_TOKEN</code>（常量时间比对）+ <code>X-Request-ID</code> 全链透传</li>
+          <li>Agent：3 个<b>只读</b>工具，schema 层不暴露 userId，dispatch 层忽略 LLM 传入值</li>
+          <li>RAG：向量 + BM25 混合（0.7 / 0.3）、TTL 索引重建 + 单飞锁、hit@k / MRR 评测</li>
+          <li>对 PostgreSQL <b>只读</b>；Prisma 是唯一 schema 管理者</li>
+        </ul>
+      </div>
+    </div>
+    <div class="layer">
+      <h3>数据与工程</h3>
+      <div class="body">
+        <ul>
+          <li>PostgreSQL 16 + Prisma 5.18：54 model / 20 enum / 41 迁移 / schema 1327 行</li>
+          <li><code>packages/shared</code> 15803 行纯函数领域层，其中 <code>score-center</code> 8617 行是提分引擎</li>
+          <li>测试：<code>test/</code> 414 个 node:test 文件 56854 行；Python 13 个 pytest 文件</li>
+          <li>部署：Docker Compose + nginx + PostgreSQL（腾讯云，人工执行 deploy 脚本）；GitHub Pages 静态演示</li>
+          <li>治理：<code>AGENTS.md</code> 16 条红线 + <code>docs/current-sprint.md</code> 状态入口</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="loop">
+  <h2>2. 提分闭环（产品主线）</h2>
+  <p class="note">面试时先讲这条线，再讲技术。系统要回答学生的 5 个问题：我哪里薄弱？为什么做错？下一步学什么？练哪些题？一段时间后有没有提高？</p>
+  <ol class="flow">
+    <li><b>1</b> 邀请码注册 / 登录</li>
+    <li><b>2</b> 入学诊断（目标分、当前分、考试日期）</li>
+    <li><b>3</b> 生成 7 日学习计划</li>
+    <li><b>4</b> 今日任务（优先级排序）</li>
+    <li><b>5</b> 练习 / 模考答题</li>
+    <li><b>6</b> 判题 + 错因归类</li>
+    <li><b>7</b> 写练习记录（证据）</li>
+    <li><b>8</b> 更新掌握度（派生）</li>
+    <li><b>9</b> 薄弱识别 → 复习调度</li>
+    <li><b>10</b> 阶段测验 → 报告 → 回到计划</li>
+  </ol>
+  <p class="note" style="margin-top:.8rem">关键设计：第 7 步是<b>证据</b>（PracticeRecord / AnswerReceipt），第 8 步是<b>派生</b>（UserKnowledgeMastery + 快照），两者写入方隔离、不允许互相伪造。推荐与计划只消费派生结果，并保留可追溯的推荐理由。</p>
+</section>
+
+<section id="subsystems">
+  <h2>3. 六大子系统</h2>
+  <p class="note">每个子系统给「一句话职责 + 关键文件 + 面试可讲的亮点」。</p>
+  <div class="grid g3">
+    <div class="panel">
+      <h3>认证与权限</h3>
+      <p class="note">自研 JWT、一次性 refresh、默认拒绝 RBAC、三层数据隔离。</p>
+      <p><code>auth/auth.service.ts</code> · <code>auth/role.guard.ts</code> · <code>study/study.controller.ts</code></p>
+      <p><span class="tag t-ok">亮点</span>refresh 轮换用条件更新保证一次性；<code>timingSafeEqual</code> 防时序攻击；路由缺权限标注直接 403。</p>
+      <p><span class="tag t-warn">坑</span>access token 无法吊销（最长 15 分钟残留）；<code>ALLOW_DEMO_AUTH=true</code> 时用户不存在也放行。</p>
+    </div>
+    <div class="panel">
+      <h3>练习与判题</h3>
+      <p class="note">单题提交、会话答题、判题、错因归类、幂等与并发。</p>
+      <p><code>study/study.service.ts</code> · <code>shared/src/learning.ts</code> · <code>AnswerReceipt</code></p>
+      <p><span class="tag t-ok">亮点</span>幂等键 + 请求哈希 + 响应快照 + PENDING 抢占；会话用 <code>revision</code> 乐观锁 + 题目快照支持断点恢复。</p>
+      <p><span class="tag t-warn">坑</span>事务代码在 3232 / 3284 / 3365 三处重复；掌握度缓存在事务外刷新，有最长 60 秒陈旧窗口。</p>
+    </div>
+    <div class="panel">
+      <h3>掌握度与推荐</h3>
+      <p class="note">掌握度权威写路径 + 今日任务排序 + 复习调度。</p>
+      <p><code>score-center/{service,repository,routes}.ts</code> · <code>shared/src/score-center/*</code></p>
+      <p><span class="tag t-ok">亮点</span>掌握度写入用 version 乐观锁 + 指数退避重试；排序与理由可追溯；影子链路先验证再切权威路径。</p>
+      <p><span class="tag t-warn">坑</span>粗粒度 <code>KnowledgePoint</code> 与原子 <code>KnowledgeNode</code> 两套口径并存。</p>
+    </div>
+    <div class="panel">
+      <h3>AI 桥接与降级</h3>
+      <p class="note">把模型调用统一收口到 AI_BRIDGE，显式降级矩阵。</p>
+      <p><code>ai-bridge/{client,service}.ts</code> · <code>agent/agent-llm.ts</code></p>
+      <p><span class="tag t-ok">亮点</span>401 配置错误 / 422 调用方 bug 直接抛出不静默降级；只有 timeout / network / 503 才回退并标 <code>degraded=true</code>。</p>
+      <p><span class="tag t-warn">坑</span>TS 侧超时 25s 小于 Python 侧 30s×3 重试预算；Retry-After 解析了但没用。</p>
+    </div>
+    <div class="panel">
+      <h3>Python AI 与 RAG</h3>
+      <p class="note">模型代理、Agent 工具调用、混合检索与检索评测。</p>
+      <p><code>backend-python/app/{agents,rag,ai,coach}</code> · <code>scripts/eval_rag.py</code></p>
+      <p><span class="tag t-ok">亮点</span>跨语言 embedding 对齐（512 维 FNV-1a）有锚点测试；评测主动披露自检索偏差、样本不足输出 <code>insufficient_data</code>。</p>
+      <p><span class="tag t-warn">坑</span>无分块、纯 Python 暴力余弦检索；Agent 60 秒总时限只在循环顶部检查。</p>
+    </div>
+    <div class="panel">
+      <h3>前端工作台</h3>
+      <p class="note">三角色工作台、手写路由、资源状态机、演示模式。</p>
+      <p><code>App.tsx</code>(1854 行) · <code>hooks/*</code> · <code>api/{client,env,refreshGate}.ts</code></p>
+      <p><span class="tag t-ok">亮点</span>401 续期单飞 + 区分「并发已续期」与「真失败」；SWR 静默刷新不闪 loading。</p>
+      <p><span class="tag t-warn">坑</span>App.tsx 53 处 useState / 约 45 个 handler；生产仍有一处无门禁 mock 回退。</p>
+    </div>
+  </div>
+</section>
+
+<section id="chains">
+  <h2>4. 四条核心调用链（面试常问）</h2>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>A. 提交一道题 → 判题 → 掌握度</h3>
+      <ol class="chain">
+        <li><code>POST /practice-records</code>，强制 <code>Idempotency-Key</code>；controller 拒绝 body 里的 userId 越权</li>
+        <li><code>StudyService.createPracticeRecord</code> → 事务内取题、判题、<code>classifyMistake</code> 归因</li>
+        <li>写 <code>PracticeRecord</code>（证据）+ <code>AnswerReceipt</code>（幂等状态机 + 响应快照）</li>
+        <li><code>scoreCenterService.applyAttempts</code> → 解析题目关联知识节点 → 乐观锁写 <code>UserKnowledgeMastery</code> + 快照</li>
+        <li>错题写 <code>ReviewSchedule</code>；事务外刷新掌握度缓存、更新任务进度、埋点</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>B. 今日任务是怎么排出来的</h3>
+      <ol class="chain">
+        <li><code>GET /today/plan</code> → <code>StudyService.getTodayPlan</code></li>
+        <li>7 日窗口过期则结转任务，并按上周学习有效性调整负载</li>
+        <li>薄弱报告来自 shared 的 <code>computeWeaknessReport</code>（可用开关切到节点级口径）</li>
+        <li><code>scoreCenterService.getTodayScoreCenterPlan</code> 产出优先级任务</li>
+        <li>返回 phase / 摘要 / 优先任务 / 周进度 / 待复习 / 阶段检查点</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>C. AI 答疑（含降级）</h3>
+      <ol class="chain">
+        <li><code>POST /ai/tutor-reply</code> → 组装上下文（题目、解析、知识点、错因、最近错题）</li>
+        <li><code>AiTutorService</code> 注入 <code>AI_BRIDGE</code> → <code>chatCompletions</code></li>
+        <li><code>AI_BACKEND=local</code> 直连 DeepSeek；<code>python</code> 模式走 HTTP 到 FastAPI</li>
+        <li>失败按矩阵分流：401/422 抛出、502 返回 null 走模板、timeout/network/503 回退本地并标 degraded</li>
+        <li>全程写 <code>AiTutorLog</code>；前端失败显式报错，不伪造回复</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>D. Agent 问答（Python 侧）</h3>
+      <ol class="chain">
+        <li><code>POST /api/v1/agent/run</code>，<code>SERVICE_TOKEN</code> 认证，<code>X-Request-ID</code> 透传</li>
+        <li>受控 function-calling 循环：最多 6 步、总时限 60 秒</li>
+        <li>工具只有 3 个只读 SQL 工具；<b>userId 只认服务端传入值</b>，schema 里根本不暴露该参数</li>
+        <li>超时 / 步数耗尽 / 模型错误 → 走确定性 workflow 降级，先 RAG 取 focus 再取薄弱节点</li>
+        <li>返回 mode / steps（每步工具、耗时、是否成功）/ answer / fallbackReason</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="engine">
+  <h2>5. 提分引擎（score-center：35 个文件 / 8617 行）</h2>
+  <p class="note">这是项目最核心的算法资产，也是 2026-08 那批学习文档没有覆盖的部分。全部是纯函数：无 IO、无时钟、无随机源，时间由调用方注入。</p>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>推荐主链</h3>
+      <ol class="chain">
+        <li>输入：学生目标、节点状态、考频证据、前置关系、可用分钟数、距考天数</li>
+        <li><code>calculatePriority</code>：考频 0.37 + 薄弱 0.32 + 遗忘 0.16 + 难度 0.07 + 趋势 0.05 + 置顶 0.03</li>
+        <li><code>composeDailyPlan</code>：前置知识替换、分钟预算、学科配额、LEARN 上限、36h 冷却</li>
+        <li>输出：KNOWLEDGE / REVIEW / QUESTION_SET / TASK_DRAFT，默认最多 8 条</li>
+        <li>排序：score 降序 + nodeId 字典序 tie-break，保证同输入确定性</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>理由完整性（很值得讲）</h3>
+      <table>
+        <tr><th>档位</th><th>含义</th><th>展示规则</th></tr>
+        <tr><td>EVIDENCED</td><td>学生自己的观测数据</td><td>唯一能作为「为什么推荐」</td></tr>
+        <tr><td>INFERRED</td><td>考频 / 趋势 / 前置关系</td><td>单独标注，不冒充学生证据</td></tr>
+        <tr><td>CONTEXTUAL</td><td>距考近 / 证据不足</td><td>展示为「当前情况」</td></tr>
+      </table>
+      <p class="note" style="margin-top:.6rem">旧版为了「至少两条理由」从通用池凑数，会把未发生的原因展示给学生。现在凑数代码只留在 <code>fallbackReasons</code>，<b>永不渲染</b>；没有观测理由时明确显示「当前证据不足」。</p>
+    </div>
+    <div class="panel">
+      <h3>掌握度：影子验证 → 门禁 → 切换</h3>
+      <p>生产 EMA 有一个真实缺陷：不动点就是 target，导致低掌握度学生答错时 mastery 可能上升，高掌握度学生答对时可能下降。</p>
+      <ol class="chain">
+        <li>定义不变量：失败不提升、成功不下降、失败不减轻薄弱、影子差异有界可归因</li>
+        <li>候选 C1：correct → max(raw, mastery)，wrong → min(raw, mastery)</li>
+        <li>网格对照旧/新模型，输出违反项、最大差异、确定性</li>
+        <li>默认 <code>MASTERY_SEMANTICS=legacy</code>；显式 <code>c1</code> 才切换；回滚不重写历史</li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>效果评测与分数诚实性</h3>
+      <ul>
+        <li><b>FSRS-4.5</b>：17 个公开默认权重，代码明确标注<b>未训练</b>；预测回忆率只是模型估计。</li>
+        <li><b>Review shadow</b>：至少 30 个后续练习才给结论；没有后续练习是「无证据」，不算遗忘。</li>
+        <li><b>分数校准</b>：至少 5 对「预测 + 实际」且量纲/语义/来源/时间兼容，才计算 MAE 与 bias；否则 <code>insufficient_data</code>。</li>
+        <li><b>分数账本</b>：Prediction / Assessment / Outcome 三张物理表分离，预测无法直接升级成实考。</li>
+        <li><b>收益估算</b>：<code>expectedBenefit</code> 明确标 <code>PROXY, calibrated=false</code>，不是分数增益。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="red" style="margin-top:.9rem">
+    <b>面试官问「凭什么说能提分」时的诚实回答：</b>
+    我不能声称已经带来多少分的提升。系统能证明的是学习决策只消费可观测证据、掌握度是带不变量与影子验证的代理模型、预测分与实考分物理分离、效果评测有预注册样本门禁。要证明提分，需要真实学生群体的 PRIMARY 实考数据做校准；目前 PRIMARY 校准样本为 0，所以代码不会输出 Verified Score Gain。
+  </div>
+</section>
+<section id="datamodel">
+  <h2>6. 数据模型（54 model / 20 enum / 41 迁移）</h2>
+  <p class="note">Schema 1327 行。理解数据模型的关键不是背 54 张表，而是看懂「证据 / 派生 / 快照」三层与三套分数表。</p>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>按业务域分组</h3>
+      <table>
+        <tr><th>业务域</th><th>数量</th><th>代表表</th></tr>
+        <tr><td>账号与权限</td><td>7</td><td>User、RefreshToken、Invitation、TeacherStudentAuthorization、OperationLog、AuditEvent</td></tr>
+        <tr><td>运营 / 配置 / AI</td><td>4</td><td>Feedback、SystemConfig、RuntimeState、AiTutorLog</td></tr>
+        <tr><td>题库与版本</td><td>4</td><td>Question、QuestionFamily、QuestionKnowledgePoint、Paper</td></tr>
+        <tr><td>题目导入流水线</td><td>5</td><td>ImportBatch / Job / Candidate / Asset / Confirmation</td></tr>
+        <tr><td>知识点目录</td><td>9</td><td>KnowledgePoint、KnowledgeNode、Relation、NodeMap、QuestionNodeTag、ExamPaper/Question/Tag、FrequencySnapshot</td></tr>
+        <tr><td>练习与会话</td><td>5</td><td>LearningSession、PracticeRecord、WrongQuestionReview、AnswerReceipt、UserEvent</td></tr>
+        <tr><td>计划与推荐</td><td>5</td><td>StudyPlan、StudyTask、TaskCompletion、TaskProgress、RecommendationAction</td></tr>
+        <tr><td>间隔复习</td><td>2</td><td>ReviewSchedule、ReviewAttempt</td></tr>
+        <tr><td>掌握度</td><td>3</td><td>UserKnowledgeMastery、UserMasterySnapshot、UserNodeQuest</td></tr>
+        <tr><td>记忆卡</td><td>3</td><td>MemoryCard、UserMemoryCardState、MemoryCardReviewLog</td></tr>
+        <tr><td>考试与报告</td><td>2</td><td>AssessmentHistoryItem、ExamReviewPlan</td></tr>
+        <tr><td>分数账本</td><td>5</td><td>ScorePrediction、ScoreAssessment、ScoreOutcome、ScoreCorrection、ScoreLossItem</td></tr>
+      </table>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="panel">
+        <h3>三层语义</h3>
+        <table>
+          <tr><th>层</th><th>代表表</th><th>写法</th></tr>
+          <tr><td><b>证据</b></td><td>PracticeRecord、ReviewAttempt、UserEvent、ScoreAssessment/Outcome</td><td>追加写，不篡改历史</td></tr>
+          <tr><td><b>派生</b></td><td>UserKnowledgeMastery、UserNodeQuest、ScoreLossItem、RecommendationAction</td><td>由证据计算，可重建</td></tr>
+          <tr><td><b>快照</b></td><td>LearningSession.questionSnapshot、AnswerReceipt.responseSnapshot、ScorePrediction.inputsSnapshot</td><td>冻结当时输入/输出，历史可回放</td></tr>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>成体系的幂等与并发</h3>
+        <p>10 处业务幂等键：AnswerReceipt、ReviewAttempt、MemoryCardReviewLog、ImportConfirmation、UserEvent、RecommendationAction、StudyPlan、ScorePrediction、ScoreAssessment、ScoreOutcome。</p>
+        <p style="margin-top:.5rem">乐观锁 version：UserKnowledgeMastery、RecommendationAction、UserMemoryCardState、LearningSession、导入 Batch/Candidate。导入 worker 还有 lease 租约抢单。</p>
+      </div>
+      <div class="panel">
+        <h3>NULL ≠ 0 落在字段上</h3>
+        <p><code>Question.maxScore</code> 与 <code>ScoreLossItem.maxScore/earnedScore/lostScore</code> 全部 nullable。注释明确：null = 未定价/未知，绝不是 0；回填等于伪造。</p>
+      </div>
+      <div class="panel">
+        <h3>内容规模</h3>
+        <p>知识树 <b>1296</b> 节点（4 学科 / 24 章 / 119 节 / 1149 原子点）；粗粒度 <b>16</b> 个知识点靠映射桥接；2009–2026 共 <b>864</b> 道真题；起步题库 <b>320</b>；记忆卡 <b>171</b>；历史索引 <b>611</b>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="talk">
+  <h2>7. 面试怎么讲（三档 + 红线）</h2>
+  <div class="talk">
+    <div class="panel">
+      <h3>30 秒版</h3>
+      <p>我做的是一个 408 考研提分系统，不是刷题网站。学生做完入学诊断后，系统给出学习计划和每天的任务；每次答题都会变成证据，驱动错因归类、掌握度更新和复习推荐。技术上 React + NestJS + Prisma + PostgreSQL，核心算法放在共享领域包里保证前后端口径一致，AI 能力正在迁到独立的 Python FastAPI 服务。</p>
+    </div>
+    <div class="panel">
+      <h3>2 分钟版</h3>
+      <p>产品上要解决 4 个问题：不知道哪里薄弱、不知道为什么错、不知道下一步学什么、不知道有没有提高。所以系统设计成闭环：诊断 → 计划 → 做题 → 判题 → 错因 → 掌握度 → 复习 → 测验 → 报告。</p>
+      <p>架构上分三层加一个 AI 服务：前端是单页工作台，用 hash 路由和 hooks 管理状态；后端 NestJS 有 191 条路由，权限是默认拒绝的全局守卫；数据层 PostgreSQL 54 张表，其中练习记录是证据、掌握度是派生值，两者写入方隔离。AI 部分我做了两件比较硬的事：一是把模型调用统一收口到 AI_BRIDGE，把「什么时候可以降级、什么时候必须报错」写成显式矩阵；二是把 AI 能力迁到 Python 服务，Agent 工具层强制忽略模型传来的 userId，只认服务端认证上下文，并用测试钉死。</p>
+    </div>
+    <div class="panel">
+      <h3>5 分钟版（追加）</h3>
+      <p>再加三段：一是幂等与并发（答题提交用幂等键 + 响应快照，掌握度用乐观锁重试）；二是检索评测的诚实性（hit@k / MRR 的评测集和索引重叠，会高估效果，我在代码里显式标注了已知偏差，样本不足直接输出 insufficient_data）；三是主动讲技术债（单体 service 5666 行、两套掌握度口径、内存态导致无法水平扩容）。</p>
+    </div>
+  </div>
+  <div class="red" style="margin-top:.9rem">
+    <b>不能说的话（红线）</b>
+    <ul>
+      <li>不要把 RAG 的 hit@5 高分说成「检索准确率」——评测集与索引重叠，那是自检索上界，不是生产质量。</li>
+      <li>不要说「已验证提分 X 分」——Verified Score Gain 未实现，校准样本为 0；预测值、期望收益、掌握度提升都不能当已验证结果。</li>
+      <li>不要说「有完整 E2E 覆盖」——PostgreSQL 集成测试是独立门禁，本次未运行。</li>
+      <li>AI 辅助实现的模块要主动说明「我负责需求、审查、测试与验收」，不要含糊成全部自己写。</li>
+    </ul>
+  </div>
+</section>
+
+<section id="risks">
+  <h2>8. 已知风险与文档漂移</h2>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>按影响排序的风险</h3>
+      <table>
+        <tr><th>风险</th><th>影响</th></tr>
+        <tr><td>内存态 SoT + 跨用户共享数组</td><td>水平扩容即数据不一致；任一读取漏掉 userId 过滤就是越权泄漏</td></tr>
+        <tr><td>生产 mock 回退口子</td><td><code>App.tsx:135</code> 在 overview 为空时直接用 mock，无 <code>isMockAllowed()</code> 门禁</td></tr>
+        <tr><td>静态演示判定缺点号边界</td><td><code>endsWith('github.io')</code> 会把 <code>evilgithub.io</code> 判成演示模式并静默启用 mock；两份实现易漂移</td></tr>
+        <tr><td>Agent 用户身份来自请求体</td><td>SERVICE_TOKEN 只证明调用方是 NestJS；防的是模型越权，不是调用方越权</td></tr>
+        <tr><td><code>GET /questions</code> 公开</td><td>答案已剥离，但题库可匿名全量拉取</td></tr>
+        <tr><td>单体大文件</td><td><code>study.service.ts</code> 5666 行、<code>App.tsx</code> 1854 行，难以单测与复用</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>文档与代码不一致（截至 2026-12-08）</h3>
+      <table>
+        <tr><th>文档</th><th>写的</th><th>实际</th></tr>
+        <tr><td><code>docs/PROJECT_CONTEXT.md</code></td><td>41 迁移 / 411 测试文件 / §10 写 28 model 20 迁移</td><td>41 迁移 / 414 个文件 / 54 model</td></tr>
+        <tr><td><code>docs/ARCHITECTURE.md</code></td><td>StudyService 3655 行、App.tsx 1300+ 行、41 迁移</td><td>5666 行、1854 行、41 迁移</td></tr>
+        <tr><td><code>CLAUDE.md</code></td><td>StudyService 5280 行、411 测试文件、分支 <code>feature/v3-product-refactor</code></td><td>5666 行、414 个文件、当前分支 <code>feature/python-ai-service</code></td></tr>
+        <tr><td><code>docs/current-sprint.md</code></td><td>「M6-b1 代码修改尚未开始」</td><td>已有 5 个 M6-b1 提交（48734372 / 1c4d0d9a / 4a7531fe 等）</td></tr>
+        <tr><td><code>docs/migration/08_MIGRATION_PROGRESS.md</code></td><td>停留在 2026-11-10</td><td>M6-a 已完成、M6-b1 已提交、Agent 侧仍在途</td></tr>
+        <tr><td><code>docs/project-learning/01~07</code></td><td>2026-08 编写</td><td>未覆盖 score-center 提分引擎、Python 服务、AI_BRIDGE</td></tr>
+      </table>
+      <p class="note" style="margin-top:.6rem">仓库共 393 个文档文件（8.3MB），<code>docs/</code> 根目录就有约 200 个阶段报告。面试前不要试图读完，按本文档的顺序看即可。</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>本页面由只读调研生成，未修改任何代码；所有计数为 2026-12-08 本机实测（<code>npm test</code>：2764 / 2762 通过 / 0 失败 / 2 跳过，exit 0）。配套深度文档：<code>docs/project-learning/08-项目全景与面试讲解-2026-12-08.md</code>。</p>
+  </div>
+</footer>
+</body>
+</html>
