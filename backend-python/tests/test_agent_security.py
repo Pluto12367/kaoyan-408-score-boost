@@ -15,7 +15,16 @@ from app.ai.errors import ModelTimeoutError
 class FailingProvider:
     name = "failing"
 
-    async def chat(self, messages, *, temperature=None, max_tokens=None, tools=None):
+    async def chat(
+        self,
+        messages,
+        *,
+        temperature=None,
+        max_tokens=None,
+        tools=None,
+        timeout_seconds=None,
+        retry_policy=None,
+    ):
         raise ModelTimeoutError("boom")
 
 

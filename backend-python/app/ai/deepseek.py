@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import time
 
 import httpx
@@ -20,9 +19,12 @@ from app.ai.errors import (
     ModelHTTPError,
     ModelInvalidResponseError,
     ModelNetworkError,
+    ModelQuotaExhaustedError,
     ModelRateLimitError,
     ModelTimeoutError,
 )
+from app.ai.retry import RetryPolicy, compute_delay, parse_retry_after, remaining_budget_seconds
+from app.core.tracing import trace_span
 
 
 class DeepSeekProvider:
@@ -42,6 +44,7 @@ class DeepSeekProvider:
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._model = model
+        self._timeout_seconds = timeout_seconds
         self._max_retries = max_retries
         self._backoff = backoff_seconds
         self._price_prompt = price_prompt_per_m
@@ -59,6 +62,8 @@ class DeepSeekProvider:
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
         json_mode: bool = False,
+        timeout_seconds: float | None = None,
+        retry_policy=None,
     ) -> ChatResult:
         msgs = []
         for m in messages:
@@ -87,28 +92,63 @@ class DeepSeekProvider:
             payload["response_format"] = {"type": "json_object"}
 
         started = time.perf_counter()
+        policy = retry_policy or RetryPolicy(
+            max_retries=self._max_retries,
+            base_backoff_seconds=self._backoff,
+            max_backoff_seconds=30.0,
+        )
         last_error: Exception | None = None
-        for attempt in range(self._max_retries + 1):
+        last_retry_after: float | None = None
+        for attempt in range(policy.max_retries + 1):
+            remaining = remaining_budget_seconds(policy)
+            if remaining is not None and remaining <= 0:
+                raise ModelTimeoutError("model request budget exhausted")
             if attempt > 0:
-                delay = self._backoff * (2 ** (attempt - 1)) + random.uniform(0, 0.05)
-                await asyncio.sleep(delay)
-            try:
-                resp = await self._client.post(
-                    "/chat/completions", json=payload, headers=self._headers
+                delay = compute_delay(
+                    attempt,
+                    last_retry_after,
+                    policy,
+                    remaining_seconds=remaining,
                 )
+                await asyncio.sleep(delay)
+            attempt_timeout = timeout_seconds or self._timeout_seconds
+            if remaining is not None:
+                attempt_timeout = min(attempt_timeout, remaining)
+            try:
+                async with asyncio.timeout(attempt_timeout):
+                    async with trace_span(
+                        "llm.request",
+                        kind="llm",
+                        model=self._model,
+                        attempt=attempt + 1,
+                    ):
+                        resp = await self._client.post(
+                            "/chat/completions", json=payload, headers=self._headers
+                        )
+            except TimeoutError as exc:
+                last_error = ModelTimeoutError(f"model request timed out: {exc}")
+                last_retry_after = None
+                continue
             except httpx.TimeoutException as exc:
                 last_error = ModelTimeoutError(f"model request timed out: {exc}")
+                last_retry_after = None
                 continue
             except httpx.TransportError as exc:
                 last_error = ModelNetworkError(f"model network error: {exc}")
+                last_retry_after = None
                 continue
 
-            if resp.status_code == 429:
-                err = ModelRateLimitError("model rate limited (429)")
-                retry_after = resp.headers.get("retry-after")
-                if retry_after and retry_after.replace(".", "", 1).isdigit():
-                    err.retry_after_seconds = float(retry_after)
+            if resp.status_code in (429, 503):
+                retry_after = parse_retry_after(resp.headers.get("retry-after"))
+                if resp.status_code == 429 and self._is_quota_exhausted(resp):
+                    raise ModelQuotaExhaustedError("model quota exhausted")
+                if resp.status_code == 429:
+                    err = ModelRateLimitError("model rate limited (429)")
+                else:
+                    err = ModelHTTPError(503, "model service unavailable (503)")
+                err.retry_after_seconds = retry_after
                 last_error = err
+                last_retry_after = retry_after
                 continue
             if resp.status_code in (401, 403):
                 raise ModelAuthError(f"model auth failed ({resp.status_code})")
@@ -116,6 +156,7 @@ class DeepSeekProvider:
                 err = ModelHTTPError(resp.status_code, f"model http {resp.status_code}")
                 if err.retryable:
                     last_error = err
+                    last_retry_after = parse_retry_after(resp.headers.get("retry-after"))
                     continue
                 raise err
 
@@ -123,6 +164,18 @@ class DeepSeekProvider:
 
         assert last_error is not None  # 重试耗尽必然携带最后一次错误
         raise last_error
+
+    @staticmethod
+    def _is_quota_exhausted(resp: httpx.Response) -> bool:
+        try:
+            body = resp.json()
+        except ValueError:
+            return False
+        if not isinstance(body, dict):
+            return False
+        error = body.get("error")
+        code = error.get("code") if isinstance(error, dict) else body.get("code")
+        return code in {"insufficient_quota", "credit_balance_exhausted", "quota_exhausted"}
 
     def _parse(self, resp: httpx.Response, started: float) -> ChatResult:
         try:

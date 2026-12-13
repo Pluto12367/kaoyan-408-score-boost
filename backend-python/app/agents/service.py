@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass, field
@@ -20,6 +21,9 @@ from app.agents.tools import (
 )
 from app.ai.base import ChatMessage, ChatResult, ModelProvider
 from app.ai.errors import ModelError
+from app.ai.retry import RetryPolicy
+from app.core.budget import RequestBudget
+from app.core.tracing import trace_span
 
 SYSTEM_PROMPT = (
     "你是408考研学习分析 Agent。职责：分析学习情况、解释知识点、给出学习建议。\n"
@@ -56,76 +60,143 @@ class AgentService:
         database=None,
         max_steps: int = 6,
         deadline_seconds: float = 60.0,
+        fallback_reserve_seconds: float = 5.0,
+        tool_timeout_seconds: float = 5.0,
     ) -> None:
         self._provider = provider
         self._rag = rag_service
         self._database = database
         self._max_steps = max_steps
         self._deadline = deadline_seconds
+        self._fallback_reserve = fallback_reserve_seconds
+        self._tool_timeout = tool_timeout_seconds
 
-    async def run(self, message: str, user_id: str | None = None) -> AgentResult:
-        deadline = time.monotonic() + self._deadline
+    async def run(
+        self,
+        message: str,
+        user_id: str | None = None,
+        budget: RequestBudget | None = None,
+    ) -> AgentResult:
+        budget = budget or RequestBudget.from_timeout_ms(
+            total_ms=int(self._deadline * 1000)
+        )
+        llm_deadline = budget.deadline_monotonic - self._fallback_reserve
         steps: list[AgentStep] = []
         messages: list[ChatMessage] = [
             ChatMessage(role="system", content=SYSTEM_PROMPT),
             ChatMessage(role="user", content=message),
         ]
+        fallback_reason = "max_steps_reached"
+        agent_retry_policy = RetryPolicy(
+            max_retries=0,
+            base_backoff_seconds=0.0,
+            max_backoff_seconds=0.0,
+            total_deadline_monotonic=llm_deadline,
+        )
         try:
-            for step_no in range(1, self._max_steps + 1):
-                if time.monotonic() > deadline:
-                    return await self._workflow_fallback(
-                        message, steps, "deadline_reached", user_id
+            async with asyncio.timeout_at(llm_deadline):
+                for step_no in range(1, self._max_steps + 1):
+                    remaining = max(0.001, llm_deadline - time.monotonic())
+                    result = await self._provider.chat(
+                        messages,
+                        tools=TOOL_SCHEMAS,
+                        timeout_seconds=min(remaining, budget.remaining_seconds()),
+                        retry_policy=agent_retry_policy,
                     )
-                result = await self._provider.chat(messages, tools=TOOL_SCHEMAS)
-                if not result.tool_calls:
-                    return self._finalize_llm(steps, result)
-                messages.append(
-                    ChatMessage(
-                        role="assistant",
-                        content=result.content,
-                        tool_calls=result.tool_calls,
+                    if not result.tool_calls:
+                        return self._finalize_llm(steps, result)
+                    messages.append(
+                        ChatMessage(
+                            role="assistant",
+                            content=result.content,
+                            tool_calls=result.tool_calls,
+                        )
                     )
-                )
-                for tc in result.tool_calls:
-                    started = time.perf_counter()
-                    try:
-                        payload = await self._dispatch(tc.name, tc.arguments, user_id)
-                        duration = int((time.perf_counter() - started) * 1000)
-                        steps.append(
-                            AgentStep(
-                                step_no, tc.name, True, duration,
-                                truncate_result(payload, 120),
+                    for tc in result.tool_calls:
+                        started = time.perf_counter()
+                        try:
+                            async with asyncio.timeout(
+                                budget.child_timeout(self._tool_timeout)
+                            ):
+                                async with trace_span(
+                                    f"tool.{tc.name}", kind="tool", tool=tc.name
+                                ):
+                                    payload = await self._dispatch(
+                                        tc.name, tc.arguments, user_id
+                                    )
+                            duration = int((time.perf_counter() - started) * 1000)
+                            steps.append(
+                                AgentStep(
+                                    step_no,
+                                    tc.name,
+                                    True,
+                                    duration,
+                                    truncate_result(payload, 120),
+                                )
                             )
-                        )
-                        messages.append(
-                            ChatMessage(
-                                role="tool",
-                                content=truncate_result(payload),
-                                tool_call_id=tc.call_id,
+                            messages.append(
+                                ChatMessage(
+                                    role="tool",
+                                    content=truncate_result(payload),
+                                    tool_call_id=tc.call_id,
+                                )
                             )
-                        )
-                    except Exception as exc:  # noqa: BLE001 —— 工具失败回填错误继续循环
-                        duration = int((time.perf_counter() - started) * 1000)
-                        error = f"{type(exc).__name__}: {exc}"
-                        steps.append(
-                            AgentStep(
-                                step_no, tc.name, False, duration, "tool failed", error
+                        except TimeoutError:
+                            duration = int((time.perf_counter() - started) * 1000)
+                            error = "tool_timeout"
+                            steps.append(
+                                AgentStep(
+                                    step_no,
+                                    tc.name,
+                                    False,
+                                    duration,
+                                    "tool failed",
+                                    error,
+                                )
                             )
-                        )
-                        messages.append(
-                            ChatMessage(
-                                role="tool",
-                                content=json.dumps({"error": error}, ensure_ascii=False),
-                                tool_call_id=tc.call_id,
+                            messages.append(
+                                ChatMessage(
+                                    role="tool",
+                                    content=json.dumps(
+                                        {"error": error}, ensure_ascii=False
+                                    ),
+                                    tool_call_id=tc.call_id,
+                                )
                             )
-                        )
-            return await self._workflow_fallback(
-                message, steps, "max_steps_reached", user_id
-            )
+                        except Exception as exc:  # noqa: BLE001 —— 工具失败回填错误继续循环
+                            duration = int((time.perf_counter() - started) * 1000)
+                            error = f"{type(exc).__name__}: {exc}"
+                            steps.append(
+                                AgentStep(
+                                    step_no,
+                                    tc.name,
+                                    False,
+                                    duration,
+                                    "tool failed",
+                                    error,
+                                )
+                            )
+                            messages.append(
+                                ChatMessage(
+                                    role="tool",
+                                    content=json.dumps(
+                                        {"error": error}, ensure_ascii=False
+                                    ),
+                                    tool_call_id=tc.call_id,
+                                )
+                            )
+        except TimeoutError:
+            fallback_reason = "deadline_reached"
         except ModelError as exc:
-            return await self._workflow_fallback(
-                message, steps, f"llm_error:{exc.kind}", user_id
-            )
+            fallback_reason = f"llm_error:{exc.kind}"
+
+        return await self._workflow_fallback(
+            message,
+            steps,
+            fallback_reason,
+            user_id,
+            fallback_timeout_seconds=budget.child_timeout(self._fallback_reserve),
+        )
 
     async def _dispatch(self, name: str, arguments: str, user_id: str | None) -> dict:
         if name == "search_knowledge":
@@ -158,6 +229,42 @@ class AgentService:
         )
 
     async def _workflow_fallback(
+        self,
+        message: str,
+        steps: list[AgentStep],
+        reason: str,
+        user_id: str | None,
+        *,
+        fallback_timeout_seconds: float | None = None,
+    ) -> AgentResult:
+        try:
+            if fallback_timeout_seconds is not None:
+                async with asyncio.timeout(fallback_timeout_seconds):
+                    async with trace_span(
+                        "agent.fallback",
+                        kind="workflow",
+                        fallback_reason=reason,
+                    ):
+                        return await self._build_workflow(message, steps, reason, user_id)
+            async with trace_span(
+                "agent.fallback",
+                kind="workflow",
+                fallback_reason=reason,
+            ):
+                return await self._build_workflow(message, steps, reason, user_id)
+        except TimeoutError:
+            return AgentResult(
+                mode="workflow",
+                steps=steps,
+                answer={
+                    "summary": "（降级超时）系统未能在预算内生成学习建议。",
+                    "focusNodes": [],
+                    "suggestions": ["请稍后重试，或先完成已安排的学习任务"],
+                },
+                fallback_reason="fallback_timeout",
+            )
+
+    async def _build_workflow(
         self,
         message: str,
         steps: list[AgentStep],

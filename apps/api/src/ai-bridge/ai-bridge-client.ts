@@ -22,14 +22,16 @@ export class AiBridgeError extends Error {
   /** Envelope code from the Python side (e.g. 503 not_configured). */
   readonly code?: number;
   readonly requestId?: string;
+  readonly retryAfterMs?: number;
 
-  constructor(kind: AiBridgeErrorKind, message: string, options: { status?: number; code?: number; requestId?: string } = {}) {
+  constructor(kind: AiBridgeErrorKind, message: string, options: { status?: number; code?: number; requestId?: string; retryAfterMs?: number } = {}) {
     super(message);
     this.name = 'AiBridgeError';
     this.kind = kind;
     this.status = options.status;
     this.code = options.code;
     this.requestId = options.requestId;
+    this.retryAfterMs = options.retryAfterMs;
   }
 }
 
@@ -60,6 +62,7 @@ export interface BridgeChatInput {
   tools?: Array<Record<string, unknown>>;
   idempotencyKey?: string;
   requestId?: string;
+  budgetMs?: number;
 }
 
 export interface BridgeChatData {
@@ -79,6 +82,7 @@ export interface BridgeRagSearchInput {
   topK?: number;
   idempotencyKey?: string;
   requestId?: string;
+  budgetMs?: number;
 }
 
 interface Envelope<T> {
@@ -86,6 +90,8 @@ interface Envelope<T> {
   message: string;
   data: T | null;
   requestId: string;
+  details?: { retryAfterMs?: number };
+  retryAfterMs?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS ?? 25000);
@@ -121,7 +127,7 @@ export class AiBridgeClient {
       ...(input.jsonMode ? { jsonMode: true } : {}),
       ...(input.tools ? { tools: input.tools } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-    }, input.requestId);
+    }, input.requestId, input.budgetMs);
   }
 
   /** Hybrid retrieval (POST /api/v1/rag/search). Idempotent: may retry ≤2 times. */
@@ -130,19 +136,28 @@ export class AiBridgeClient {
       query: input.query,
       ...(input.topK !== undefined ? { topK: input.topK } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-    }, input.requestId);
+    }, input.requestId, input.budgetMs);
   }
 
-  private async postWithRetry<T>(path: string, body: unknown, requestId?: string): Promise<{ data: T; requestId: string }> {
+  private async postWithRetry<T>(path: string, body: unknown, requestId?: string, budgetMs?: number): Promise<{ data: T; requestId: string }> {
+    const deadline = Date.now() + (budgetMs ?? this.timeoutMs);
     let lastError: AiBridgeError | undefined;
     for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw new AiBridgeError('timeout', 'Python AI service request budget exhausted', { requestId });
+      }
       if (attempt > 0) {
-        // Full jitter keeps concurrent callers from retrying in lockstep.
         const backoff = this.baseDelayMs * 2 ** (attempt - 1);
-        await sleep(Math.random() * backoff);
+        const retryAfter = lastError?.retryAfterMs;
+        const delay = retryAfter !== undefined ? Math.min(retryAfter, remaining) : Math.random() * Math.min(backoff, remaining);
+        if (delay >= remaining) {
+          throw new AiBridgeError('timeout', 'Python AI service retry delay exceeds request budget', { requestId });
+        }
+        await sleep(delay);
       }
       try {
-        return await this.post<T>(path, body, requestId);
+        return await this.post<T>(path, body, requestId, Math.max(1, deadline - Date.now()));
       } catch (error) {
         const bridgeError = error instanceof AiBridgeError ? error : undefined;
         const transient =
@@ -157,10 +172,11 @@ export class AiBridgeClient {
     throw lastError;
   }
 
-  private async post<T>(path: string, body: unknown, requestId?: string): Promise<{ data: T; requestId: string }> {
+  private async post<T>(path: string, body: unknown, requestId?: string, budgetMs?: number): Promise<{ data: T; requestId: string }> {
     const requestIds = requestId ?? crypto.randomUUID();
+    const timeoutMs = Math.min(this.timeoutMs, budgetMs ?? this.timeoutMs);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -169,13 +185,14 @@ export class AiBridgeClient {
           'content-type': 'application/json',
           authorization: `Bearer ${this.serviceToken}`,
           'x-request-id': requestIds,
+          'x-timeout-ms': String(Math.max(1, Math.floor(timeoutMs))),
         },
         body: JSON.stringify(body),
         signal: controller.signal,
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        throw new AiBridgeError('timeout', `Python AI service timed out after ${this.timeoutMs}ms`, { requestId: requestIds });
+        throw new AiBridgeError('timeout', `Python AI service timed out after ${timeoutMs}ms`, { requestId: requestIds });
       }
       throw new AiBridgeError('network', error instanceof Error ? error.message : String(error), { requestId: requestIds });
     } finally {
@@ -194,6 +211,7 @@ export class AiBridgeClient {
         status: response.status,
         code: envelope?.code,
         requestId: envelope?.requestId ?? requestIds,
+        retryAfterMs: envelope?.details?.retryAfterMs ?? envelope?.retryAfterMs,
       });
     }
     if (envelope.code !== 0) {
@@ -201,6 +219,7 @@ export class AiBridgeClient {
         status: response.status,
         code: envelope.code,
         requestId: envelope.requestId,
+        retryAfterMs: envelope.details?.retryAfterMs ?? envelope.retryAfterMs,
       });
     }
     if (envelope.data === null || envelope.data === undefined) {

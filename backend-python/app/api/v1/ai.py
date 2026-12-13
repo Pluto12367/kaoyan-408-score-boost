@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 
 from app.ai.base import ChatMessage, ToolCall
 from app.ai.errors import ModelError
+from app.ai.retry import RetryPolicy
 from app.api.v1.deps import require_service_token
+from app.core.budget import current_request_budget
 from app.core.errors import NotConfiguredError
 from app.core.responses import envelope, error_response
 from app.schemas.ai import ChatCompletionRequest
@@ -45,19 +47,34 @@ async def chat_completions(request: Request, body: ChatCompletionRequest) -> JSO
         for m in body.messages
     ]
     try:
+        settings = request.app.state.settings
+        budget = current_request_budget()
+        retry_policy = RetryPolicy(
+            max_retries=settings.ai_max_retries,
+            base_backoff_seconds=settings.ai_retry_backoff_seconds,
+            max_backoff_seconds=30.0,
+            total_deadline_monotonic=budget.deadline_monotonic if budget else None,
+        )
         result = await provider.chat(
             messages,
             temperature=body.temperature,
             max_tokens=body.max_tokens,
             tools=body.tools,
             json_mode=body.json_mode,
+            timeout_seconds=budget.child_timeout(settings.ai_timeout_seconds) if budget else None,
+            retry_policy=retry_policy,
         )
     except ModelError as exc:
+        retry_after = getattr(exc, "retry_after_seconds", None)
         return error_response(
             502,
             f"model upstream error: {exc.kind}",
             code="model_error",
-            details={"kind": exc.kind, "provider": provider.name},
+            details={
+                "kind": exc.kind,
+                "provider": provider.name,
+                **({"retryAfterMs": int(retry_after * 1000)} if retry_after is not None else {}),
+            },
         )
     usage = None
     if result.usage is not None:

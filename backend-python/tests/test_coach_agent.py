@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import httpx
 
@@ -16,6 +17,7 @@ from app.api.v1.rag import router as _rag_router  # noqa: F401 —— 确保路�
 from tests.conftest import build_app
 from tests.test_ai_provider import OK_RESPONSE, make_provider
 from tests.test_rag_endpoint import FakeHit, FakeSearchResult
+from tests.test_user_context import make_assertion
 
 
 class ScriptedProvider:
@@ -35,6 +37,8 @@ class ScriptedProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
+        timeout_seconds: float | None = None,
+        retry_policy=None,
     ) -> ChatResult:
         self.calls.append({"messages": list(messages), "tools": tools})
         if self._error is not None:
@@ -265,11 +269,19 @@ async def test_agent_endpoint_503_when_not_configured():
 
 async def test_agent_endpoint_roundtrip():
     app = build_app(agent_service=FakeAgentService(), service_token="tok")
+    request_id = "r-agent"
+    assertion = make_assertion(
+        user_id="u-1", request_id=request_id, exp=int(time.time()) + 60
+    )
     async with await get_client(app) as client:
         resp = await client.post(
             "/api/v1/agent/run",
-            json={"message": "分析", "userId": "u-1"},
-            headers={"Authorization": "Bearer tok"},
+            json={"message": "分析"},
+            headers={
+                "Authorization": "Bearer tok",
+                "X-Request-ID": request_id,
+                "X-User-Assertion": assertion,
+            },
         )
     assert resp.status_code == 200
     data = resp.json()["data"]

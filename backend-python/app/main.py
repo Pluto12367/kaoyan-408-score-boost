@@ -12,10 +12,12 @@ from app.ai.service import build_model_service
 from app.api.v1.router import api_router
 from app.cache.redis import Redis
 from app.coach.service import CoachService
+from app.core.budget import RequestBudgetMiddleware
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.core.request_context import RequestIdMiddleware
 from app.core.responses import register_exception_handlers
+from app.core.tracing import JsonlTraceSink, TraceMiddleware
 from app.database.session import Database
 from app.rag.service import RagService
 
@@ -75,6 +77,16 @@ def create_app(
     else:
         fastapi.state.agent_service = None
 
+    fastapi.add_middleware(
+        RequestBudgetMiddleware,
+        default_timeout_ms=settings.ai_request_timeout_ms,
+        max_timeout_ms=settings.ai_max_request_timeout_ms,
+    )
+    fastapi.add_middleware(
+        TraceMiddleware,
+        enabled=settings.trace_enabled,
+        sink=JsonlTraceSink(settings.trace_log_path),
+    )
     fastapi.add_middleware(RequestIdMiddleware)
     register_exception_handlers(fastapi)
     fastapi.include_router(api_router)

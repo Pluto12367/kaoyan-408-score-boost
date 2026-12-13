@@ -2,6 +2,7 @@
 
 ## 当前迁移任务（2026-11-25）
 
+- **PY-M6 可靠性五项实施（2026-12-13，CODE READY 待 Owner 评审；分支 `feature/python-ai-service`）**：Agent deadline 取消传播（`asyncio.timeout_at` + 工具级 timeout）、`X-User-Assertion` 收紧 `/agent/run` 身份（请求体移除 `userId`）、Retry-After/重试总预算（TS/Python 双侧，`X-Timeout-Ms`）、RAG holdout 隔离评测（排除 holdout 题 chunk + 近重复同片）、JSONL Trace + 回放。门禁（一手 2026-12-13）：pytest **228 passed / 5 skipped**、ruff **PASS**（修复 1×E501）、`build:api`/`build:web` **PASS**、`npm test` **2767/2769/0/2 skipped**；真实跨服务 E2E **UNVERIFIED**、PostgreSQL 集成 **BLOCKED**（Docker 未启动）。遗留：`budgetMs` 与 `createUserAssertion` 尚无生产调用方（接线缺口）；新增 Node 测试 import `apps/api/dist`，干净环境需先 `build:api`。设计/实施见 [可靠性设计](superpowers/specs/2026-12-08-python-ai-reliability-design.md)。
 - M0 只读审计已交付。Owner 已批准启动 M6-b1 模型传输接入，代码修改尚未开始。
 - 当前步骤为模块导读和第一道动手练习。完成后进入方案评审，代码实施与流量切换按各自的 Owner 门禁执行。
 - [学习与开发记录](project-learning/学习与开发记录.md) 保存各模块的练习、贡献、测试和独立验收。

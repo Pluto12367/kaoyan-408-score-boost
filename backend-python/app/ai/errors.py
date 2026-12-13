@@ -34,6 +34,7 @@ class ModelHTTPError(ModelError):
         super().__init__(message)
         self.status_code = status_code
         self.retryable = status_code >= 500
+        self.retry_after_seconds: float | None = None
 
 
 class ModelAuthError(ModelError):
@@ -44,3 +45,8 @@ class ModelAuthError(ModelError):
 
 class ModelInvalidResponseError(ModelError):
     kind = "invalid_response"
+
+
+class ModelQuotaExhaustedError(ModelError):
+    kind = "quota_exhausted"
+    retryable = False

@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     ai_api_key: str | None = None
     ai_model: str | None = None
     ai_timeout_seconds: float = 30.0
+    ai_request_timeout_ms: int = 25_000
+    ai_max_request_timeout_ms: int = 60_000
     ai_max_retries: int = 2
     ai_retry_backoff_seconds: float = 0.5
     # 单价（USD / 1M tokens）：双侧齐备才派生成本，否则 cost=None（UNAVAILABLE）
@@ -92,6 +94,10 @@ class Settings(BaseSettings):
     # ---- RAG ----
     rag_corpus_question_limit: int = 2000
     rag_index_ttl_seconds: float = 3600.0
+
+    # ---- Trace（默认关闭；打开后写 JSONL/stdout）----
+    trace_enabled: bool = False
+    trace_log_path: str | None = None
 
     # ---- 服务间认证（阶段 6 NestJS→Python）----
     service_token: str | None = None

@@ -24,6 +24,8 @@ class MockProvider:
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
         json_mode: bool = False,
+        timeout_seconds: float | None = None,
+        retry_policy=None,
     ) -> ChatResult:
         started = time.perf_counter()
         return ChatResult(

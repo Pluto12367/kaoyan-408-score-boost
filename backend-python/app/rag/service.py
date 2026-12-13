@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from app.core.config import Settings
 from app.core.errors import NotConfiguredError
+from app.core.tracing import trace_span
 from app.rag.corpus_loader import RagCorpus, load_corpus
 from app.rag.embedding import (
     EmbeddingProvider,
@@ -32,6 +33,8 @@ class ChunkCitation:
     source: str
     text: str
     score: float
+    chunk_id: str = ""
+    node_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +105,10 @@ class RagService:
             return corpus  # type: ignore[return-value]
 
     async def _embed(self, texts: list[str]) -> list[list[float]]:
+        async with trace_span("rag.embed", kind="rag", chunks=len(texts)):
+            return await self._embed_inner(texts)
+
+    async def _embed_inner(self, texts: list[str]) -> list[list[float]]:
         """统一同步/异步 embedder：本地确定性为同步，远程 OpenAI 兼容为 async。"""
         result = self._embedder.embed(texts)
         if inspect.isawaitable(result):
@@ -120,6 +127,10 @@ class RagService:
         self._built_at = time.monotonic()
 
     async def search(self, query: str, top_k: int = 5) -> SearchResult:
+        async with trace_span("rag.search", kind="rag", top_k=top_k):
+            return await self._search(query, top_k)
+
+    async def _search(self, query: str, top_k: int = 5) -> SearchResult:
         started = time.perf_counter()
         corpus = await self._ensure_index()
         if not corpus.chunks:
@@ -148,7 +159,15 @@ class RagService:
             for node_id in chunk.node_ids:
                 entry = agg.setdefault(node_id, {"score": 0.0, "chunks": []})
                 entry["score"] = max(entry["score"], score)
-                entry["chunks"].append(ChunkCitation(chunk.source, chunk.text, score))
+                entry["chunks"].append(
+                    ChunkCitation(
+                        chunk.source,
+                        chunk.text,
+                        score,
+                        chunk_id=chunk.chunk_id,
+                        node_ids=chunk.node_ids,
+                    )
+                )
         hits = [
             SearchHit(
                 node_id=node_id,

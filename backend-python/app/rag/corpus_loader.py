@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.rag.evaluation import EvalCase
+
 
 @dataclass(frozen=True)
 class RagChunk:
@@ -27,7 +29,12 @@ class RagCorpus:
     node_titles: dict[str, str]
 
 
-async def load_corpus(engine: AsyncEngine, *, question_limit: int = 2000) -> RagCorpus:
+async def load_corpus(
+    engine: AsyncEngine,
+    *,
+    question_limit: int = 2000,
+    exclude_question_ids: set[str] | None = None,
+) -> RagCorpus:
     async with engine.connect() as conn:
         node_rows = (
             await conn.execute(
@@ -89,6 +96,8 @@ async def load_corpus(engine: AsyncEngine, *, question_limit: int = 2000) -> Rag
         tags_by_question.setdefault(t["questionId"], []).append(t["knowledgeNodeId"])
 
     for r in question_rows:
+        if exclude_question_ids and r["id"] in exclude_question_ids:
+            continue
         analysis = (r["analysis"] or "").strip()
         if not analysis:
             continue
@@ -101,6 +110,31 @@ async def load_corpus(engine: AsyncEngine, *, question_limit: int = 2000) -> Rag
             )
         )
     return RagCorpus(chunks=chunks, node_titles=node_titles)
+
+
+async def load_eval_cases(
+    engine: AsyncEngine, *, limit: int = 500
+) -> list[EvalCase]:
+    sql = text(
+        'WITH picked AS ('
+        '  SELECT id, stem FROM "Question" WHERE "isCurrent" = true '
+        '  AND stem IS NOT NULL ORDER BY id LIMIT :limit'
+        ') '
+        'SELECT p.id AS id, p.stem AS stem, t."knowledgeNodeId" AS nid '
+        'FROM picked p JOIN "QuestionKnowledgeNodeTag" t ON t."questionId" = p.id'
+    )
+    async with engine.connect() as conn:
+        rows = (await conn.execute(sql, {"limit": limit})).mappings().all()
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        entry = grouped.setdefault(
+            row["id"], {"stem": row["stem"], "nodes": set()}
+        )
+        entry["nodes"].add(row["nid"])
+    return [
+        EvalCase(question_id, entry["stem"], frozenset(entry["nodes"]), "index")
+        for question_id, entry in grouped.items()
+    ]
 
 
 async def load_gold_set(
