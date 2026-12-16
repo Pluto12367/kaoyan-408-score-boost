@@ -19,6 +19,8 @@ export type AttemptFact = {
   correct: boolean;
   timeSpentSec: number;
   submittedAt: Date | string;
+  /** Server-derived grading provenance; only `objective` may update mastery. */
+  gradingMode?: string | null;
 };
 
 export type MasteryPersistence = MasteryState & {
@@ -267,7 +269,7 @@ export async function loadMasterySnapshots(db: DbClient, userId: string) {
   });
 }
 
-export async function touchWrongQuestion(db: DbClient, userId: string, questionId: string, now: Date) {
+export async function touchWrongQuestion(db: DbClient, userId: string, questionId: string, _now: Date) {
   await db.wrongQuestionReview.upsert({
     where: { userId_questionId: { userId, questionId } },
     create: {

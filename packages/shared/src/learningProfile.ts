@@ -6,7 +6,7 @@ export interface LearningProfileSummary {
   targetScore?: number;
   currentScore?: number;
   weakestSubject?: string;
-  accuracyRate: number;
+  accuracyRate: number | null;
   streakDays: number;
 }
 
@@ -99,7 +99,7 @@ function buildStateReason(input: BuildLearningProfileInput): string {
   if (speedRiskCount > 0) {
     return '正确率尚可，但部分知识点仍存在速度风险，需要加入限时训练。';
   }
-  if (input.summary.accuracyRate >= 75 && input.summary.streakDays >= 3) {
+  if (input.summary.accuracyRate !== null && input.summary.accuracyRate >= 75 && input.summary.streakDays >= 3) {
     return '当前学习节奏稳定，适合进入强化巩固和真题提升。';
   }
   if (input.loopStats.reviewedWrongQuestionCount > 0) {
@@ -134,7 +134,10 @@ export function buildLearningProfile(input: BuildLearningProfileInput): Learning
   const wrongCount = input.loopStats.wrongQuestionCount;
   const learningState: LearningProfileInsight['learningState'] = !input.loopStats.diagnosticCompleted || weakCount >= 3 || wrongCount >= 3
     ? 'risky'
-    : input.summary.accuracyRate >= 75 && input.summary.streakDays >= 3 && input.loopStats.reviewedWrongQuestionCount > 0
+    : input.summary.accuracyRate !== null
+      && input.summary.accuracyRate >= 75
+      && input.summary.streakDays >= 3
+      && input.loopStats.reviewedWrongQuestionCount > 0
       ? 'rising'
       : 'stable';
 

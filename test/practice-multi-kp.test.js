@@ -47,6 +47,7 @@ test('P2-4: a multi-knowledge-point record counts toward every related point', (
       expectedTimeSec: 90,
       mistakeReason: '概念混淆',
       submittedAt: '2026-08-06',
+      gradingMode: 'objective',
     }],
     targetScore: 100,
   });

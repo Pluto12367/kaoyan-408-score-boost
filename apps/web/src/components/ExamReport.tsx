@@ -60,6 +60,9 @@ export function ExamReportView({ sessionId, onClose }: Props) {
   if (!report) return <div className="panel"><p className="task-status">加载考试报告...</p></div>;
 
   const { summary } = report;
+  const objectiveRateLabel = summary.objectiveAccuracyRate === null
+    ? 'insufficient_data'
+    : `${summary.objectiveAccuracyRate}%`;
 
   return (
     <div className="exam-report">
@@ -74,42 +77,55 @@ export function ExamReportView({ sessionId, onClose }: Props) {
       {/* Score summary */}
       <div className="report-score-hero">
         <div className="score-circle">
-          <strong>{summary.accuracyRate}</strong>
-          <span>正确率 %</span>
+          <strong>{summary.accuracyRate === null ? '—' : summary.accuracyRate}</strong>
+          <span>{summary.accuracyRate === null ? '客观正确率（insufficient_data）' : '客观正确率 %'}</span>
         </div>
         <div className="score-details">
-          <div><Target size={16} /> 答对 {summary.correctCount}/{summary.totalQuestions} 题</div>
+          <div><Target size={16} /> 整卷完成 {summary.answeredCount}/{summary.totalQuestions} 题</div>
           <div><Clock size={16} /> 用时 {Math.round(summary.totalTimeSec / 60)} 分钟{summary.overtime ? ' (超时)' : ''}</div>
           <div><AlertTriangle size={16} /> 未答 {summary.unansweredCount} 题</div>
-          <div><Target size={16} /> 客观题 {summary.objectiveCorrectCount}/{summary.objectiveQuestionCount} · {summary.objectiveAccuracyRate}%</div>
+          <div><Target size={16} /> 客观题 答对 {summary.objectiveCorrectCount}/{summary.objectiveQuestionCount} 题 · {objectiveRateLabel}</div>
+          {summary.objectiveAccuracyStatus === 'insufficient_data' ? (
+            <div><AlertTriangle size={16} /> 暂无客观判题有效分母（insufficient_data：{summary.objectiveAccuracyReason ?? 'no_objective_questions'}）</div>
+          ) : null}
           {summary.subjectiveQuestionCount > 0 ? (
             <div><BookOpen size={16} /> {summary.subjectiveMaxScore > 0
-              ? `综合题自评 ${summary.subjectiveEarnedScore}/${summary.subjectiveMaxScore} · ${summary.subjectiveScoreRate}%`
+              ? `综合题自评参考（PROXY）${summary.subjectiveEarnedScore}/${summary.subjectiveMaxScore} · ${summary.subjectiveScoreRate}%（不计入客观正确率与能力证据）`
               : `综合题 ${summary.subjectiveQuestionCount} 题未作答或未自评`}</div>
           ) : null}
         </div>
         {scoreHistory ? (
           <div className="score-trend">
             <TrendingUp size={16} />
+            <span>{scoreHistory.latestAccuracyRate === null
+              ? '最近客观题正确率 —（insufficient_data）'
+              : `最近客观题正确率 ${scoreHistory.latestAccuracyRate}%`}</span>
             <span>{scoreHistory.trendLabel}</span>
-            <span>共 {scoreHistory.totalExams} 次考试</span>
+            <span>共 {scoreHistory.totalExams} 次有效客观考试</span>
           </div>
         ) : null}
       </div>
 
       {/* Subject breakdown */}
       <div className="report-section">
-        <h4><BookOpen size={16} /> 分科表现</h4>
+        <h4><BookOpen size={16} /> 分科客观表现</h4>
         <div className="subject-grid">
-          {report.subjectBreakdown.map((s) => (
-            <div key={s.subject} className="subject-card">
-              <strong>{s.subject}</strong>
-              <div className="subject-bar">
-                <div className="subject-fill" style={{ width: `${s.accuracyRate}%` }} />
+          {report.subjectBreakdown.map((s) => {
+            const subjectRate = s.objectiveAccuracyRate ?? s.accuracyRate;
+            const objectiveTotal = s.objectiveQuestionCount ?? s.totalQuestions;
+            const objectiveCorrect = s.objectiveCorrectCount ?? s.correctCount;
+            return (
+              <div key={s.subject} className="subject-card">
+                <strong>{s.subject}</strong>
+                <div className="subject-bar">
+                  <div className="subject-fill" style={{ width: `${subjectRate === null ? 0 : subjectRate}%` }} />
+                </div>
+                <span>{subjectRate === null
+                  ? `客观题 ${objectiveCorrect}/${objectiveTotal} · insufficient_data`
+                  : `客观题 ${objectiveCorrect}/${objectiveTotal} · ${subjectRate}% · 整卷 ${s.totalQuestions} 题 · 均${s.avgTimeSec}秒`}</span>
               </div>
-              <span>{s.correctCount}/{s.totalQuestions} · {s.accuracyRate}% · 总用时{s.totalTimeSec}秒 · 均{s.avgTimeSec}秒</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -166,21 +182,26 @@ export function ExamReportView({ sessionId, onClose }: Props) {
             ))}
           </div>
         </div>
-      ) : reviewError ? (
+      ) : null}
+      {reviewTasks === null && reviewError ? (
         <div className="report-section module-inline-error">
           <p className="task-status">考后复习计划暂不可用：{reviewError}</p>
           <button type="button" className="secondary-action" onClick={() => void loadReviewTasks()}>重试复习计划</button>
         </div>
-      ) : <div className="report-section"><p className="task-status">正在生成考后复习计划...</p></div>}
+      ) : null}
+      {reviewTasks === null && reviewError === null ? (
+        <div className="report-section"><p className="task-status">正在生成考后复习计划...</p></div>
+      ) : null}
 
       {/* Score history */}
       {scoreHistory && scoreHistory.history.length > 0 ? (
         <div className="report-section">
-          <h4>历史成绩趋势</h4>
+          <h4>历史练习正确率趋势（客观题口径）</h4>
+          <p className="task-status">仅统计有可信客观题分母的考试（自评 / AI 辅助自评不计入）；趋势差异单位为百分点，不代表已验证提分。</p>
           <div className="history-strip">
             {scoreHistory.history.map((h) => (
               <div key={h.sessionId} className="history-bar-wrapper">
-                <div className="history-bar" style={{ height: `${h.accuracyRate}%` }} title={`${h.date}: ${h.accuracyRate}%`} />
+                <div className="history-bar" style={{ height: `${h.accuracyRate}%` }} title={`${h.date}: 客观题正确率 ${h.accuracyRate}%（${h.correctCount}/${h.totalQuestions}）`} />
                 <span>{h.date.slice(5)}</span>
               </div>
             ))}
@@ -190,37 +211,50 @@ export function ExamReportView({ sessionId, onClose }: Props) {
       {scoreHistory?.lossTrend && scoreHistory.lossTrend.dataStatus === 'OK' ? (
         <div className="report-section" data-testid="exam-loss-trend">
           <h4>失分趋势（观察口径）</h4>
-          <p className="task-status">
-            {scoreHistory.lossTrend.summary.latestDelta != null
-              ? `最近一次模考：${scoreHistory.lossTrend.summary.latestObservedLostScore ?? '—'} 分失分，${scoreHistory.lossTrend.summary.latestDelta < 0 ? `较上次少丢 ${Math.abs(scoreHistory.lossTrend.summary.latestDelta)} 分` : scoreHistory.lossTrend.summary.latestDelta > 0 ? `较上次多丢 ${scoreHistory.lossTrend.summary.latestDelta} 分` : '与上次持平'}（OBSERVED 口径，不含自评）`
-              : `最近一次模考：${scoreHistory.lossTrend.summary.latestObservedLostScore ?? '—'} 分失分（暂无相邻对比）`}
-          </p>
+          <p className="task-status">{buildLossTrendSummary(scoreHistory.lossTrend.summary)}</p>
           <ul className="exam-loss-list">
-            {scoreHistory.lossTrend.rows.slice(-5).reverse().map((row) => (
-              <li key={row.sessionId}>
-                <strong>{row.date}</strong>
-                <span>
-                  {row.observedLostScore == null
-                    ? '该次没有可用失分证据'
-                    : `OBSERVED 失 ${row.observedLostScore} 分${row.proxyLostScore ? ` · PROXY（自评）${row.proxyLostScore} 分` : ''}${row.unpricedLossQuestions > 0 ? ` · ${row.unpricedLossQuestions} 题未定价` : ''}`}
-                </span>
-                {row.observedLossDeltaLabel ? <small>{row.observedLossDeltaLabel}</small> : row.deltaReason ? <small>{row.deltaReason}</small> : null}
-                {row.nodes.length > 0 ? (
-                  <small className="exam-loss-nodes">
-                    主要在：{row.nodes.slice(0, 2).map((node) => `${node.nodeId}（${node.observedLostScore} 分）`).join('、')}
-                  </small>
-                ) : null}
-              </li>
-            ))}
+            {scoreHistory.lossTrend.rows.slice(-5).reverse().map((row) => {
+              const deltaText = row.observedLossDeltaLabel ?? row.deltaReason;
+              return (
+                <li key={row.sessionId}>
+                  <strong>{row.date}</strong>
+                  <span>{buildLossRowText(row)}</span>
+                  {deltaText ? <small>{deltaText}</small> : null}
+                  {row.nodes.length > 0 ? (
+                    <small className="exam-loss-nodes">
+                      主要在：{row.nodes.slice(0, 2).map((node) => `${node.nodeId}（${node.observedLostScore} 分）`).join('、')}
+                    </small>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}
       {historyError ? (
         <div className="report-section module-inline-error">
-          <p className="task-status">历史成绩暂不可用：{historyError}</p>
-          <button type="button" className="secondary-action" onClick={() => void loadScoreHistory()}>重试成绩趋势</button>
+          <p className="task-status">历史练习正确率暂不可用：{historyError}</p>
+          <button type="button" className="secondary-action" onClick={() => void loadScoreHistory()}>重试历史练习正确率</button>
         </div>
-      ) : !scoreHistory ? <div className="report-section"><p className="task-status">正在加载历史成绩...</p></div> : null}
+      ) : null}
+      {historyError === null && scoreHistory === null ? (
+        <div className="report-section"><p className="task-status">正在加载历史练习正确率...</p></div>
+      ) : null}
     </div>
   );
+}
+
+function buildLossTrendSummary(summary: NonNullable<ScoreHistory['lossTrend']>['summary']): string {
+  const lost = summary.latestObservedLostScore ?? '—';
+  if (summary.latestDelta === null) return `最近一次模考：${lost} 分失分（暂无相邻对比）`;
+  if (summary.latestDelta < 0) return `最近一次模考：${lost} 分失分，较上次少丢 ${Math.abs(summary.latestDelta)} 分（OBSERVED 口径，不含自评）`;
+  if (summary.latestDelta > 0) return `最近一次模考：${lost} 分失分，较上次多丢 ${summary.latestDelta} 分（OBSERVED 口径，不含自评）`;
+  return `最近一次模考：${lost} 分失分，与上次持平（OBSERVED 口径，不含自评）`;
+}
+
+function buildLossRowText(row: NonNullable<ScoreHistory['lossTrend']>['rows'][number]): string {
+  if (row.observedLostScore == null) return '该次没有可用失分证据';
+  const proxy = row.proxyLostScore ? ` · PROXY（自评）${row.proxyLostScore} 分` : '';
+  const unpriced = row.unpricedLossQuestions > 0 ? ` · ${row.unpricedLossQuestions} 题未定价` : '';
+  return `OBSERVED 失 ${row.observedLostScore} 分${proxy}${unpriced}`;
 }

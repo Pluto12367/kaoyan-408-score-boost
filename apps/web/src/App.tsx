@@ -43,7 +43,6 @@ import { useDashboardOverviewData } from './hooks/useDashboardOverviewData';
 import { useCanonicalOverviewData } from './hooks/useCanonicalOverviewData';
 import { useStudentContextData } from './hooks/useStudentContextData';
 import { useRoleWorkspaceData } from './hooks/useRoleWorkspaceData';
-import { ModuleUnavailable } from './components/ModuleResourceState';
 import type { SessionView } from './api/endpoints/sessions';
 import type { PracticeAnswerResult } from './api/endpoints/practice';
 import { fetchDueReviews, type DueReviewsResponse } from './api/endpoints/review';
@@ -94,7 +93,7 @@ import {
   type TutorReply,
 } from './api';
 import { computeStageReport } from '@kaoyan408/shared';
-import type { FeedbackDraft, MistakeReason, UserProfile, UserRole } from '@kaoyan408/shared';
+import type { FeedbackDraft, MistakeReason, UserRole } from '@kaoyan408/shared';
 import { useAuth } from './hooks/useAuth';
 import {
   roleLabel,
@@ -110,7 +109,6 @@ const ExamReportView = lazy(() => import('./components/ExamReport').then((m) => 
 import { ExamDiagnosisPanel } from './features/report/ExamDiagnosisPanel';
 const AdminWorkspace = lazy(() => import('./features/admin/AdminWorkspace').then((m) => ({ default: m.AdminWorkspace })));
 const TeacherWorkspace = lazy(() => import('./features/teacher/TeacherWorkspace').then((m) => ({ default: m.TeacherWorkspace })));
-const TodayPlan = lazy(() => import('./components/TodayPlan').then((m) => ({ default: m.TodayPlan })));
 const KnowledgeCatalog = lazy(() => import('./features/knowledge-catalog/KnowledgeCatalog').then((m) => ({ default: m.KnowledgeCatalog })));
 
 interface QuestContext {
@@ -127,7 +125,7 @@ export function App() {
 function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const {
     authSession, sessionUser, authMode, authStatus,
-    setAuthSession, setSessionUser, setAuthMode, setAuthStatus,
+    setSessionUser, setAuthMode,
     handleRoleSwitch, handleAccountSubmit, handlePasswordChangeSubmit, handleLogout, lastAuthAction,
   } = auth;
 
@@ -448,7 +446,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
   }
 
-  const { student, questions, knowledgePoints, report, plan, wrongQuestions, learningCalendar, stageAssessment, practiceRecords } = overview;
+  const { student, questions, report, plan, wrongQuestions, learningCalendar, stageAssessment, practiceRecords } = overview;
   const stageReport = useMemo(() => {
     if (!studentLearning.assessmentHistory.data || !studentProgress.masteryMap.data || !studentLearning.wrongQuestionSummary.data) {
       return null;
@@ -588,6 +586,9 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   }
 
   function addMockPaperResultToHistory(result: PaperSubmitResult, paper: GeneratedPaper) {
+    const score = result.score;
+    const accuracyRate = result.accuracyRate;
+    if (score === null || accuracyRate === null) return;
     updateAssessmentHistory((current) => {
       const nextItem = {
         id: `assessment-history-static-${Date.now()}`,
@@ -595,13 +596,13 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
         userId: result.userId,
         title: paper.title,
         submittedAt: result.submittedAt,
-        score: result.score,
+        score,
         totalScore: 100,
-        accuracyRate: result.accuracyRate,
+        accuracyRate,
         elapsedSec: result.examSession.elapsedSec,
         unansweredCount: result.examSession.unansweredCount,
         weakPointTitle: result.weakKnowledgePoints[0] ?? '限时整卷训练',
-        reviewSuggestion: result.accuracyRate >= 80
+        reviewSuggestion: accuracyRate >= 80
           ? '本次表现较稳定，建议进入真题整卷训练，并保留错题复盘节奏。'
           : `先处理 ${result.weakKnowledgePoints[0] ?? '本次薄弱点'}，再补 1 组变式题验证是否真正掌握。`,
       };
@@ -1297,7 +1298,9 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
       if (mockResult) addMockPaperResultToHistory(mockResult, paper);
       setApiState('mock');
       setPaperStatus(mockResult
-        ? `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
+        ? (mockResult.score === null || mockResult.accuracyRate === null
+          ? '已使用静态演示数据提交：暂无有效客观判题（insufficient_data），可查看试卷报告。'
+          : `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`)
         : '试卷提交失败，请稍后重试。');
       return;
     }
@@ -1319,7 +1322,9 @@ paperId: paper.id,
       await refreshWrongQuestionSummary();
       await refreshAssessmentHistory();
       setApiState('connected');
-      setPaperStatus(`试卷已提交：${result.score} 分，正确率 ${result.accuracyRate}%，已同步 ${result.syncedPracticeRecordCount} 条练习记录。`);
+      setPaperStatus(result.score === null || result.accuracyRate === null
+        ? `试卷已提交：暂无有效客观判题（insufficient_data），已同步 ${result.syncedPracticeRecordCount} 条练习记录。`
+        : `试卷已提交：${result.score} 分，正确率 ${result.accuracyRate}%，已同步 ${result.syncedPracticeRecordCount} 条练习记录。`);
     } catch {
       if (!isMockAllowed()) {
         setPaperStatus('试卷提交失败，未生成任何演示成绩，请稍后重试。');
@@ -1331,7 +1336,9 @@ paperId: paper.id,
       setPaperSession(mockResult?.examSession ?? null);
       if (mockResult) addMockPaperResultToHistory(mockResult, paper);
       setPaperStatus(mockResult
-        ? `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
+        ? (mockResult.score === null || mockResult.accuracyRate === null
+          ? '已使用静态演示数据提交：暂无有效客观判题（insufficient_data），可查看试卷报告。'
+          : `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`)
         : '试卷提交失败，请稍后重试。');
       setApiState(isMockAllowed() ? 'mock' : 'error');
     }
@@ -1801,14 +1808,20 @@ paperId: paper.id,
                 setPaperSession(mockResult?.examSession ?? null);
                 if (mockResult && latestPaper) addMockPaperResultToHistory(mockResult, latestPaper);
                 setPaperStatus(mockResult
-                  ? `模拟考试已完成：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，报告已生成。`
+                  ? (mockResult.score === null || mockResult.accuracyRate === null
+                    ? '模拟考试已完成：暂无有效客观判题（insufficient_data），报告已生成。'
+                    : `模拟考试已完成：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，报告已生成。`)
                   : '模拟考试已提交。');
                 setApiState('mock');
               } else if (isStaticDemoMode() && completedType === 'practice_set') {
-                setPracticeStatus(`专项练习已完成：正确率 ${result.accuracyRate}%，错题已进入复盘队列。`);
+                setPracticeStatus(result.accuracyRate === null
+                  ? '专项练习已完成：暂无有效客观判题（insufficient_data），错题已进入复盘队列。'
+                  : `专项练习已完成：正确率 ${result.accuracyRate}%，错题已进入复盘队列。`);
                 setApiState('mock');
               } else if (isStaticDemoMode() && completedType === 'stage_assessment') {
-                setAssessmentStatus(`阶段测评已完成：${Math.round(result.accuracyRate)} 分，需复盘 ${result.records.filter((record) => !record.correct).length} 处。`);
+                setAssessmentStatus(result.accuracyRate === null
+                  ? `阶段测评已完成：暂无有效客观判题（insufficient_data），需复盘 ${result.records.filter((record) => !record.correct).length} 处。`
+                  : `阶段测评已完成：${Math.round(result.accuracyRate)} 分，需复盘 ${result.records.filter((record) => !record.correct).length} 处。`);
                 setApiState('mock');
               } else if (completedType === 'paper') {
                 setExamReportSessionId(result.sessionId);

@@ -20,7 +20,7 @@ export function LearningProfileCard({ profile, onRetry }: { profile: ModuleResou
       </div>
       <ModuleResourceMeta resource={profile} onRetry={onRetry} />
       <div className="profile-grid">
-        <article><strong>{data.summary.accuracyRate}%</strong><span>综合正确率</span></article>
+        <article><strong>{data.summary.accuracyRate === null ? '--' : `${data.summary.accuracyRate}%`}</strong><span>客观题正确率{data.summary.accuracyRate === null ? '（insufficient_data）' : ''}</span></article>
         <article><strong>{data.summary.streakDays}</strong><span>连续学习天数</span></article>
         <article><strong>{data.loopStats.wrongQuestionCount}</strong><span>待处理错题</span></article>
         <article><strong>{data.loopStats.reviewedWrongQuestionCount}</strong><span>已复盘错题</span></article>

@@ -267,8 +267,12 @@ async function runJourney() {
   }, ids.studentHeaders);
   assert.equal(submission.syncedPracticeRecordCount, 2);
   const day1Mastery = await masteryRow();
-  assert.ok(day1Mastery && day1Mastery.attempts === 2, 'the paper produced two ability observations');
-  record('day1-paper', `paper submitted: 大题 self 2/6 (wrong, partial) + objective wrong → ${submission.syncedPracticeRecordCount} records, mastery ${day1Mastery.mastery.toFixed(4)}`);
+  assert.ok(day1Mastery && day1Mastery.attempts === 1, 'only the objective attempt is an ability observation (self-assessed 大题 excluded)');
+  assert.equal(day1Mastery.correctCount, 0, 'objective sibling wrong → no objective correct count');
+  assert.equal(day1Mastery.wrongCount, 1, 'objective sibling wrong → one objective wrong count');
+  const day1State = await prisma.userKnowledgeMastery.findFirst({ where: { userId: ids.student, knowledgeNodeId: ids.node } });
+  assert.ok(day1State, 'official mastery row exists from the objective attempt only');
+  record('day1-paper', `paper submitted: 大题 self 2/6 (PROXY review only) + objective wrong → ${submission.syncedPracticeRecordCount} records, objective-only mastery attempts=${day1Mastery.attempts} mastery=${day1Mastery.mastery.toFixed(4)}`);
 
   // ScoreLoss ledger: PROXY vs OBSERVED in separate lanes (IL-6).
   const lossRows = await prisma.scoreLossItem.findMany({ where: { userId: ids.student } });
@@ -337,15 +341,45 @@ async function runJourney() {
   record('day1-recovery', `score-recovery → 2 losses awaiting re-attempt (大题 4 proxy / objective 2 observed)`);
 
   // ── Day 3 — the retest: the student rewrites the 大题 fully (6/6) ──────
+  const beforeRetest = await prisma.userKnowledgeMastery.findFirst({
+    where: { userId: ids.student, knowledgeNodeId: ids.node },
+    select: {
+      mastery: true, accuracy: true, recentAccuracy: true, attempts: true,
+      correctCount: true, wrongCount: true, confidence: true, version: true,
+      retention: true, stabilityDays: true,
+      lastLearnedAt: true,
+      lastReviewedAt: true, nextReviewAt: true, pinned: true, updatedAt: true,
+    },
+  });
+  assert.ok(beforeRetest, 'mastery row exists before the subjective-only retest');
+  const [beforeSnapshots, beforeRecords] = await Promise.all([
+    prisma.userMasterySnapshot.count({ where: { userId: ids.student, knowledgeNodeId: ids.node } }),
+    prisma.practiceRecord.count({ where: { userId: ids.student } }),
+  ]);
   const retest = await postJson(`${apiUrl}/practice-records`, {
     questionId: ids.big, knowledgePointId: ids.point, selectedAnswer: '完整作答：时间复杂度o(nlogn)，空间复杂度o(n)。',
     timeSpentSec: 300, selfScore: 6, maxScore: 6,
   }, { ...ids.studentHeaders, 'idempotency-key': `lqc-retest-${runId}` });
-  assert.equal(retest.correct, true, 'a 6/6 self-scored retest grades correct');
+  assert.equal(retest.correct, true, 'self-report threshold still retains its review/reference record');
   const day3Mastery = await masteryRow();
-  assert.equal(day3Mastery.attempts, 3, 'retest recorded as the 3rd observation');
-  assert.ok(day3Mastery.mastery > day1Mastery.mastery,
-    `retest moves ability state up (${day1Mastery.mastery.toFixed(4)} → ${day3Mastery.mastery.toFixed(4)})`);
+  const afterRetest = await prisma.userKnowledgeMastery.findFirst({
+    where: { userId: ids.student, knowledgeNodeId: ids.node },
+    select: {
+      mastery: true, accuracy: true, recentAccuracy: true, attempts: true,
+      correctCount: true, wrongCount: true, confidence: true, version: true,
+      retention: true, stabilityDays: true,
+      lastLearnedAt: true,
+      lastReviewedAt: true, nextReviewAt: true, pinned: true, updatedAt: true,
+    },
+  });
+  assert.deepEqual(afterRetest, beforeRetest, 'subjective-only 6/6 retest must not change any official mastery field or timestamp');
+  assert.equal(day3Mastery.attempts, 1, 'self-scored retest does not add an ability observation');
+  const [afterSnapshots, afterRecords] = await Promise.all([
+    prisma.userMasterySnapshot.count({ where: { userId: ids.student, knowledgeNodeId: ids.node } }),
+    prisma.practiceRecord.count({ where: { userId: ids.student } }),
+  ]);
+  assert.equal(afterSnapshots, beforeSnapshots, 'no new mastery snapshot from subjective-only retest');
+  assert.equal(afterRecords, beforeRecords + 1, 'the retest practice record itself is still persisted for review/reference');
 
   const lossRowsAfter = await prisma.scoreLossItem.findMany({ where: { userId: ids.student } });
   assert.equal(lossRowsAfter.length, 2, 'the ledger stays append-only: a retest adds no loss rows');
@@ -360,7 +394,7 @@ async function runJourney() {
     'the objective loss the student never re-answered stays outstanding');
   assert.equal(recoveryAfter.summary.recoveredQuestions, 1);
   assert.equal(recoveryAfter.summary.awaitingQuestions, 1);
-  record('day3-retest', `rewrote the 大题 (6/6) → mastery ${day3Mastery.mastery.toFixed(4)}, recovery: 大题 recovered (proxy 4) / objective still awaiting 2 — per-question discrimination`);
+  record('day3-retest', `subjective 6/6 retest persisted as review/reference only; mastery state unchanged (attempts=${day3Mastery.attempts}); recovery: 大题 recovered (proxy 4) / objective still awaiting 2`);
 
   // ── F4 rubric channel — the dedicated 大题 scoring path ────────────────
   const rubricView = await getJson(`${apiUrl}/questions/${ids.big}/rubric`, ids.studentHeaders);

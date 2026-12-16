@@ -46,7 +46,6 @@ export function GoalProgressInsight({
   const currentScore = student?.currentScore;
   const targetScore = student?.targetScore;
   const scoreGapView = resolveScoreGapView(currentScore, targetScore);
-  const scoreGap = scoreGapView.gap;
   const weekFocus = getWeekFocus(report, todayPlan, taskChapter);
   const taskContribution = getTaskContribution(todayPlan, taskTitle, taskSubject);
   const completedTasks = todayPlan?.summary.completedTasks ?? 0;
@@ -93,7 +92,7 @@ export function GoalProgressInsight({
       <p>
         {scoreGapView.guidance
           ?? (estimatedGain != null
-            ? `当前报告预估可提升 ${estimatedGain} 分；本卡只解释学习方向，不承诺单题立即涨分。`
+            ? `规则估算参考：当前报告基于规则的提升参考 ${estimatedGain} 分；该数值为规则估算，不代表已验证提分。`
             : `已完成 ${completedTasks}/${totalTasks} 项今日任务；继续完成后，系统会用真实练习记录校准目标差距。`)}
       </p>
     </section>

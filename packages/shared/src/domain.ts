@@ -143,12 +143,12 @@ export interface WeakPoint {
 }
 
 export interface WeaknessReport {
-  accuracyRate: number;
+  accuracyRate: number | null;
   completionRate: number;
   weakPoints: WeakPoint[];
   speedRisks: WeakPoint[];
   mistakeReasons: Record<string, number>;
-  estimatedGain: number;
+  estimatedGain: number | null;
   summary: string;
 }
 

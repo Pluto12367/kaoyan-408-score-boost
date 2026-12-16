@@ -33,6 +33,7 @@ function record(knowledgePointId, correct, overrides = {}) {
     expectedTimeSec: 90,
     mistakeReason: correct ? null : '概念混淆',
     submittedAt: '2026-08-01',
+    gradingMode: 'objective',
     ...overrides,
   };
 }
@@ -114,4 +115,11 @@ test('stage 5: estimatePredictedScore handles an empty baseline without crashing
   assert.ok(Number.isFinite(estimate.bestEstimate));
   assert.ok(estimate.minScore <= estimate.bestEstimate);
   assert.ok(estimate.bestEstimate <= estimate.maxScore);
+});
+
+test('P0-04: empty objective records produce null accuracy and insufficient-data summary', () => {
+  const report = computeWeaknessReport({ knowledgePoints, records: [], targetScore: 115 });
+  assert.equal(report.accuracyRate, null);
+  assert.equal(report.estimatedGain, null);
+  assert.match(report.summary, /insufficient_data/);
 });

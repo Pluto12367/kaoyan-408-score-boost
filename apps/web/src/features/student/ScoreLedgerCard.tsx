@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchRecoveryEvidence, type RecoveryEvidenceResponse } from '../../api/endpoints/recoveryEvidence';
 
 /**
- * V14 ①（D-V-1′/D-V-2/D-V-3 批准 2026-09-27）— 提分账本卡。
+ * V14 ①（D-V-1′/D-V-2/D-V-3 批准 2026-09-27）— 练习失分回收账本卡。
  *
  * 两层口径分列（OBSERVED 同题追回 / PROXY 同节点与 AI·自评判分）；
  * 样本 < 3 → insufficient_data 空态（"系统在为你记账"文案本身即价值，D-V-3）；
@@ -25,20 +25,20 @@ export function ScoreLedgerCard() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : '提分账本加载失败');
+          setError(cause instanceof Error ? cause.message : '练习失分回收记录加载失败');
           setLoading(false);
         }
       });
     return () => { cancelled = true; };
   }, []);
 
-  if (loading) return <p className="muted">正在汇总提分账本…</p>;
-  if (error) return <p className="real-exam-error" role="alert">提分账本加载失败：{error}</p>;
+  if (loading) return <p className="muted">正在汇总练习失分回收记录…</p>;
+  if (error) return <p className="real-exam-error" role="alert">练习失分回收记录加载失败：{error}</p>;
   if (!data?.storeAvailable) return null;
 
   return (
-    <section className="score-ledger-card" aria-label="提分账本">
-      <h3>提分账本（近 {data.windowDays} 天）</h3>
+    <section className="score-ledger-card" aria-label="练习失分回收记录">
+      <h3>练习失分回收记录（近 {data.windowDays} 天）</h3>
       {data.summary.insufficient ? (
         <p className="muted">
           复测样本不足（{data.summary.recoveredCandidates}/{data.summary.minSamples}）——继续训练与复测，
@@ -48,10 +48,10 @@ export function ScoreLedgerCard() {
         <>
           <div className="score-ledger-summary">
             <span className="score-ledger-primary">
-              挽回（可验证）：<strong>{data.summary.observedRecovered}</strong> 分
+              同题追回（OBSERVED 观测口径）：<strong>{data.summary.observedRecovered}</strong> 分
             </span>
             <span className="score-ledger-secondary">
-              挽回（含估计）：<strong>{data.summary.proxyRecovered}</strong> 分
+              同节点/AI·自评判分追回（PROXY 估算口径）：<strong>{data.summary.proxyRecovered}</strong> 分
               {data.summary.unpricedRecovered > 0 ? ` · 另有 ${data.summary.unpricedRecovered} 题未定价只计数` : ''}
             </span>
           </div>

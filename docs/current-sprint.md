@@ -7,8 +7,8 @@
   - P0-01 正式题库内容分发与库存约束：**已关闭**（2026-12-16 工程验收通过；实现与证据见下方 Final Integration Closure）。
   - P0-02 用户数据隔离与试卷归属：**已关闭**（2026-12-16 工程验收通过；Batch C 同名实现与证据见下方）。
   - P0-03 AI费用保护：**已关闭**（Owner 2026-12-16 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭；Codex 最终只读复审认可方案 A 费用保护实现与证据并冻结 AI 业务代码及测试基线；代码费用边界已验证、真实生产配置未核验、未部署；未来收费 AI 启用需独立预算保护验收；详见下方 P0-03 记录）。
-  - P0-04 原始审计中的证据与掌握度语义：**部分解决，存在 Owner 决策项**（自评/AI辅助自评与客观能力语义边界仍待裁定，不得以工程测试通过代替语义关闭）。
-  - P0-05 浏览器双端及两项 skipped：**UNVERIFIED**（桌面/移动真实浏览器复验待完成；全量测试原有两项 skipped 保持；计划生成并发专项门禁待验证）。
+  - P0-04 原始审计中的证据与掌握度语义：**已关闭**（Owner 2026-12-16 正式确认 P0-04 Batch A、Batch B、P0-04-R1 工程验收通过并关闭；Codex 最终独立复审已完成并认可 59 项成绩历史及 P0-04 定向测试通过、原有实质性语义阻塞已解决；已验收行为继续冻结；未部署、未 push；详见下方 P0-04 / P0-04-R1 记录）。
+  - P0-05 浏览器双端及两项 skipped：**UNVERIFIED，待限定只读复核**（桌面/移动真实浏览器复验待完成；全量测试原有两项 skipped 保持；计划生成并发专项门禁待验证）。
   - P0-06 数据库及题目资源灾备：**PARTIAL，缺恢复证据**（需隔离备份、校验、恢复至空库、业务记录/题图核对及恢复后学习闭环冒烟与耗时记录）。
   - P0-07 Git交付范围及状态账本：**主体已完成**（三批本地提交 `063ba685`、`c6ff4848`、`fd3dc6dc` 已冻结；最终退出时复核未提交项与账本一致性）。
 - Owner 已批准五项首发决策：
@@ -17,7 +17,7 @@
   3. 学生自建试卷私人可见，明确发布的教师试卷按授权共享。
   4. 保留具备预算保护的收费AI能力，其他能力暂不公开。
   5. PDF导入首发暂限管理员受控环境，普通学生不开放。
-- 原始退出边界：P0 整体当前仍为 **PARTIAL**；P0-01、P0-02、P0-03 已关闭；P0-04 至 P0-06 及 P0-07 最终复核完成，或经 Owner 明确裁定退出首发范围后，方可宣布 P0 整体收尾。工程验收、真实提分验证、生产部署分别管理；不得扩大到未批准工作包，不得自行改变生产配置/feature flag，不得将工程验证表述为已验证提分。
+- 原始退出边界：P0 整体当前仍为 **PARTIAL**；P0-01、P0-02、P0-03、P0-04 已关闭；P0-05 待限定只读复核，P0-06 待灾备恢复验收，P0-07 主体完成、最终退出时复核；P0-05 至 P0-06 及 P0-07 最终复核完成，或经 Owner 明确裁定退出首发范围后，方可宣布 P0 整体收尾。工程验收、真实提分验证、生产部署分别管理；不得扩大到未批准工作包，不得自行改变生产配置/feature flag，不得将工程验证表述为已验证提分。
 
 ## P0-03 AI费用保护（2026-12-16，方案 A，Owner 已确认工程验收通过并关闭）
 
@@ -27,6 +27,30 @@
 - P0-03-R1 测试数据库误连接保护（仅改 `test/ai-cost-protection.test.js`）：新增 `resolveIsolatedTestDatabaseUrl` / `runWithAuthorizedIsolatedDatabase` 纯校验门禁；在任何 `migrate deploy`、PrismaClient 连接或数据写入前，仅允许 `postgresql`/`postgres` 协议、`127.0.0.1:55432/kaoyan408_test`、`schema=public` 且无额外参数/片段；拒绝路径不泄露密码或完整连接串；保留默认测试库与显式 `P0_03_INTEGRATION=1` 机制；未修改原 8 项 AI 断言与业务源码（`embedding-provider.ts` 及 AI 代码保持冻结）。
 - R1 证据（一手 2026-12-16）：RED 9 pass / 1 fail（远程主机被旧路径接受，期望抛错但未抛）；GREEN 10/10 PASS（含合法默认库允许、远程主机/本地非测试库/非授权端口/非授权 schema/缺失字段/非法连接串/非 PostgreSQL 协议/额外重定向参数拒绝，mock 动作证明未启动迁移、未连接、未写入且错误不泄露凭据）；隔离真实 PostgreSQL + HTTP 默认库与显式 `TEST_DATABASE_URL` 覆盖各 11/11 PASS；`npm test` 3092 tests / 3090 pass / 0 fail / 2 skipped（原有两项 skipped 不变）exit 0。
 - 关闭结论（Owner 2026-12-16）：Owner 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭，冻结现有 AI 费用保护实现及测试基线；代码费用边界已验证；真实生产配置未核验；未部署、未 push；未来公开启用收费 AI 前必须另行验收独立预算保护（用户级共享额度、全局预算、并发、重试、失败调用成本、跨实例保护）。
+
+## P0-04 证据与掌握度语义定点整改（2026-12-16，Owner 已正式确认工程验收通过并关闭）
+
+- 语义结论（Owner 已批准）：`self_assessed` / `ai_assisted_self` 永远不得更新 `UserKnowledgeMastery`、正式 accuracy/recentAccuracy、能力层 correctCount/wrongCount、客观正确率、强观测任务证据、OBSERVED 评分或 Verified Score Gain；客观自动判题保持既有算法；未来教师评分/可信 rubric 评分另行审批；禁止 `AI → OBSERVED` 自动升级；ScoreAnchor paper 保持 `MOCK + accuracy_rate / PROXY`，不升级为 `exam_total/PRIMARY`。
+- Batch A（能力/评分边界）：`packages/shared/src/learning.ts` 新增 `NormalizedGradingMode`、`normalizePracticeGradingMode`、`isObjectiveGradablePractice`、`isObjectiveQuestionType`、`isSubjectiveQuestionType`；`gradePracticeSessionAnswers` / `computeWeaknessReport` / `computeMasteryReport` 只统计客观题，无有效客观分母输出 `null` + `insufficient_data`；`ScoreCenterService.applyAttempts` 严格只接受 `gradingMode === 'objective'`（拒绝缺失/未知/自评来源）；`StudyService.buildPracticeRecord` 按可信题型推导 gradingMode（综合题自评/AI 辅助自评，客观题型 objective，未知不升级）；提交/报告/诊断对空客观分母输出 nullable accuracy 与显式原因；`addMockPaperResultToHistory` 在 null 时跳过；`generatePostExamReviewTasks` 在无客观分母时抛出 `insufficient_data`；学习/任务证据与历史/概览投影增加客观资格过滤。
+- Batch B（消费/展示/契约）：`packages/shared/src/learningProfile.ts`、`learningInsight.ts` 的 nullable accuracy 与趋势守卫；`apps/web` 类型/端点和组件将客观正确率、自评估分、历史旧口径分列，无法给出有效客观分母时显示 `--` / `insufficient_data`，隐藏未校准提分承诺（改称 `规则估算参考`、`练习失分回收记录`、`历史练习正确率趋势（客观题口径）`、`综合题自评参考（PROXY）` 等）；旧 `AssessmentHistoryItem` 保持原样并显式提示“旧口径正确率 X%（可能含自评）”，不伪造 0%、不创建虚假历史/锚点/失分行。
+- 验证证据（一手 2026-12-16）：Batch A/B 定向测试含 `test/p0-04-self-assessment-mastery-boundary.test.js`、`score-center-optimistic-lock.test.js`、`appLogic.test.js`、`mastery-report.test.js`、`practice-multi-kp.test.js`、`p2-kpi-consistency.test.js`、`ai-cost-protection.test.js` 共 73/73 PASS；最新 `npm test` 3103 tests / 3101 pass / 0 fail / 2 skipped（既有两项 skipped 不变）exit 0；`build:shared`、`build:api`、`build:web` exit 0。新增真实 PostgreSQL + HTTP `scripts/integration-p0-04-evidence-boundary.mjs` 7 组 PASS（自评高/低分与 AI 辅助自评零 mastery/snapshot 写入且记录/复练保留；客观路径仍更新 mastery；混合卷客观正确率 1/2=50%、与纯客观对照 mastery 逐字段一致、合法 MOCK accuracy_rate 锚点、OBSERVED/PROXY 失分分列；纯主观卷 accuracy 为 null + `insufficient_data`，无虚假历史/锚点/失分行，会话/报告/诊断可访问且无 150 分估算；401 与跨用户隔离拒绝路径）。
+- 集成回归（一手 2026-12-16）：`integration-question-scoring.mjs`（10 步，25%→33% 客观口径）、`integration-score-loss.mjs`（10 步，20%→0% 客观口径）、`integration-large-question-chain.mjs`（12 阶段 + 1 既有 PENDING F4 rubric consumption；Day3 自评 6/6 不再改变 mastery，校验 retest 前后完整状态与快照/记录数）、`integration-real-exam-import.mjs`（fresh isolated test DB 26 步，47 题中 40 客观分母=0% 并保留随机/综合分列）、`integration-ai-estimate.mjs`（9 步）、`integration-postgres.mjs`（exit 0）、`integration-clean-account-loop.mjs`（15 阶段 + 1 既有 PENDING Gate15）、`integration-score-recovery.mjs`（6 步）、`integration-mock-loss-trend.mjs`（6 步）、`integration-error-diagnosis.mjs`（7 步）全部 PASS；真实收费模型调用 0；测试夹具冲突与 `integration-real-exam-import` 需 fresh test DB 的既有跨套件残留问题已按隔离库处理。
+- 历史/兼容与遗留：不清洗、不回填、不重算历史掌握度或旧汇总；无法区分的旧汇总保留 legacy 提示/`insufficient_data`；`exam-score-history.adapter.ts` 的旧非空历史契约已由下方 P0-04-R1 改为 nullable 趋势与客观分母口径；`isObjectiveQuestionType` 兼容既有夹具/内容别名（含 `单选题`/`多选题`），报告层仅在 `gradingMode` 缺失且可信题型为客观时保持旧记录兼容，`applyAttempts` 严格准入未放宽。P1 延期：冷启动中性先验/默认正确率、推荐排序、retention 遗忘校准、独立自评掌握度体系、可信教师评分体系、真实提分长期校准、纯主观独立失分账本。P0-03 冻结哈希（`embedding-provider.ts`、`test/ai-cost-protection.test.js`）核对未变。
+- 交付与关闭结论：Batch A、Batch B、P0-04-R1 已由 Owner 正式确认工程验收通过并关闭；Codex 最终独立复审确认原有实质性语义阻塞已解决，并在替代门禁下复验 59 项成绩历史及 P0-04 定向测试通过（替代门禁未覆盖默认测试子进程隔离维度）；已验收行为继续冻结（自评/AI 辅助自评不进入正式掌握度；客观正确率仅统计可信客观判题记录；保留自评作答/复练价值与 PROXY 失分；OBSERVED/PROXY 分列；纯主观不生成虚假数值成绩；缺证正确率与趋势返回 null；单次考试不产生虚假趋势；正确率变化按百分点表达；无法证明来源的历史不得升级为客观能力证据；未经校准的估算不得宣传为已验证提分）；Owner 独立能力验收状态未验收、不得虚报；未提交/push/部署；P0-05 限定只读复核待处理，整体 P0 仍为 PARTIAL。
+- 交付状态（Batch A+B 阶段历史记录）：未执行 Git 提交/push/部署；未触碰白名单外业务文件、Schema/迁移、推荐/评分/掌握度核心算法或历史数据；Untracked 的 `.qoder-credits/`、`docs/career/*`、`docs/development/AGENT-HANDOFF-AUTOMATION-001.md` 未触碰；两份文档中的 Windows Agent 交接设计 hunks 保留为未暂存；后续已按 P0-04-R1 及正式关闭记录完成验收（见上方关闭结论）。
+
+## P0-04-R1 成绩历史口径一致性限定整改（2026-12-16，Codex 最终独立复审通过，Owner 已正式确认工程验收通过并关闭）
+
+- 状态：Codex 已完成 P0-04 Batch A+B 独立复审（核心掌握度写入资格、自评隔离、AI 辅助自评隔离及主要报告整改通过），授权执行 P0-04-R1 最终限定整改。本轮仅处理成绩历史客观资格、分母、缺证、趋势及直接显示口径；P0-04-R1 已完成，Codex 最终独立复审通过（59 项成绩历史及 P0-04 定向测试通过、原有实质性语义阻塞解决，采用替代门禁方式逐文件 `node --test`，未覆盖默认测试子进程隔离维度）；Owner 已正式确认 P0-04 Batch A、Batch B、P0-04-R1 工程验收通过并关闭；P0-04 已关闭，整体 P0 仍为 PARTIAL；Owner 独立能力验收状态不得虚报；未提交、未 push、未部署、未连接生产库。
+- 追认白名单偏差（记录，不再扩大）：追认上一轮已存在的五个文件 P0-04 nullable 及直接展示适配改动——`apps/web/src/features/onboarding/StudentLaunchpad.tsx`、`apps/web/src/features/report/LearningProfilePanel.tsx`、`apps/web/src/features/teacher/TeacherWorkspace.tsx`、`apps/web/src/features/teacher/useTeacherActions.ts`、`packages/shared/src/learningInsight.ts`；其中 `LearningProfilePanel.tsx` 与 `learningInsight.ts` 本轮未再修改。
+- 本轮业务修改（仅批准白名单）：`apps/api/src/study/exam-score-history.adapter.ts`、`apps/api/src/study/exam-score-history.projection.service.ts`、`apps/api/src/study/study.service.ts`（仅 legacy `getExamScoreHistory` 口径一致化）、`apps/web/src/api/endpoints/exam.ts`、`apps/web/src/components/ExamReport.tsx`、`apps/web/src/features/onboarding/StudentLaunchpad.tsx`、`apps/web/src/features/teacher/TeacherWorkspace.tsx`、`apps/web/src/features/teacher/useTeacherActions.ts`；未修改 `exam-score-history.snapshot.ts`、已通过的掌握度算法、评分算法、失分账本与能力准入规则。
+- R1-01 空历史与趋势：无有效客观考试记录时 `latestAccuracyRate = null`、`trend = null`、`trendLabel` 含 `insufficient_data`、`objectiveAccuracyStatus = 'insufficient_data'` + 显式原因，不再显示 0% 或“与上次持平”；仅一次有效客观考试显示真实最近正确率、`trend = null`、`trendLabel = '暂无可比较历史'`；两次及以上按真实差异计算，趋势文案改为“较上次提升/下降 X 个百分点”（禁用考试提分表述）；仅两次合法正确率相同才显示“与上次持平”；真实客观题全错保留真实 0%。
+- R1-02 客观题型一致性：投影与 legacy 服务统一复用 shared `isObjectiveQuestionType`（选择题、单选题、多选题、判断题、SINGLE_CHOICE、MULTIPLE_CHOICE、JUDGEMENT），禁止综合题、自评、AI 辅助自评归为客观题；一致性由测试钉死。
+- R1-03 历史快照缺失：禁止将全部 `questionIds` 无条件作为客观分母；仅当存在可信带题型快照并按快照题型推导客观成员时生成数值历史；未作答客观题仍计入分母（不通过仅统计答对记录抬高正确率）；无快照、无题型快照或纯自评/AI 自评历史标记为 `insufficient_data`，不生成虚假 0% 或虚假趋势；不进行数据清洗、批量回填或掌握度重算；旧记录保留。
+- 直接展示语义：`StudentLaunchpad` 的模拟结果改为客观题正确率百分比（不再把 `score` 包装成实际得分）；`TeacherWorkspace` 移除“客观题得分”展示，改为客观题正确率与客观题答对数；`useTeacherActions` 提交提示改为客观题正确率百分比；`ExamReport` 历史趋势改为“最近客观题正确率”、说明仅统计可信客观题分母、趋势单位为百分点且不代表已验证提分。
+- 测试证据（仅批准测试白名单）：更新 `test/exam-score-history-adapter.test.js`、`test/exam-score-history-legacy-parity.test.js`、`test/exam-score-history-projection.test.js`、`test/p0-04-self-assessment-mastery-boundary.test.js`，扩展 `scripts/integration-p0-04-evidence-boundary.mjs`；覆盖 12 条强制反例（空历史；单次客观考试；两次相同；两次不同；单选题答对 100%；多选题与 MULTIPLE_CHOICE；纯主观自评；纯 AI 辅助自评；无快照纯自评；混合卷分母含未作答客观题；客观全错真实 0%；缺证历史不伪造趋势）。未修改 `test/exam-score-history-query.test.js`、`snapshot-contract` 或 `controller-wiring` 断言。
+- 验证门禁（一手 2026-12-16）：成绩历史相关测试 49/49 PASS；历史 + P0-04 定向 59/59 PASS；`npm test` **3116 tests / 3114 pass / 0 fail / 2 skipped** exit 0（既有两项 skipped 不变）；API/Web `tsc --noEmit`、`build:shared`、`build:api`、`build:web` exit 0；真实 PostgreSQL + HTTP `scripts/integration-p0-04-evidence-boundary.mjs` 8 组 PASS（含 GET /exam/score-history：纯主观与无快照 legacy 自评历史无虚假数值行且 `latestAccuracyRate`/`trend` 为 null；单次合法客观考试正确率真实、trend 不可用；混合试卷历史客观正确率 50% 与对应考试报告一致；401 与跨用户隔离无回归）；`integration-mock-loss-trend.mjs` 6 步 PASS（score-history 消费方回归）；P0-03 冻结哈希未变；`git diff --check` exit 0。
+- 边界与下一步：未改 Schema/迁移/生产配置/算法核心/其他工作包；未启动 P0-05 实施；未执行 Git 提交、push 或部署；未触碰 `.qoder-credits/`、`docs/career/*`、`docs/development/AGENT-HANDOFF-AUTOMATION-001.md`；两份文档既有 Windows Agent 交接设计 hunks 保持未暂存。P0-04 Batch A/B/R1 已关闭；后续按 Owner 指令处理 P0-05 限定只读复核，不自动启动 P0-06 或部署。
 
 ## P0-01/P0-02 Final Integration Closure（2026-12-16，Owner 已确认工程验收通过并关闭）
 

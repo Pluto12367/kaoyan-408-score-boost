@@ -76,7 +76,7 @@ export function StudentProgressOverview({
           remainingDays: timelineDays,
         })
       : null
-    : report.completionRate > 0 || report.weakPoints.length > 0
+    : report.accuracyRate !== null && (report.completionRate > 0 || report.weakPoints.length > 0)
     ? estimatePredictedScore({
         currentScore: student.currentScore ?? 0,
         targetScore: student.targetScore ?? 100,
@@ -195,8 +195,8 @@ export function StudentProgressOverview({
 
       {sections.includes('metrics') ? <section id="dashboard" className="metrics-grid">
         <Metric title="目标分" value={`${student.targetScore ?? 0}`} caption={student.targetSchool ?? '目标院校未设置'} />
-        <Metric title="正确率" value={canonicalOverview ? (canonicalAccuracy === null ? '--' : `${canonicalAccuracy}%`) : `${report.accuracyRate}%`} caption={canonicalOverview ? `近 7 日 · ${canonicalOverview.progress.last7d.sampleSize} 次练习 · ${canonicalOverview.progress.last7d.status}` : '近 20 次练习统计'} />
-        <Metric title="预计提分空间" value={`${report.estimatedGain} 分`} caption="基于薄弱点和目标分估算" />
+        <Metric title="客观题正确率" value={canonicalOverview ? (canonicalAccuracy === null ? '--' : `${canonicalAccuracy}%`) : report.accuracyRate === null ? '--' : `${report.accuracyRate}%`} caption={canonicalOverview ? `近 7 日 · ${canonicalOverview.progress.last7d.sampleSize} 次练习 · ${canonicalOverview.progress.last7d.status}` : report.accuracyRate === null ? '暂无客观判题记录（insufficient_data）' : '近 20 次客观题练习统计'} />
+        <Metric title="规则估算参考" value={report.estimatedGain === null ? '--' : `${report.estimatedGain} 分`} caption={report.estimatedGain === null ? '暂无足够客观记录' : '规则估算，不是已验证提分'} />
         <Metric title="剩余天数" value={student.remainingDays != null ? `${student.remainingDays} 天` : '--'} caption={`每日 ${student.dailyHours ?? 0} 小时`} />
         <Metric title="预测分数" value={predicted ? `${predicted.minScore}–${predicted.maxScore} 分` : '--'} caption={predicted ? predicted.disclaimer : '完成练习后估算'} />
       </section> : null}

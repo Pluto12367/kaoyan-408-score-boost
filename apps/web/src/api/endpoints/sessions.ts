@@ -50,8 +50,13 @@ export interface SessionSubmitResult {
   sessionId: string;
   completed: true;
   totalQuestions: number;
+  objectiveQuestionCount?: number;
   correctCount: number;
-  accuracyRate: number;
+  objectiveCorrectCount?: number;
+  accuracyRate: number | null;
+  objectiveAccuracyRate?: number | null;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   totalActiveMs: number;
   workflowResult?: PracticeSetResult | StageAssessmentResult;
   records: Array<{ questionId: string; correct: boolean; mistakeReason: MistakeReason | null; timeSpentSec: number; gradingMode?: string; selfScore?: number; maxScore?: number; confidence?: ConfidenceLevel; usedHint?: boolean; answerModified?: boolean }>;

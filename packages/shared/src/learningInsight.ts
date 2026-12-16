@@ -34,7 +34,7 @@ export interface LearningInsightWrongSummary {
 
 export interface LearningInsightLearningProfile {
   summary?: {
-    accuracyRate?: number;
+    accuracyRate?: number | null;
     streakDays?: number;
   };
 }

@@ -229,12 +229,15 @@ export function TeacherWorkspace({ activeSection, ...props }: TeacherWorkspacePr
       {props.paperResult ? (
         <div className="paper-result-panel">
           <div className="paper-result-summary">
-            <article><strong>{props.paperResult.score}</strong><span>试卷得分</span></article>
-            <article><strong>{props.paperResult.accuracyRate}%</strong><span>正确率</span></article>
+            <article><strong>{props.paperResult.accuracyRate === null ? '--' : `${props.paperResult.accuracyRate}%`}</strong><span>客观题正确率{props.paperResult.accuracyRate === null ? '（insufficient_data）' : ''}</span></article>
+            <article><strong>{props.paperResult.objectiveCorrectCount ?? props.paperResult.correctCount}/{props.paperResult.objectiveQuestionCount ?? props.paperResult.totalQuestions}</strong><span>客观题答对</span></article>
             <article><strong>{props.paperResult.reviewItems.length}</strong><span>需复盘题</span></article>
             <article><strong>{props.paperResult.syncedPracticeRecordCount}</strong><span>同步记录</span></article>
           </div>
-          <div className="paper-breakdown">{props.paperResult.subjectBreakdown.map((item) => <span key={item.subject}>{item.subject} · {item.correctCount}/{item.totalQuestions} · {item.accuracyRate}%</span>)}</div>
+          <div className="paper-breakdown">{props.paperResult.subjectBreakdown.map((item) => {
+            const rate = item.objectiveAccuracyRate ?? item.accuracyRate;
+            return <span key={item.subject}>{item.subject} · {item.objectiveCorrectCount ?? item.correctCount}/{item.objectiveQuestionCount ?? item.totalQuestions} · {rate === null ? 'insufficient_data' : `${rate}%`}</span>;
+          })}</div>
           <div className="paper-actions">{props.paperResult.nextActions.map((action) => <p key={action}>{action}</p>)}</div>
         </div>
       ) : null}

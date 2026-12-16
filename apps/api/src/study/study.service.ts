@@ -46,9 +46,11 @@ import {
   type TaskRebalanceMode,
   type UserProfile,
   type WrongQuestionFilter,
-  type WrongQuestionMasteryStatus,
   type WeakPoint,
   type WeaknessReport,
+  isObjectiveGradablePractice,
+  isObjectiveQuestionType,
+  isSubjectiveQuestionType,
 } from '@kaoyan408/shared';
 import { CreatePracticeRecordDto } from './dto/create-practice-record.dto';
 import { QuestionsService, type ReviewItem } from '../questions/questions.service';
@@ -95,7 +97,6 @@ import type { EffectivenessService } from '../effectiveness/effectiveness.servic
 import { ExamAlignmentService } from './exam-alignment.service';
 import { LearningEvidenceService } from './learning-evidence.service';
 import {
-  REVIEW_MASTERY_APPLIED_EVENT_TYPE,
   ReviewMasteryIntegrationService,
   type ReviewMasteryIntegrationResult,
 } from './review-mastery-integration.service';
@@ -120,7 +121,6 @@ import {
   toDifficultyBucket,
   TRANSFER_PROBE_EVIDENCE_KIND,
   TRANSFER_PROBE_POOL_SOURCE,
-  TRANSFER_PROBE_SESSION_TYPE,
 } from '@kaoyan408/shared';
 
 /**
@@ -1056,7 +1056,7 @@ export class StudyService implements OnModuleInit {
     const risks = [
       ...(isExamTimelineNear(student.remainingDays) ? ['剩余时间偏紧，需要优先保证高频考点和真题回看。'] : []),
       ...(wrongQuestions.length > 0 ? [`错题本仍有 ${wrongQuestions.length} 道待处理，建议每天至少复盘 ${reviewBase} 道。`] : []),
-      ...(report.accuracyRate < 60 ? [`当前正确率 ${report.accuracyRate}%，本周先稳住基础题正确率。`] : []),
+      ...(report.accuracyRate !== null && report.accuracyRate < 60 ? [`当前正确率 ${report.accuracyRate}%，本周先稳住基础题正确率。`] : []),
       ...(calendar.today.practiceCount === 0 ? ['今天还没有练习记录，建议先完成一组短题。'] : []),
     ];
 
@@ -1207,7 +1207,7 @@ export class StudyService implements OnModuleInit {
         learningState:
           !this.diagnosticProfilesByUser.has(userId) || report.weakPoints.length >= 3 || this.listWrongQuestions(userId).length >= 3
             ? 'risky'
-            : report.accuracyRate >= 75 && calendar.streakDays >= 3 && reviewedWrongQuestions.size > 0
+            : report.accuracyRate !== null && report.accuracyRate >= 75 && calendar.streakDays >= 3 && reviewedWrongQuestions.size > 0
               ? 'rising'
               : 'stable',
         stateReason: !this.diagnosticProfilesByUser.has(userId)
@@ -1216,7 +1216,7 @@ export class StudyService implements OnModuleInit {
             ? `当前仍有 ${Math.max(this.listWrongQuestions(userId).length, report.weakPoints.length)} 个薄弱信号，优先处理高频错点。`
             : report.speedRisks.length > 0
               ? '正确率尚可，但部分知识点仍存在速度风险，需要加入限时训练。'
-              : report.accuracyRate >= 75 && calendar.streakDays >= 3
+              : report.accuracyRate !== null && report.accuracyRate >= 75 && calendar.streakDays >= 3
                 ? '当前学习节奏稳定，适合进入强化巩固和真题提升。'
                 : reviewedWrongQuestions.size > 0
                   ? '已开始形成复盘闭环，继续保持错题回收和变式练习。'
@@ -1432,7 +1432,6 @@ export class StudyService implements OnModuleInit {
     const plan = this.generatePlan(userId);
     const report = this.getOverviewReport(userId);
     const calendar = this.getLearningCalendar(userId);
-    const wrongQuestions = this.listWrongQuestions(userId);
     const scoreCenter = (await this.scoreCenterService?.getTodayScoreCenterPlan(userId)) ?? null;
     const persistedTaskProgress = this.learningProgressRepository.enabled
       ? await this.learningProgressRepository.loadStudyTaskProgress(userId)
@@ -1951,7 +1950,7 @@ export class StudyService implements OnModuleInit {
     const atRiskStudents = students.map((student) => {
       const completionRate = student.plan.completionRate ?? 0;
       const reasons = [
-        ...(student.report.accuracyRate < 65 ? [`正确率 ${student.report.accuracyRate}%，基础题稳定性不足。`] : []),
+        ...(student.report.accuracyRate !== null && student.report.accuracyRate < 65 ? [`正确率 ${student.report.accuracyRate}%，基础题稳定性不足。`] : []),
         ...(completionRate < 60 ? [`任务完成率 ${completionRate}%，需要提醒补齐计划任务。`] : []),
         ...(student.wrongQuestions.length > 0 ? [`仍有 ${student.wrongQuestions.length} 道错题未完成闭环复盘。`] : []),
         ...(student.latestAssessment && student.latestAssessment.accuracyRate < 70
@@ -1961,7 +1960,7 @@ export class StudyService implements OnModuleInit {
       return {
         userId: student.user.id,
         name: student.user.name,
-        riskType: student.report.accuracyRate < 65 ? '正确率偏低' : completionRate < 60 ? '任务完成不足' : '错题复盘待加强',
+        riskType: student.report.accuracyRate !== null && student.report.accuracyRate < 65 ? '正确率偏低' : completionRate < 60 ? '任务完成不足' : '错题复盘待加强',
         reason: reasons[0] ?? `${student.user.name} 需要继续保持错题复盘和限时训练节奏。`,
         nextAction: student.report.weakPoints[0]
           ? `本周优先跟进 ${student.report.weakPoints[0].title}，要求完成错题复盘和同考点训练。`
@@ -1979,7 +1978,7 @@ export class StudyService implements OnModuleInit {
       overview: {
         studentCount: students.length,
         activeStudentCount: students.filter((student) => student.active).length,
-        averageAccuracyRate: average(students.map((student) => student.report.accuracyRate)),
+        averageAccuracyRate: average(students.map((student) => student.report.accuracyRate).filter((rate): rate is number => rate !== null)),
         averageCompletionRate: average(students.map((student) => student.plan.completionRate ?? 0)),
         pendingWrongQuestionCount,
       },
@@ -2460,20 +2459,36 @@ export class StudyService implements OnModuleInit {
         maxScore: answer.maxScore,
       }));
     }
-    const correctCount = records.filter((record) => record.correct).length;
-    const accuracyRate = Math.round((correctCount / records.length) * 100);
-    const subjectStats = new Map<string, { total: number; correct: number }>();
+    const paperQuestionsById = new Map(resolvedPaper.questions.map((question) => [question.id, question]));
+    const paperQuestionTypes = new Map(resolvedPaper.questions.map((question) => [question.id, question.type]));
+    const isObjectivePaperRecord = (record: (typeof records)[number]) => (
+      record.gradingMode != null
+        ? isObjectiveGradablePractice(record)
+        : isObjectiveQuestionType(paperQuestionsById.get(record.questionId)?.type)
+    );
+    const objectiveRecords = records.filter(isObjectivePaperRecord);
+    const objectiveRecordSet = new Set(objectiveRecords);
+    const hasObjectiveQuestion = resolvedPaper.questions.some((question) => isObjectiveQuestionType(question.type));
+    const objectiveAccuracy = this.summarizeObjectiveAttempts(records, objectiveRecords.length, hasObjectiveQuestion, paperQuestionTypes);
+    const accuracyRate = objectiveAccuracy.accuracyRate;
+    const subjectStats = new Map<string, { total: number; objectiveQuestionCount: number; objectiveCorrectCount: number }>();
+    for (const record of records) {
+      const point = this.knowledgePoints.find((item) => item.id === record.knowledgePointId);
+      const subject = point?.subject ?? '未分类';
+      const current = subjectStats.get(subject) ?? { total: 0, objectiveQuestionCount: 0, objectiveCorrectCount: 0 };
+      current.total += 1;
+      if (objectiveRecordSet.has(record)) {
+        current.objectiveQuestionCount += 1;
+        if (record.correct) current.objectiveCorrectCount += 1;
+      }
+      subjectStats.set(subject, current);
+    }
     const reviewItems = records
       .filter((record) => !record.correct || record.mistakeReason !== null)
       .map((record) => {
         const question = resolvedPaper.questions.find((item) => item.id === record.questionId);
         const point = this.knowledgePoints.find((item) => item.id === record.knowledgePointId);
         const subject = point?.subject ?? '未分类';
-        const current = subjectStats.get(subject) ?? { total: 0, correct: 0 };
-        current.total += 1;
-        if (record.correct) current.correct += 1;
-        subjectStats.set(subject, current);
-
         return {
           questionId: record.questionId,
           stem: question?.stem ?? record.questionId,
@@ -2487,23 +2502,22 @@ export class StudyService implements OnModuleInit {
         };
       });
 
-    for (const record of records.filter((item) => item.correct)) {
-      const point = this.knowledgePoints.find((item) => item.id === record.knowledgePointId);
-      const subject = point?.subject ?? '未分类';
-      const current = subjectStats.get(subject) ?? { total: 0, correct: 0 };
-      if (!reviewItems.some((item) => item.questionId === record.questionId)) {
-        current.total += 1;
-        current.correct += 1;
-        subjectStats.set(subject, current);
-      }
-    }
-
-    const subjectBreakdown = [...subjectStats.entries()].map(([subject, stats]) => ({
-      subject,
-      totalQuestions: stats.total,
-      correctCount: stats.correct,
-      accuracyRate: stats.total ? Math.round((stats.correct / stats.total) * 100) : 0,
-    }));
+    const subjectBreakdown = [...subjectStats.entries()].map(([subject, stats]) => {
+      const rate = stats.objectiveQuestionCount > 0
+        ? Math.round((stats.objectiveCorrectCount / stats.objectiveQuestionCount) * 100)
+        : null;
+      return {
+        subject,
+        totalQuestions: stats.total,
+        objectiveQuestionCount: stats.objectiveQuestionCount,
+        correctCount: stats.objectiveCorrectCount,
+        objectiveCorrectCount: stats.objectiveCorrectCount,
+        accuracyRate: rate,
+        objectiveAccuracyRate: rate,
+        objectiveAccuracyStatus: rate === null ? 'insufficient_data' : 'ready',
+        objectiveAccuracyReason: rate === null ? 'insufficient_data:no_objective_questions' : null,
+      };
+    });
     const weakKnowledgePoints = [...new Set(reviewItems.map((item) => item.knowledgePointTitle))].slice(0, 4);
     const answeredCount = answers.length;
     const timeLimitSec = Math.max(1, resolvedPaper.estimatedMinutes * 60);
@@ -2515,9 +2529,14 @@ export class StudyService implements OnModuleInit {
       userId,
       submittedAt: new Date().toISOString(),
       totalQuestions: records.length,
-      correctCount,
+      objectiveQuestionCount: objectiveRecords.length,
+      correctCount: objectiveAccuracy.objectiveCorrectCount,
+      objectiveCorrectCount: objectiveAccuracy.objectiveCorrectCount,
       score: accuracyRate,
       accuracyRate,
+      objectiveAccuracyRate: accuracyRate,
+      objectiveAccuracyStatus: objectiveAccuracy.objectiveAccuracyStatus,
+      objectiveAccuracyReason: objectiveAccuracy.objectiveAccuracyReason,
       subjectBreakdown,
       reviewItems,
       weakKnowledgePoints,
@@ -2532,36 +2551,42 @@ export class StudyService implements OnModuleInit {
         progressRate: resolvedPaper.questionCount ? Math.round((answeredCount / resolvedPaper.questionCount) * 100) : 0,
       },
       nextActions: [
-        accuracyRate >= 80 ? '本套卷表现较好，建议进入限时真题训练。' : '先复盘本套卷错题，再按薄弱知识点补一组专项题。',
+        accuracyRate === null
+          ? '本卷无有效客观判题，客观正确率记为 insufficient_data；作答、自评与复练记录已保留。'
+          : accuracyRate >= 80
+            ? '本套卷客观题表现较好，建议进入限时真题训练。'
+            : '先复盘本套卷错题，再按薄弱知识点补一组专项题。',
         reviewItems.length ? `已同步 ${reviewItems.length} 道需要复盘的题目到错题闭环。` : '本套卷暂无错题，建议提高限时要求。',
         weakKnowledgePoints.length ? `优先处理：${weakKnowledgePoints.join('、')}。` : '保持当前节奏，继续做整卷训练。',
       ],
     };
 
-    const historyItem: AssessmentHistoryItem = {
-      id: `assessment-history-${Date.now()}`,
-      paperId,
-      userId,
-      title: resolvedPaper.title,
-      submittedAt: result.submittedAt,
-      score: result.score,
-      totalScore: 100,
-      accuracyRate: result.accuracyRate,
-      elapsedSec,
-      unansweredCount: result.examSession.unansweredCount,
-      weakPointTitle: weakKnowledgePoints[0] ?? '限时整卷训练',
-      reviewSuggestion: this.createAssessmentReviewSuggestion(result.accuracyRate, weakKnowledgePoints[0], result.examSession.overtime),
-    };
-    this.assessmentHistoryItems.push(historyItem);
-    await this.assessmentHistoryRepository.save(historyItem);
-    // S1 Score Anchor: best-effort ledger dual-write (the authoritative exam
-    // path above is untouched; a ledger failure never fails the submission).
-    await this.scoreAnchor?.recordPaperAssessment(userId, {
-      originId: paperId,
-      accuracyRate: result.score,
-      title: historyItem.title,
-      records,
-    });
+    if (accuracyRate !== null) {
+      const historyItem: AssessmentHistoryItem = {
+        id: `assessment-history-${Date.now()}`,
+        paperId,
+        userId,
+        title: resolvedPaper.title,
+        submittedAt: result.submittedAt,
+        score: accuracyRate,
+        totalScore: 100,
+        accuracyRate,
+        elapsedSec,
+        unansweredCount: result.examSession.unansweredCount,
+        weakPointTitle: weakKnowledgePoints[0] ?? '限时整卷训练',
+        reviewSuggestion: this.createAssessmentReviewSuggestion(accuracyRate, weakKnowledgePoints[0], result.examSession.overtime),
+      };
+      this.assessmentHistoryItems.push(historyItem);
+      await this.assessmentHistoryRepository.save(historyItem);
+      // S1 Score Anchor: mixed/objective papers persist a legal MOCK
+      // accuracy_rate anchor (PROXY); pure subjective papers have no fake anchor.
+      await this.scoreAnchor?.recordPaperAssessment(userId, {
+        originId: paperId,
+        accuracyRate,
+        title: historyItem.title,
+        records,
+      });
+    }
 
     return result;
     };
@@ -3125,7 +3150,6 @@ export class StudyService implements OnModuleInit {
   }
   getWrongQuestionSummary(userId = this.student.id) {
     const wrongQuestions = this.listWrongQuestions(userId);
-    const reviewedQuestions = this.wrongQuestionReviewDatesByUser.get(userId) ?? new Map<string, string>();
     const userRecords = this.records.filter((record) => record.userId === userId);
     const groupedRecords = new Map<string, PracticeRecord[]>();
 
@@ -3251,7 +3275,8 @@ export class StudyService implements OnModuleInit {
         question.knowledgePointIds.some((id) => knowledgePointIds.includes(id)),
       );
     }
-    const baseCount = stage === '冲刺' ? 20 : report.accuracyRate < 55 ? 16 : 12;
+    const lowAccuracy = report.accuracyRate !== null && report.accuracyRate < 55;
+    const baseCount = stage === '冲刺' ? 20 : lowAccuracy ? 16 : 12;
     const questionCount = minutesBudget ? questionCountForMinutes(minutesBudget, baseCount) : baseCount;
     const questions = dedupeQuestionsByStem(matchingQuestions).slice(0, Math.min(questionCount, matchingQuestions.length));
 
@@ -3260,13 +3285,13 @@ export class StudyService implements OnModuleInit {
       userId,
       title: stage === '冲刺'
         ? '真题错题回炉训练'
-        : report.accuracyRate < 55
+        : lowAccuracy
           ? '高频基础考点补强'
           : '薄弱专题突破',
       stage,
       focus: stage === '冲刺'
         ? '近年真题、错题重做、限时复盘'
-        : report.accuracyRate < 55
+        : lowAccuracy
           ? '例题理解、概念复述、基础题组'
           : '相似考点辨析、变式题组、错因复盘',
       reason: report.weakPoints[0]
@@ -3846,6 +3871,34 @@ export class StudyService implements OnModuleInit {
     }
   }
 
+  private summarizeObjectiveAttempts(
+    records: ReadonlyArray<Pick<PracticeRecord, 'questionId' | 'gradingMode' | 'correct'>>,
+    objectiveQuestionCount: number,
+    hasObjectiveQuestion: boolean,
+    questionTypesById?: ReadonlyMap<string, string | undefined>,
+  ) {
+    const objectiveRecords = records.filter((record) => (
+      record.gradingMode != null
+        ? isObjectiveGradablePractice(record)
+        : isObjectiveQuestionType(questionTypesById?.get(record.questionId))
+    ));
+    const objectiveCorrectCount = objectiveRecords.filter((record) => record.correct).length;
+    const accuracyRate = objectiveQuestionCount > 0
+      ? Math.round((objectiveCorrectCount / objectiveQuestionCount) * 100)
+      : null;
+    const objectiveAccuracyStatus = accuracyRate === null ? 'insufficient_data' : 'ready';
+    const objectiveAccuracyReason = accuracyRate === null
+      ? (hasObjectiveQuestion ? 'insufficient_data:no_objective_answers' : 'insufficient_data:no_objective_questions')
+      : null;
+    return {
+      objectiveRecords,
+      objectiveCorrectCount,
+      accuracyRate,
+      objectiveAccuracyStatus,
+      objectiveAccuracyReason,
+    };
+  }
+
   private buildPracticeRecord(input: CreatePracticeRecordDto & { userId: string; questionSnapshot?: Question; actionId?: string | null }): PracticeRecord {
     const question = input.questionSnapshot ?? this.questions.find((item) => item.id === input.questionId);
     if (!question) {
@@ -3861,15 +3914,21 @@ export class StudyService implements OnModuleInit {
       }
     }
     const expectedTimeSec = input.expectedTimeSec ?? question.expectedTimeSec;
-    const isSubjective = question.type === '综合题';
+    const rawQuestionType = String(question.type ?? '');
+    const isSubjective = isSubjectiveQuestionType(rawQuestionType);
+    const isTrustedObjectiveQuestion = isObjectiveQuestionType(rawQuestionType);
     if (isSubjective && (input.selfScore === undefined || input.maxScore === undefined || input.selfScore > input.maxScore)) {
       throw new BadRequestException('Comprehensive questions require a valid self score and maximum score');
     }
-    // V14 ②（D-A 批准）：显式 gradingMode 仅接受 ai_assisted_self（答案透传时已白名单化）；
-    // 其余走既有推导链（综合=自评，客观=精确匹配）。
-    const gradingMode = input.gradingMode === 'ai_assisted_self'
-      ? 'ai_assisted_self'
-      : isSubjective ? 'self_assessed' : 'objective';
+    // P0-04: grading eligibility is derived from the trusted server question
+    // type. Client gradingMode may only identify AI-assisted self-report on a
+    // subjective question; it can never downgrade an objective question or
+    // upgrade a subjective/unknown question into objective evidence.
+    const gradingMode: PracticeRecord['gradingMode'] = isSubjective
+      ? (input.gradingMode === 'ai_assisted_self' ? 'ai_assisted_self' : 'self_assessed')
+      : isTrustedObjectiveQuestion
+        ? 'objective'
+        : 'self_assessed';
     const correct = isSubjective
       ? (input.selfScore ?? 0) / (input.maxScore ?? 1) >= 0.6
       : input.selectedAnswer === question.answer;
@@ -5316,6 +5375,10 @@ export class StudyService implements OnModuleInit {
         throw new BadRequestException('请至少作答一道题再提交，或保存后退出。');
       }
       const snapshotQuestions = new Map(submittedSession.questionSnapshot.map((question) => [question.id, question]));
+      const snapshotQuestionTypes = new Map(submittedSession.questionSnapshot.map((question) => [question.id, question.type]));
+      const objectiveQuestionIds = submittedSession.questionIds.filter((questionId) =>
+        isObjectiveQuestionType(snapshotQuestions.get(questionId)?.type),
+      );
       const records = finalAnswers.map((answer) =>
         this.buildPracticeRecord({
           userId,
@@ -5334,6 +5397,18 @@ export class StudyService implements OnModuleInit {
           gradingMode: answer.gradingMode,
           questionSnapshot: snapshotQuestions.get(answer.questionId),
         }),
+      );
+      const reportedTotalQuestions = submittedSession.type === 'paper' ? submittedSession.questionIds.length : records.length;
+      const objectiveQuestionCount = submittedSession.type === 'paper'
+        ? objectiveQuestionIds.length
+        : records.filter((record) => (record.gradingMode != null
+          ? isObjectiveGradablePractice(record)
+          : isObjectiveQuestionType(snapshotQuestions.get(record.questionId)?.type))).length;
+      const objectiveAccuracy = this.summarizeObjectiveAttempts(
+        records,
+        objectiveQuestionCount,
+        objectiveQuestionIds.length > 0,
+        snapshotQuestionTypes,
       );
 
       const committed = await this.learningSessionRepository.commitSubmission(
@@ -5417,14 +5492,18 @@ export class StudyService implements OnModuleInit {
         });
       }
 
-      const correctCount = records.filter((r) => r.correct).length;
-      const reportedTotalQuestions = session.type === 'paper' ? session.questionIds.length : records.length;
+      const correctCount = objectiveAccuracy.objectiveCorrectCount;
       return {
         sessionId,
         completed: true,
         totalQuestions: reportedTotalQuestions,
+        objectiveQuestionCount,
         correctCount,
-        accuracyRate: reportedTotalQuestions ? Math.round((correctCount / reportedTotalQuestions) * 100) : 0,
+        objectiveCorrectCount: objectiveAccuracy.objectiveCorrectCount,
+        accuracyRate: objectiveAccuracy.accuracyRate,
+        objectiveAccuracyRate: objectiveAccuracy.accuracyRate,
+        objectiveAccuracyStatus: objectiveAccuracy.objectiveAccuracyStatus,
+        objectiveAccuracyReason: objectiveAccuracy.objectiveAccuracyReason,
         totalActiveMs: session.totalActiveMs,
         workflowResult,
         synchronizationWarnings,
@@ -5455,8 +5534,18 @@ export class StudyService implements OnModuleInit {
     if (this.assessmentHistoryItems.some((item) => item.sessionId === sessionId)) return;
     const totalQuestions = session.questionIds.length;
     const answeredCount = session.questionIds.filter((questionId) => isAnswered(session.answers[questionId])).length;
-    const correctCount = records.filter((record) => record.correct).length;
-    const accuracyRate = totalQuestions ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const objectiveQuestionIds = session.questionIds.filter((questionId) =>
+      isObjectiveQuestionType(session.questionSnapshot.find((question) => question.id === questionId)?.type),
+    );
+    const snapshotQuestionTypes = new Map(session.questionSnapshot.map((question) => [question.id, question.type]));
+    const objectiveAccuracy = this.summarizeObjectiveAttempts(
+      records,
+      objectiveQuestionIds.length,
+      objectiveQuestionIds.length > 0,
+      snapshotQuestionTypes,
+    );
+    if (objectiveAccuracy.accuracyRate === null) return;
+    const accuracyRate = objectiveAccuracy.accuracyRate;
     const weakKnowledgePoints = [...new Set(
       records
         .filter((record) => !record.correct || record.mistakeReason !== null)
@@ -5485,7 +5574,9 @@ export class StudyService implements OnModuleInit {
     };
     this.assessmentHistoryItems.push(historyItem);
     await this.assessmentHistoryRepository.save(historyItem);
-    // S1 Score Anchor: best-effort ledger dual-write (see submitPaper).
+    // S1 Score Anchor: mixed papers persist a legal MOCK accuracy_rate anchor
+    // (PROXY) and derive OBSERVED/PROXY loss separately; pure subjective papers
+    // never create this row (no fabricated objective accuracy anchor).
     await this.scoreAnchor?.recordPaperAssessment(userId, {
       originId: sessionId,
       accuracyRate,
@@ -5669,18 +5760,28 @@ export class StudyService implements OnModuleInit {
       throw new BadRequestException('Exam question snapshot is incomplete');
     }
 
-    const correctCount = records.filter((r) => r.correct).length;
-    const totalQuestions = session.questionIds.length;
-    const accuracyRate = totalQuestions ? Math.round((correctCount / totalQuestions) * 100) : 0;
     const objectiveQuestionIds = session.questionIds.filter((questionId) =>
-      questionsById.get(questionId)?.type !== '综合题',
+      isObjectiveQuestionType(questionsById.get(questionId)?.type),
     );
     const subjectiveQuestionIds = session.questionIds.filter((questionId) =>
-      questionsById.get(questionId)?.type === '综合题',
+      isSubjectiveQuestionType(questionsById.get(questionId)?.type),
     );
-    const objectiveRecords = records.filter((record) => objectiveQuestionIds.includes(record.questionId));
+    const totalQuestions = session.questionIds.length;
+    const objectiveRecords = records.filter((record) =>
+      objectiveQuestionIds.includes(record.questionId) && (record.gradingMode != null
+        ? isObjectiveGradablePractice(record)
+        : isObjectiveQuestionType(questionsById.get(record.questionId)?.type)),
+    );
+    const objectiveRecordSet = new Set(objectiveRecords);
+    const objectiveAccuracy = this.summarizeObjectiveAttempts(
+      objectiveRecords,
+      objectiveQuestionIds.length,
+      objectiveQuestionIds.length > 0,
+      new Map(session.questionSnapshot.map((question) => [question.id, question.type])),
+    );
+    const accuracyRate = objectiveAccuracy.accuracyRate;
+    const objectiveCorrectCount = objectiveAccuracy.objectiveCorrectCount;
     const subjectiveRecords = records.filter((record) => subjectiveQuestionIds.includes(record.questionId));
-    const objectiveCorrectCount = objectiveRecords.filter((record) => record.correct).length;
     const subjectiveEarnedScore = subjectiveRecords.reduce((sum, record) => sum + (record.selfScore ?? 0), 0);
     const subjectiveMaxScore = subjectiveRecords.reduce((sum, record) => sum + (record.maxScore ?? 0), 0);
     const answeredQuestionIds = session.questionIds.filter((questionId) => isAnswered(session.answers[questionId]));
@@ -5688,16 +5789,17 @@ export class StudyService implements OnModuleInit {
     const unansweredCount = session.questionIds.length - answeredCount;
     const totalTimeSec = session.totalActiveMs / 1000;
 
-    // Per-subject breakdown
-    const subjectStats = new Map<string, { total: number; answered: number; correct: number; totalTimeSec: number }>();
+    // Per-subject breakdown (whole-paper totals preserved; accuracy is objective-only)
+    const subjectStats = new Map<string, { total: number; answered: number; objectiveQuestionCount: number; objectiveCorrectCount: number; totalTimeSec: number }>();
     for (const questionId of session.questionIds) {
       const question = questionsById.get(questionId);
       const point = question?.knowledgePointIds[0]
         ? this.knowledgePoints.find((item) => item.id === question.knowledgePointIds[0])
         : undefined;
       const subject = point?.subject ?? '未分类';
-      const stat = subjectStats.get(subject) ?? { total: 0, answered: 0, correct: 0, totalTimeSec: 0 };
+      const stat = subjectStats.get(subject) ?? { total: 0, answered: 0, objectiveQuestionCount: 0, objectiveCorrectCount: 0, totalTimeSec: 0 };
       stat.total += 1;
+      if (isObjectiveQuestionType(question?.type)) stat.objectiveQuestionCount += 1;
       subjectStats.set(subject, stat);
     }
     for (const record of records) {
@@ -5706,9 +5808,11 @@ export class StudyService implements OnModuleInit {
         ? this.knowledgePoints.find((k) => k.id === question.knowledgePointIds[0])
         : undefined;
       const subject = point?.subject ?? '未分类';
-      const stat = subjectStats.get(subject) ?? { total: 0, answered: 0, correct: 0, totalTimeSec: 0 };
+      const stat = subjectStats.get(subject) ?? { total: 0, answered: 0, objectiveQuestionCount: 0, objectiveCorrectCount: 0, totalTimeSec: 0 };
       stat.answered += 1;
-      if (record.correct) stat.correct += 1;
+      if (objectiveRecordSet.has(record) && record.correct) {
+        stat.objectiveCorrectCount += 1;
+      }
       stat.totalTimeSec += record.timeSpentSec;
       subjectStats.set(subject, stat);
     }
@@ -5738,11 +5842,13 @@ export class StudyService implements OnModuleInit {
         totalQuestions,
         answeredCount,
         unansweredCount,
-        correctCount,
+        correctCount: objectiveCorrectCount,
         accuracyRate,
         objectiveQuestionCount: objectiveQuestionIds.length,
         objectiveCorrectCount,
-        objectiveAccuracyRate: objectiveQuestionIds.length ? Math.round((objectiveCorrectCount / objectiveQuestionIds.length) * 100) : 0,
+        objectiveAccuracyRate: accuracyRate,
+        objectiveAccuracyStatus: objectiveAccuracy.objectiveAccuracyStatus,
+        objectiveAccuracyReason: objectiveAccuracy.objectiveAccuracyReason,
         subjectiveQuestionCount: subjectiveQuestionIds.length,
         subjectiveEarnedScore,
         subjectiveMaxScore,
@@ -5751,14 +5857,24 @@ export class StudyService implements OnModuleInit {
         timeLimitSec: 180 * 60, // 180 minutes
         overtime: totalTimeSec > 180 * 60,
       },
-      subjectBreakdown: [...subjectStats.entries()].map(([subject, stats]) => ({
-        subject,
-        totalQuestions: stats.total,
-        correctCount: stats.correct,
-        accuracyRate: stats.total ? Math.round((stats.correct / stats.total) * 100) : 0,
-        totalTimeSec: Math.round(stats.totalTimeSec),
-        avgTimeSec: stats.answered ? Math.round(stats.totalTimeSec / stats.answered) : 0,
-      })),
+      subjectBreakdown: [...subjectStats.entries()].map(([subject, stats]) => {
+        const subjectObjectiveRate = stats.objectiveQuestionCount > 0
+          ? Math.round((stats.objectiveCorrectCount / stats.objectiveQuestionCount) * 100)
+          : null;
+        return {
+          subject,
+          totalQuestions: stats.total,
+          objectiveQuestionCount: stats.objectiveQuestionCount,
+          correctCount: stats.objectiveCorrectCount,
+          objectiveCorrectCount: stats.objectiveCorrectCount,
+          accuracyRate: subjectObjectiveRate,
+          objectiveAccuracyRate: subjectObjectiveRate,
+          objectiveAccuracyStatus: subjectObjectiveRate === null ? 'insufficient_data' : 'ready',
+          objectiveAccuracyReason: subjectObjectiveRate === null ? 'insufficient_data:no_objective_questions' : null,
+          totalTimeSec: Math.round(stats.totalTimeSec),
+          avgTimeSec: stats.answered ? Math.round(stats.totalTimeSec / stats.answered) : 0,
+        };
+      }),
       knowledgePointLosses: [...pointLosses.values()]
         .sort((a, b) => b.wrongCount - a.wrongCount)
         .slice(0, 10),
@@ -5784,6 +5900,10 @@ export class StudyService implements OnModuleInit {
       if (existingPlan.userId !== userId) throw new ForbiddenException('You can only access your own exam review plan');
     }
     const report = this.getExamReport(sessionId, userId);
+    if (report.summary.accuracyRate === null) {
+      throw new BadRequestException('insufficient_data: 本场试卷没有客观判题结果，无法生成基于客观正确率的考后复习计划');
+    }
+    const examAccuracyRate = report.summary.accuracyRate;
     const localToday = new Date(`${todayKey()}T00:00:00.000Z`);
     const fallbackPoint = [...this.knowledgePoints]
       .sort((left, right) => right.importance - left.importance || right.frequency - left.frequency)[0];
@@ -5833,16 +5953,16 @@ export class StudyService implements OnModuleInit {
         userId,
         examSessionId: sessionId,
         generatedAt: new Date().toISOString(),
-        examAccuracyRate: report.summary.accuracyRate,
+        examAccuracyRate,
         weakPointTitles: sourcePoints.length > 0
           ? sourcePoints.slice(0, 3).map((point) => point.title)
           : [fallbackPoint.title],
         days: [],
-        recommendation: report.summary.accuracyRate >= 80
+        recommendation: examAccuracyRate >= 80
           ? isPerfect
             ? '本次考试全部答对，复习任务针对本场覆盖考点做限时巩固，保持节奏。'
             : '本次考试表现较好，重点保持限时训练节奏，巩固已掌握考点。'
-          : report.summary.accuracyRate >= 60
+          : examAccuracyRate >= 60
             ? '本次考试处于中间水平，优先复盘错题知识点，再做同考点专项训练。'
             : '基础还存在明显短板，建议暂停新题，先回到高频考点的概念和例题。',
       };
@@ -5892,29 +6012,50 @@ export class StudyService implements OnModuleInit {
     const sessions = [...this.practiceSessions.values()]
       .filter((s) => s.userId === userId && s.type === 'paper' && s.completed);
 
-    const history = sessions.map((s) => {
-      const records = this.records.filter((record) => record.userId === userId && record.sessionId === s.id);
+    const history = sessions.flatMap((s) => {
+      // P0-04-R1: objective denominator must be proven by a trusted typed
+      // question snapshot; missing snapshots are insufficient_data (never 0%).
+      const snapshot = s.questionSnapshot ?? [];
+      if (snapshot.length === 0) return [];
+      const hasTypedQuestion = snapshot.some((question) => typeof question?.type === 'string' && question.type.length > 0);
+      if (!hasTypedQuestion) return [];
+      const typeById = new Map(snapshot.map((question) => [question.id, question.type]));
+      const objectiveIds = new Set(s.questionIds.filter((questionId) => isObjectiveQuestionType(typeById.get(questionId))));
+      if (objectiveIds.size === 0) return [];
+      const records = this.records.filter((record) => {
+        const gradingMode: string | null | undefined = record.gradingMode;
+        return record.userId === userId
+          && record.sessionId === s.id
+          && typeof record.questionId === 'string'
+          && objectiveIds.has(record.questionId)
+          && (gradingMode == null || gradingMode === 'objective' || gradingMode === 'automatic');
+      });
       const correctCount = records.filter((r) => r.correct).length;
-      return {
+      return [{
         sessionId: s.id,
         date: studyDateKey(s.lastActiveAt),
-        totalQuestions: s.questionIds.length,
+        totalQuestions: objectiveIds.size,
         correctCount,
-        accuracyRate: s.questionIds.length ? Math.round((correctCount / s.questionIds.length) * 100) : 0,
+        accuracyRate: Math.round((correctCount / objectiveIds.size) * 100),
         totalTimeMin: Math.round(s.totalActiveMs / 60000),
-      };
-    }).sort((a, b) => a.date.localeCompare(b.date));
+      }];
+    }).sort((a, b) => a.date.localeCompare(b.date) || a.sessionId.localeCompare(b.sessionId));
 
-    const trend = history.length >= 2
-      ? history[history.length - 1].accuracyRate - history[history.length - 2].accuracyRate
-      : 0;
+    const latest = history.at(-1);
+    const previous = history.at(-2);
+    const trend = latest && previous ? latest.accuracyRate - previous.accuracyRate : null;
+    const hasValidObjectiveHistory = history.length > 0;
 
     return {
       userId,
       totalExams: history.length,
-      latestAccuracyRate: history[history.length - 1]?.accuracyRate ?? 0,
+      latestAccuracyRate: latest?.accuracyRate ?? null,
       trend,
-      trendLabel: trend > 0 ? `较上次提升 ${trend} 分` : trend < 0 ? `较上次下降 ${Math.abs(trend)} 分` : '与上次持平',
+      trendLabel: hasValidObjectiveHistory
+        ? trend !== null ? trend > 0 ? `较上次提升 ${trend} 个百分点` : trend < 0 ? `较上次下降 ${Math.abs(trend)} 个百分点` : '与上次持平' : '暂无可比较历史'
+        : 'insufficient_data：暂无有效客观考试记录',
+      objectiveAccuracyStatus: hasValidObjectiveHistory ? 'ready' : 'insufficient_data',
+      objectiveAccuracyReason: hasValidObjectiveHistory ? null : 'insufficient_data:no_objective_exam_records',
       history,
     };
   }
@@ -6211,13 +6352,6 @@ export interface PracticeSession {
   totalActiveMs: number;
   lastResumeAt: number;
   completed: boolean;
-}
-
-interface ExamSession {
-  id: string;
-  practiceSessionId: string;
-  timeLimitSec: number;
-  overtime: boolean;
 }
 
 export interface ReviewSchedule {

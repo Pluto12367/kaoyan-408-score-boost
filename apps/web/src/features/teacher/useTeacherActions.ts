@@ -21,6 +21,11 @@ import type { ApiState } from '../../components/ApiStateIndicator';
 
 type OverviewState = Awaited<ReturnType<typeof fetchDashboardOverview>>;
 
+function pickTeacherAnswer(question: Question, index: number): string {
+  if (index !== 0) return question.answer;
+  return question.answer === 'A' ? 'B' : 'A';
+}
+
 interface TeacherActionsOptions {
   teacherQuestionList: Question[];
   setTeacherQuestionList: Dispatch<SetStateAction<Question[]>>;
@@ -267,7 +272,7 @@ export function useTeacherActions(options: TeacherActionsOptions) {
       if (mockResult) addMockPaperResultToHistory(mockResult, paper);
       options.setApiState('mock');
       setPaperStatus(mockResult
-        ? `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
+        ? `已使用静态演示数据提交：客观题正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
         : '试卷提交失败，请稍后重试。');
       return;
     }
@@ -277,7 +282,7 @@ export function useTeacherActions(options: TeacherActionsOptions) {
         paperId: paper.id,
         answers: paper.questions.map((question, index) => ({
           questionId: question.id,
-          selectedAnswer: index === 0 ? (question.answer === 'A' ? 'B' : 'A') : question.answer,
+          selectedAnswer: pickTeacherAnswer(question, index),
           timeSpentSec: question.expectedTimeSec + 15,
         })),
       });
@@ -289,7 +294,9 @@ export function useTeacherActions(options: TeacherActionsOptions) {
       await options.refreshWrongQuestionSummary();
       await options.refreshAssessmentHistory();
       options.setApiState('connected');
-      setPaperStatus(`试卷已提交：${result.score} 分，正确率 ${result.accuracyRate}%，已同步 ${result.syncedPracticeRecordCount} 条练习记录。`);
+      setPaperStatus(result.score === null
+        ? `试卷已提交：暂无有效客观判题（insufficient_data），已同步 ${result.syncedPracticeRecordCount} 条练习记录。`
+        : `试卷已提交：客观题正确率 ${result.accuracyRate}%，已同步 ${result.syncedPracticeRecordCount} 条练习记录。`);
     } catch {
       if (!isMockAllowed()) {
         setPaperStatus('试卷提交失败，未生成任何演示成绩，请稍后重试。');
@@ -301,7 +308,7 @@ export function useTeacherActions(options: TeacherActionsOptions) {
       options.setPaperSession(mockResult?.examSession ?? null);
       if (mockResult) addMockPaperResultToHistory(mockResult, paper);
       setPaperStatus(mockResult
-        ? `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
+        ? `已使用静态演示数据提交：客观题正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`
         : '试卷提交失败，请稍后重试。');
       options.setApiState(isMockAllowed() ? 'mock' : 'error');
     }

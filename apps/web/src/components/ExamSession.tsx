@@ -53,6 +53,11 @@ function formatClockSec(totalSec: number) {
   return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, '0')}`;
 }
 
+function submitActionLabel(submitting: boolean, isPaperMode: boolean): string {
+  if (submitting) return '提交中...';
+  return isPaperMode ? '确认交卷' : '确认提交';
+}
+
 export function ExamSession({ sessionType = 'paper', questionIds, questions, timeLimitMin = 180, resourceId, localMode = false, learningMode = false, remoteSessionsEnabled = false, onCheckAnswer, onExit, onSubmit }: Props) {
   const {
     session, saving, submitting, error, saveError, lastSavedAt,
@@ -87,9 +92,10 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
   const totalTimeSec = timeLimitMin * 60;
   const isLearningMode = Boolean(learningMode);
   const isPaperMode = sessionType === 'paper';
-  const sessionLabel = isLearningMode
-    ? '学习模式'
-    : sessionType === 'practice_set' ? '专项练习' : sessionType === 'stage_assessment' ? '阶段测评' : '模拟考试';
+  let sessionLabel = '模拟考试';
+  if (isLearningMode) sessionLabel = '学习模式';
+  else if (sessionType === 'practice_set') sessionLabel = '专项练习';
+  else if (sessionType === 'stage_assessment') sessionLabel = '阶段测评';
 
   useOverlayDialog({
     rootRef: sessionRootRef,
@@ -339,7 +345,11 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
   if (error) return <div ref={sessionRootRef} className="panel"><p className="task-status">会话错误: {error}</p></div>;
   if (!session) return <div ref={sessionRootRef} className="panel"><p className="task-status">正在加载{sessionLabel}...</p></div>;
 
-  const timerClass = isLearningMode ? '' : remainingSec < 300 ? 'timer-danger' : remainingSec < 600 ? 'timer-warning' : '';
+  let timerClass = '';
+  if (!isLearningMode) {
+    if (remainingSec < 300) timerClass = 'timer-danger';
+    else if (remainingSec < 600) timerClass = 'timer-warning';
+  }
   const learningFeedbackForCurrent = currentQuestion ? learningFeedback[currentQuestion.id] : undefined;
   const currentQuestionSec = currentQuestion
     ? (session.answers[currentQuestion.id]?.timeSpentSec ?? 0)
@@ -362,13 +372,15 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
           {markedCount > 0 ? <span><Flag size={14} /> {markedCount} 标记</span> : null}
           {saving ? (
             <span className="saving-indicator">保存中...</span>
-          ) : saveError ? (
+          ) : null}
+          {!saving && saveError ? (
             <button type="button" className="save-retry" onClick={() => { void saveNow().catch(() => undefined); }}>
               保存失败，重试
             </button>
-          ) : (
+          ) : null}
+          {!saving && !saveError ? (
             <span className="saved-indicator">{lastSavedAt ? '已自动保存' : '等待首次保存'}</span>
-          )}
+          ) : null}
         </div>
         {isLearningMode ? (
           <button type="button" className="primary-action" onClick={() => void handleExit()}>完成学习</button>
@@ -410,7 +422,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
             <>
               <div className="question-header">
                 <span>第 {currentIndex + 1}/{questionIds.length} 题</span>
-                <span className="question-time-chip" aria-label="本题用时">
+                <span className="question-time-chip" title="本题用时">
                   本题 {formatClockSec(currentQuestionSec)}
                   {currentQuestion.expectedTimeSec ? ` / 建议 ${formatClockSec(currentQuestion.expectedTimeSec)}` : ''}
                 </span>
@@ -461,10 +473,10 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
                   })}
                 </div>
               )}
-              {!isPaperMode ? (
+              {isPaperMode ? null : (
                 <div className="learning-controls">
-                  <div className="confidence-selector" role="group" aria-label="作答自信程度">
-                    <span className="control-label">自信程度</span>
+                  <fieldset className="confidence-selector" style={{ border: 0, padding: 0, margin: 0 }} aria-label="作答自信程度">
+                    <legend className="control-label">自信程度</legend>
                     {CONFIDENCE_LEVELS.map((level) => (
                       <button
                         key={level}
@@ -475,12 +487,12 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
                         {level}
                       </button>
                     ))}
-                  </div>
+                  </fieldset>
                   <button type="button" className="secondary-action hint-button" disabled={currentUsedHint} onClick={handleShowHint}>
                     <Lightbulb size={14} /> {currentUsedHint ? '已查看提示' : '查看提示'}
                   </button>
                 </div>
-              ) : null}
+              )}
               {hintVisible && currentUsedHint ? (
                 <div className="hint-box">提示：先回顾本题所属知识点的定义、公式与典型条件，再核对题干限制条件。</div>
               ) : null}
@@ -552,17 +564,16 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
 
       {/* Submit confirmation modal */}
       {showSubmitConfirm ? (
-        <div ref={confirmOverlayRef} className="submit-confirm-overlay" role="dialog" aria-modal="true" aria-label="确认提交">
+        <div ref={confirmOverlayRef} className="submit-confirm-overlay" role="dialog" aria-modal="true" aria-label="确认提交" onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          const target = event.target as HTMLElement | null;
+          if (!target || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON') return;
+          if (submitting || missingSubjectiveScores.length > 0) return;
+          event.preventDefault();
+          void handleSubmit();
+        }}>
           <div
             className="submit-confirm-panel"
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              const target = event.target as HTMLElement | null;
-              if (!target || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON') return;
-              if (submitting || missingSubjectiveScores.length > 0) return;
-              event.preventDefault();
-              void handleSubmit();
-            }}
           >
             <h3><AlertTriangle size={20} /> 确认提交{sessionLabel}</h3>
             {unansweredQuestions.length > 0 ? (
@@ -592,6 +603,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
             {subjectiveQuestions.length > 0 ? (
               <div className="subjective-scoring">
                 <strong>综合题评分点自评</strong>
+                <p className="task-status">自评仅作练习参考，不计入客观正确率与能力证据（PROXY）。</p>
                 {subjectiveQuestions.map((question) => (
                   <div key={question.id} className="subjective-score-row">
                     <p>{question.stem}</p>
@@ -632,7 +644,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
             <div className="confirm-actions">
               <button type="button" className="secondary-action" onClick={() => setShowSubmitConfirm(false)}>返回检查</button>
               <button type="button" className="primary-action" disabled={submitting || missingSubjectiveScores.length > 0} onClick={handleSubmit}>
-                {submitting ? '提交中...' : sessionType === 'paper' ? '确认交卷' : '确认提交'}
+                {submitActionLabel(submitting, isPaperMode)}
               </button>
             </div>
           </div>
@@ -708,7 +720,7 @@ function AiEstimateRow({ questionId, answerText, disabled, onApply, onAdopted }:
             {adopted ? <span className="task-status"> 已采用</span> : (
               <button type="button" className="secondary-action" onClick={handleAdopt}>采用</button>
             )}
-            {!adopted ? <small>（也可以自己改）</small> : null}
+            {adopted ? null : <small>（也可以自己改）</small>}
           </p>
         </div>
       ) : null}

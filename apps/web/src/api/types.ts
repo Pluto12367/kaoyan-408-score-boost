@@ -176,6 +176,11 @@ export interface StageAssessmentResult {
   totalQuestions: number;
   correctCount: number;
   score: number;
+  objectiveQuestionCount?: number;
+  objectiveCorrectCount?: number;
+  objectiveAccuracyRate?: number | null;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   adjustment: {
     previousStage: string;
     stage: string;
@@ -204,7 +209,7 @@ export interface LearningProfile {
     targetScore?: number;
     currentScore?: number;
     weakestSubject?: string;
-    accuracyRate: number;
+    accuracyRate: number | null;
     streakDays: number;
   };
   loopStats: {
@@ -312,9 +317,9 @@ export interface ExamDiagnosisScore150 {
 export interface ExamDiagnosisPerSubject {
   subject: string;
   questions: number;
-  accuracyRate: number;
+  accuracyRate: number | null;
   objectiveMax: number;
-  objectiveEarnedEstimate: number;
+  objectiveEarnedEstimate: number | null;
   scopeNote: string;
 }
 
@@ -344,6 +349,9 @@ export interface ExamDiagnosis {
   version: 'exam-diagnosis-v1';
   sessionId: string;
   asOf: string;
+  objectiveAccuracyRate: number | null;
+  objectiveAccuracyStatus: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason: string | null;
   score150Estimate: ExamDiagnosisScore150 | null;
   perSubject: ExamDiagnosisPerSubject[];
   nodeLoss: ExamDiagnosisNodeLoss[];
@@ -884,14 +892,24 @@ export interface PaperSubmitResult {
   userId: string;
   submittedAt: string;
   totalQuestions: number;
+  objectiveQuestionCount?: number;
   correctCount: number;
-  score: number;
-  accuracyRate: number;
+  objectiveCorrectCount?: number;
+  score: number | null;
+  accuracyRate: number | null;
+  objectiveAccuracyRate?: number | null;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   subjectBreakdown: Array<{
     subject: string;
     totalQuestions: number;
+    objectiveQuestionCount?: number;
     correctCount: number;
-    accuracyRate: number;
+    objectiveCorrectCount?: number;
+    accuracyRate: number | null;
+    objectiveAccuracyRate?: number | null;
+    objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+    objectiveAccuracyReason?: string | null;
   }>;
   reviewItems: Array<{
     questionId: string;

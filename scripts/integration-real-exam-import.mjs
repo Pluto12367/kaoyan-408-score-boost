@@ -658,7 +658,9 @@ async function verifyAfterBoot() {
     answers: paperQuestions.map(answerFor),
   }, studentHeaders);
   assert.equal(paperSubmission.totalQuestions, 47, 'all 47 answers synced');
-  assert.equal(paperSubmission.accuracyRate, Math.round((paperSubmission.correctCount / 47) * 100));
+  assert.equal(paperSubmission.objectiveQuestionCount, 40, 'objective denominator = the 40 auto-graded MCQs');
+  assert.equal(paperSubmission.objectiveCorrectCount, 0, 'all 40 objective MCQs answered wrong in this fixture');
+  assert.equal(paperSubmission.accuracyRate, 0, 'objective accuracy = 0/40 = 0% (7 subjective self-scores excluded from objective denominator)');
   const paperLossRows = await prisma.scoreLossItem.findMany({
     where: { userId: ids.student, questionId: { in: paperQuestions.map((question) => question.id) } },
   });
@@ -673,7 +675,7 @@ async function verifyAfterBoot() {
   const yearBoardAfter = await getJson(`${apiUrl}/coach/real-exam-board?year=2026`, studentHeaders);
   assert.equal(yearBoardAfter.summary.answeredCount, 47, 'board flips to answered after the full paper');
   assert.equal(yearBoardAfter.summary.correctCount, 0);
-  record('yearpaper-submit', 'full year paper submitted: accuracy over 47, OBSERVED 40×2 + PROXY 7 (D-R4-3 既有语义)');
+  record('yearpaper-submit', 'full year paper submitted: 47/47 records, objective accuracy 0/40, OBSERVED 40×2 + PROXY 7 (D-R4-3 semantics preserved)');
 
   // ---- 5f. enhanced data screens (R4-C): 章节命题图谱 / 命题轨迹 / 难题榜.
   // Chapter map reads the EXAM tag layer (ExamQuestionKnowledgeTag): the

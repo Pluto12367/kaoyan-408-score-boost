@@ -2,20 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
-  ExamEvidence,
   MasteryState,
-  PriorityCandidate,
   PriorityReasonCode,
-  RecommendationAction,
-  UserKnowledgeState,
 } from '@kaoyan408/shared';
 import {
   buildMasteryTrend,
-  calculatePriority,
-  composeDailyPlan,
   deriveNodeQuestStatus,
   deriveNodeMasteryStatus,
-  estimateRetention,
   QUEST_PASS_THRESHOLD,
   applyMasterySemantics,
   resolveMasterySemantics,
@@ -28,17 +21,12 @@ import { todayKey } from '../study/study-date';
 import { RecommendationService } from '../study/recommendation.service';
 import { toRecommendationTaskCompat } from '../study/recommendation-task.adapter';
 import {
-  archiveScoreCenterPlans,
-  createScoreCenterPlan,
   loadActiveAtomicNodeCatalog,
   loadActiveKnowledgeNodes,
-  loadEvidenceNodes,
   loadExamQuestionsForNode,
   loadExamQuestionsForNodes,
   loadKnowledgeDetail,
-  loadKnowledgeRelations,
   loadLatestFrequencyForNodes,
-  loadLatestFrequencySnapshots,
   loadMasteries,
   loadNodeQuest,
   loadNodeQuests,
@@ -142,6 +130,7 @@ export class ScoreCenterService {
     if (!this.enabled) return;
     const db: DbClient = tx ?? this.prisma;
     for (const record of records) {
+      if (record.gradingMode !== 'objective') continue;
       await this.applySingleAttempt(db, userId, record);
     }
   }
@@ -637,7 +626,7 @@ export class ScoreCenterService {
   async completeTask(
     taskId: string,
     userId: string,
-    input: { completedQuestionCount?: number; correctCount?: number; minutesSpent?: number },
+    _input: { completedQuestionCount?: number; correctCount?: number; minutesSpent?: number },
   ) {
     if (!this.enabled) return null;
     const plan = await this.prisma.studyPlan.findFirst({
@@ -709,12 +698,6 @@ export class ScoreCenterService {
       }),
     };
   }
-}
-
-function startOfDay(date: Date): Date {
-  const value = new Date(date);
-  value.setHours(0, 0, 0, 0);
-  return value;
 }
 
 function startOfUtcDay(date: Date): Date {

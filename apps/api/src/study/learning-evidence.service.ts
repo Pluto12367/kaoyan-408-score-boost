@@ -259,6 +259,7 @@ export class LearningEvidenceService {
       const rows = await this.prisma.practiceRecord.findMany({
         where: {
           userId,
+          gradingMode: 'objective',
           questionId: { in: questionIds },
           submittedAt: {
             gte: new Date(anchor.getTime() - TASK_OUTCOME_WINDOW_MS).toISOString(),

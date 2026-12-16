@@ -53,13 +53,22 @@ export function ExamDiagnosisPanel({ sessionId }: { sessionId: string }) {
               <span className="exam-diagnosis-basis">{diagnosis.score150Estimate.basis}（置信度：中）</span>
             </div>
           ) : (
-            <p className="exam-diagnosis-note">本场练习未携带分值口径，无法估算 150 分制得分。</p>
+            <p className="exam-diagnosis-note">
+              {diagnosis.objectiveAccuracyStatus === 'insufficient_data'
+                ? `本场练习未携带分值口径或暂无有效客观判题（insufficient_data：${diagnosis.objectiveAccuracyReason ?? 'no_objective_questions'}），无法估算 150 分制得分；主观自评仅供参考。`
+                : '本场练习未携带分值口径，无法估算 150 分制得分。'}
+            </p>
           )}
           <ul className="exam-diagnosis-subjects">
             {diagnosis.perSubject.map((row) => (
               <li key={row.subject} title={row.scopeNote}>
                 <span>{row.subject}</span>
-                <span>正确率 {row.accuracyRate}% · 客观估算 {row.objectiveEarnedEstimate}/{row.objectiveMax} 分</span>
+                <span>
+                  {row.accuracyRate === null ? '正确率 —（insufficient_data）' : `正确率 ${row.accuracyRate}%`} ·
+                  {row.objectiveEarnedEstimate === null
+                    ? ' 客观估算 —（无有效客观题）'
+                    : ` 客观估算 ${row.objectiveEarnedEstimate}/${row.objectiveMax} 分`}
+                </span>
               </li>
             ))}
           </ul>

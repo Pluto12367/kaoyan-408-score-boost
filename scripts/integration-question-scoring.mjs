@@ -359,8 +359,8 @@ async function verifyAfterBoot() {
     ],
   }, studentHeaders);
   assert.equal(submission.syncedPracticeRecordCount, 4);
-  assert.equal(submission.accuracyRate, 25, 'legacy comprehensive self-assessed grading unchanged (4/10 < 60% → wrong)');
-  record('submit', 'paper submitted through the real endpoint (accuracy 25%)');
+  assert.equal(submission.accuracyRate, 33, 'objective-only accuracy: 1/3 objective questions = 33% (self-scored comprehensive excluded)');
+  record('submit', 'paper submitted through the real endpoint (objective accuracy 33%)');
 
   const lossRows = await prisma.scoreLossItem.findMany({ where: { userId: student } });
   const byQuestion = new Map(lossRows.map((row) => [row.questionId, row]));
