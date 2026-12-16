@@ -1,4 +1,4 @@
-import { Activity, BookOpenCheck, Brain, CalendarRange, ClipboardCheck, ClipboardList, Home, Layers, Network, ShieldCheck, Target, Upload, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpenCheck, Brain, ClipboardCheck, ClipboardList, Home, Layers, Target, Upload, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { UserRole } from '@kaoyan408/shared';
 
 export type RoleSection =
@@ -8,6 +8,7 @@ export type RoleSection =
   | 'knowledge-catalog'
   | 'question'
   | 'real-exam'
+  | 'mock-exam'
   | 'memory-card'
   | 'card-admin'
   | 'wrong-book'
@@ -21,9 +22,11 @@ export type RoleSection =
   | 'question-import';
 
 interface NavigationItem {
-  id: RoleSection;
+  id: string;
   label: string;
   icon: LucideIcon;
+  defaultSection: RoleSection;
+  sections: RoleSection[];
 }
 
 interface RoleNavigationProps {
@@ -33,41 +36,28 @@ interface RoleNavigationProps {
 }
 
 const adminItems: NavigationItem[] = [
-  { id: 'admin', label: '数据看板', icon: Activity },
-  { id: 'review', label: '内容审核', icon: ShieldCheck },
-  { id: 'card-admin', label: '记忆卡管理', icon: Layers },
-  { id: 'config', label: '系统配置', icon: ClipboardCheck },
-  { id: 'teacher', label: '教研管理', icon: ClipboardList },
-  { id: 'question-import', label: '题库文档导入', icon: Upload },
+  { id: 'admin', label: '数据看板', icon: Activity, defaultSection: 'admin', sections: ['admin'] },
+  { id: 'review', label: '内容审核', icon: ShieldCheck, defaultSection: 'review', sections: ['review'] },
+  { id: 'card-admin', label: '记忆卡管理', icon: Layers, defaultSection: 'card-admin', sections: ['card-admin'] },
+  { id: 'config', label: '系统配置', icon: ClipboardCheck, defaultSection: 'config', sections: ['config'] },
+  { id: 'teacher', label: '用户与授权', icon: ClipboardList, defaultSection: 'teacher', sections: ['teacher'] },
+  { id: 'question-import', label: '题库文档导入', icon: Upload, defaultSection: 'question-import', sections: ['question-import'] },
 ];
 
 const teacherItems: NavigationItem[] = [
-  { id: 'teacher', label: '题库与班级', icon: ClipboardList },
-  { id: 'report', label: '学情报告', icon: Target },
-  { id: 'ai', label: 'AI 辅助', icon: Brain },
+  { id: 'teacher', label: '题库与班级', icon: ClipboardList, defaultSection: 'teacher', sections: ['teacher'] },
+  { id: 'report', label: '学情报告', icon: Target, defaultSection: 'report', sections: ['report'] },
 ];
 
-const studentItems: NavigationItem[] = [
-  { id: 'dashboard', label: '首页', icon: Home },
-  { id: 'question', label: '题库', icon: BookOpenCheck },
-  { id: 'real-exam', label: '真题', icon: CalendarRange },
-  { id: 'knowledge-catalog', label: '知识', icon: Network },
-  { id: 'wrong-book', label: '错题', icon: ShieldCheck },
-  { id: 'memory-card', label: '记忆卡', icon: Layers },
-  { id: 'test', label: '测试', icon: ClipboardCheck },
-  { id: 'ai', label: 'AI 答疑', icon: Brain },
+const studentPrimaryItems: NavigationItem[] = [
+  { id: 'home', label: '首页', icon: Home, defaultSection: 'dashboard', sections: ['dashboard', 'score-center'] },
+  { id: 'learn', label: '学习', icon: BookOpenCheck, defaultSection: 'knowledge-catalog', sections: ['knowledge-catalog', 'plan'] },
+  { id: 'practice', label: '训练', icon: ClipboardCheck, defaultSection: 'question', sections: ['question', 'real-exam', 'test', 'mock-exam'] },
+  { id: 'review', label: '复习', icon: ShieldCheck, defaultSection: 'wrong-book', sections: ['wrong-book', 'memory-card'] },
+  { id: 'analytics', label: '分析', icon: Target, defaultSection: 'report', sections: ['report'] },
 ];
 
-const studentBottomItems: NavigationItem[] = [
-  { id: 'dashboard', label: '首页', icon: Home },
-  { id: 'question', label: '题库', icon: BookOpenCheck },
-  { id: 'real-exam', label: '真题', icon: CalendarRange },
-  { id: 'knowledge-catalog', label: '知识', icon: Network },
-  { id: 'wrong-book', label: '错题', icon: ShieldCheck },
-  { id: 'memory-card', label: '记忆卡', icon: Layers },
-  { id: 'test', label: '测试', icon: ClipboardCheck },
-  { id: 'ai', label: 'AI 答疑', icon: Brain },
-];
+const studentBottomItems = studentPrimaryItems;
 
 const studentCompatSections: RoleSection[] = [
   'dashboard',
@@ -76,6 +66,7 @@ const studentCompatSections: RoleSection[] = [
   'knowledge-catalog',
   'question',
   'real-exam',
+  'mock-exam',
   'memory-card',
   'wrong-book',
   'report',
@@ -90,20 +81,44 @@ export function defaultRoleSection(role: UserRole = 'student'): RoleSection {
 }
 
 export function normalizeRoleSection(section: RoleSection): RoleSection {
-  if (section === 'plan' || section === 'score-center') return 'dashboard';
-  if (section === 'report') return 'test';
+  if (section === 'score-center') return 'dashboard';
   return section;
+}
+
+const sectionLabels: Partial<Record<RoleSection, string>> = {
+  'knowledge-catalog': '知识目录',
+  plan: '学习计划',
+  question: '题库训练',
+  'real-exam': '真题训练',
+  test: '阶段测评',
+  'mock-exam': '模拟考试',
+  'wrong-book': '错题本',
+  'memory-card': '记忆卡',
+  report: '学情分析',
+};
+
+export function studentCenterTabsFor(section: RoleSection): { section: RoleSection; label: string }[] {
+  const group = studentPrimaryItems.find((item) => item.sections.includes(section));
+  if (!group || group.sections.length <= 1) return [];
+  return group.sections.map((child) => ({
+    section: child,
+    label: sectionLabels[child] ?? child,
+  }));
 }
 
 export function isSectionAllowedForRole(role: UserRole = 'student', section: RoleSection) {
   if (role === 'student') return studentCompatSections.includes(section);
-  return navigationItemsForRole(role).some((item) => item.id === section);
+  return navigationItemsForRole(role).some((item) => item.sections.includes(section));
 }
 
 export function navigationItemsForRole(role: UserRole = 'student') {
   if (role === 'admin') return adminItems;
   if (role === 'teacher') return teacherItems;
-  return studentItems;
+  return studentPrimaryItems;
+}
+
+function isItemActive(item: NavigationItem, activeSection: RoleSection) {
+  return item.sections.includes(activeSection);
 }
 
 export function RoleNavigation({ role = 'student', activeSection, onNavigate }: RoleNavigationProps) {
@@ -114,20 +129,31 @@ export function RoleNavigation({ role = 'student', activeSection, onNavigate }: 
     <nav className="role-navigation" aria-label={`${resolvedRole}功能`}>
       {items.map((item) => {
         const Icon = item.icon;
-        const active = item.id === activeSection;
+        const active = isItemActive(item, activeSection);
         return (
           <button
             key={item.id}
             type="button"
             className={active ? 'active' : ''}
             aria-current={active ? 'page' : undefined}
-            onClick={() => onNavigate(item.id)}
+            onClick={() => onNavigate(item.defaultSection)}
           >
             <Icon size={18} />
             {item.label}
           </button>
         );
       })}
+      {resolvedRole === 'student' ? (
+        <button
+          type="button"
+          className={`role-navigation-ai${activeSection === 'ai' ? ' active' : ''}`}
+          aria-current={activeSection === 'ai' ? 'page' : undefined}
+          onClick={() => onNavigate('ai')}
+        >
+          <Brain size={18} />
+          AI 助教
+        </button>
+      ) : null}
     </nav>
   );
 }
@@ -143,14 +169,14 @@ export function StudentBottomNav({
     <nav className="bottom-nav" aria-label="移动端导航">
       {studentBottomItems.map((item) => {
         const Icon = item.icon;
-        const active = item.id === activeSection;
+        const active = isItemActive(item, activeSection);
         return (
           <button
             key={item.id}
             type="button"
             className={active ? 'active' : ''}
             aria-current={active ? 'page' : undefined}
-            onClick={() => onNavigate(item.id)}
+            onClick={() => onNavigate(item.defaultSection)}
           >
             <Icon size={20} />
             {item.label}
@@ -160,4 +186,3 @@ export function StudentBottomNav({
     </nav>
   );
 }
-//侧边栏

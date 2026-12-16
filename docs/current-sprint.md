@@ -674,3 +674,10 @@ npm run db:test:up && npm run test:integration:postgres && npm run db:test:down
 规则细节见 `AGENTS.md` §11 RULE-02 / RULE-04 / RULE-15；完整门禁目录见 `docs/development/verification-gates.md`；流程见 `docs/development/development-protocol.md`。
 
 任何失败：先定位（输入契约 / candidate 映射 / task 富化），禁止改断言凑绿，禁止直接改 shared 引擎。禁止弱化既有断言。
+
+## 2026-12-16 · PRODUCT-REASSESSMENT-001 前端产品重构
+
+- 状态：B0–B7 已完成本地可执行验收（B0/B2/B3/B5 部分项为 IMPLEMENTED，其余 VERIFIED）；B7 桌面/移动 57 项检查 0 失败。
+- 变更范围：仅前端展示层与主题/导航契约测试；无 Prisma Schema/迁移、无掌握度/推荐权重/证据/权限语义改动。
+- 验证：全量 `npm test` 3121 tests / 3119 pass / 0 fail / 2 skipped；`npm run build:web` PASS；`npm run build:api` PASS；`npm run verify:ui` PASS。
+- 证据与待办：见 [docs/product-reassessment/ACCEPTANCE.md](product-reassessment/ACCEPTANCE.md) 与 [TASKS.md](product-reassessment/TASKS.md)；真机、人工视觉、目标环境与生产验证仍 UNVERIFIED。

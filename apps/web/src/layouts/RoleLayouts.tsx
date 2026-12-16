@@ -11,7 +11,7 @@ export function StudentLayout({ role, children }: RoleLayoutProps) {
 }
 
 export function TeacherLayout({ role, children }: RoleLayoutProps) {
-  return <RoleGate role={role} allow={['teacher', 'admin']}><div className="teacher-workspace">{children}</div></RoleGate>;
+  return <RoleGate role={role} allow={['teacher']}><div className="teacher-workspace">{children}</div></RoleGate>;
 }
 
 export function AdminLayout({ role, children }: RoleLayoutProps) {

@@ -291,7 +291,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const [focusReport, setFocusReport] = useState(false);
   useEffect(() => {
-    if (!focusReport || visibleSection !== 'test') return;
+    if (!focusReport || (visibleSection !== 'test' && visibleSection !== 'report')) return;
     const focus = () => {
       const tab = document.getElementById('report-tab-overview');
       if (!tab) return false;
@@ -1513,6 +1513,15 @@ paperId: paper.id,
             </h2>
           </div>
           <div className="topbar-actions">
+            {(sessionUser?.role ?? 'student') === 'student' ? (
+              <button
+                type="button"
+                className="secondary-action ai-assistant-entry"
+                onClick={() => handleStudentNavigate('ai')}
+              >
+                AI 助教
+              </button>
+            ) : null}
             <ThemeToggle />
             <span className="role-pill">{roleLabel[sessionUser?.role ?? 'student']}</span>
             <ApiStateIndicator

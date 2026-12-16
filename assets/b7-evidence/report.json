@@ -1,0 +1,377 @@
+{
+  "appUrl": "http://127.0.0.1:4173",
+  "generatedAt": "2026-12-16T14:47:20.515Z",
+  "pass": 57,
+  "fail": 0,
+  "checks": [
+    {
+      "view": "desktop",
+      "name": "five-primary-entries",
+      "ok": true,
+      "detail": "[\"首页\",\"学习\",\"训练\",\"复习\",\"分析\",\"AI 助教\"]"
+    },
+    {
+      "view": "desktop",
+      "name": "independent-ai-entry",
+      "ok": true,
+      "detail": "topbar/sidebar AI assistant entry visible"
+    },
+    {
+      "view": "desktop",
+      "name": "single-primary-action",
+      "ok": true,
+      "detail": "primaryCount=1"
+    },
+    {
+      "view": "desktop",
+      "name": "today-mission-visible",
+      "ok": true,
+      "detail": "taskRows=3"
+    },
+    {
+      "view": "desktop",
+      "name": "reason-prompt-handled",
+      "ok": true,
+      "detail": "no reason prompt shown"
+    },
+    {
+      "view": "desktop",
+      "name": "training-submit",
+      "ok": true,
+      "detail": "{\"hash\":\"#/question\",\"hasResult\":true,\"text\":\"回答正确你的答案：A. A.元素地址可由下标直接计算下一题核心考点线性表定义解析顺序表连续存储，元素地址可由首地址和下标计算，因此随机访问时间为 O(1)。下一步建议继续下一题，巩固当前知识点。学习影响与推荐依据练习提交结果解读事实本次记录 1 次判分作答。事实练习证据已增加。推断还需要一道陌生新题来验证迁移——同源题做得好不代表新题会做。做一次阶段测评目前只有练习记录，没有任何测量记录；没有测量就无法验证训练是否有效。完成 ≠ 学会：系统只承认它观测到的判分作答，完成标记本身不构成能力证据。本次学习影响知识点线性表定义学习变化本次会帮助提升该知识点掌握度。本题反馈依据数据可信度：中：有部分记录，建议继续练习验证为什么推荐本题答对，系统会把它作为当前考点的正向练习记录。依据来自答案结果：正确；考点：线性表定义做完会更新会提升该考点掌握度，并计入今日练习进度。如何让判断更准继续完成同考点题目，系统会用更多记录校准掌握度。目标进度这一步如何接近目标目标来自入学诊断48 分当前估分62 分目标分110 分还差48 分剩余天数120 天本周推进线性表定义今天任务贡献线性表定义已完成 0/0 项今日任务；继续完成后，系统会用真实练习记录校准目标差距。训练结果下一步下一步：继续下一题为什么推荐本题已形成正向练习记录，继续同节奏巩固继续训练查看报告\",\"options\":4}"
+    },
+    {
+      "view": "desktop",
+      "name": "training-options-present",
+      "ok": true,
+      "detail": "options=4"
+    },
+    {
+      "view": "desktop",
+      "name": "wrong-redo-click",
+      "ok": true,
+      "detail": "wrong book redo action clicked"
+    },
+    {
+      "view": "desktop",
+      "name": "wrong-redo-mode",
+      "ok": true,
+      "detail": "错题重做模式"
+    },
+    {
+      "view": "desktop",
+      "name": "analysis-report-reachable",
+      "ok": true,
+      "detail": "{\"hash\":\"#/report\",\"hasReport\":true,\"hasTabs\":true,\"text\":\"总览努力与效果四科掌握度测评历史今日行动资源与反馈报告结论先看结论，再看数据数据不足预测分数65–81 分参考值 73 分 · 基于当前正确率 33.3%、平均掌握度 52% 与剩余 120 天估算主要进步暂无足够对比数据，坚持一周学习后自动生成当前风险还有 4 道错题尚未标记解决下周最重要任务先完成今日任务「线性表结构与操作」；完成后再优先补强 PV 操作（演示）p005trial（掌握 38%\"}"
+    },
+    {
+      "view": "desktop",
+      "name": "refresh-session-restored",
+      "ok": true,
+      "detail": "{\"before\":{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true},\"after\":{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true,\"hasLoginGate\":false}}"
+    },
+    {
+      "view": "desktop",
+      "name": "refresh-report-restored",
+      "ok": true,
+      "detail": "{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true,\"hasLoginGate\":false}"
+    },
+    {
+      "view": "desktop",
+      "name": "dark-theme-applied",
+      "ok": true,
+      "detail": "{\"theme\":\"a\",\"resolved\":\"dark\",\"background\":\"rgb(11, 17, 28)\"}"
+    },
+    {
+      "view": "desktop",
+      "name": "theme-visual-change",
+      "ok": true,
+      "detail": "{\"light\":\"rgba(0, 0, 0, 0)\",\"dark\":\"rgb(11, 17, 28)\"}"
+    },
+    {
+      "view": "desktop",
+      "name": "light-theme-restored",
+      "ok": true,
+      "detail": "light resolved to data-theme=c"
+    },
+    {
+      "view": "desktop",
+      "name": "system-theme-preference",
+      "ok": true,
+      "detail": "{\"preference\":\"system\",\"resolved\":\"light\",\"theme\":\"c\"}"
+    },
+    {
+      "view": "desktop",
+      "name": "legacy-plan",
+      "ok": true,
+      "detail": "{\"hash\":\"#/plan\",\"activeTab\":\"学习计划\",\"hasEntry\":false,\"hasReport\":false}"
+    },
+    {
+      "view": "desktop",
+      "name": "legacy-test",
+      "ok": true,
+      "detail": "{\"hash\":\"#/test\",\"activeTab\":\"阶段测评\",\"hasEntry\":true,\"hasReport\":false}"
+    },
+    {
+      "view": "desktop",
+      "name": "legacy-score-center-alias",
+      "ok": true,
+      "detail": "{\"hash\":\"#/dashboard\",\"home\":true}"
+    },
+    {
+      "view": "desktop",
+      "name": "request-failure-visible",
+      "ok": true,
+      "detail": "{\"errorPill\":\" API 异常重试\",\"retryButton\":\"重试\",\"hasRetry\":true}"
+    },
+    {
+      "view": "desktop",
+      "name": "request-retry-recovers",
+      "ok": true,
+      "detail": "{\"connected\":true,\"report\":true}"
+    },
+    {
+      "view": "desktop",
+      "name": "teacher-report-nav-present",
+      "ok": true,
+      "detail": "[\"题库与班级\",\"学情报告\"]"
+    },
+    {
+      "view": "desktop",
+      "name": "teacher-report-reachable",
+      "ok": true,
+      "detail": "{\"hash\":\"#/report\",\"text\":\"教师端 · 学情报告班级学情报告刷新报告基于授权学生的练习、错题与测评数据生成，数据以班级学情接口为准。班级学情分析我的授权班级更新于 22:47API 数据 · 22:47 同步暂未授权学生：请在管理端\\\"用户管理 → 教师授权\\\"中为学生配置本教师。0班级学生0%平均正确率0%任务完成率0待复盘错题四科薄弱分布数据结构掌握度 0% · 薄弱点 0数据结构 当前以保持训练和真题巩固为主。计算机组成原理掌握度 0% · 薄弱点 0计算机组成原理 当前以保持训练和真题巩固为主。操作系统掌握度 0% · 薄弱点 0操作系统 当前以保持训练和真题巩固为主。计算机网络掌握度 0% · 薄弱点 0计算机网络 当前以保持训练和真题巩固为主。风险学生先收集更多练习记录，再判断下一轮共性薄弱点。错题闭环压力较低，可以增加整卷限时训练。保持测评后复盘节奏，用历史记录观察连续两次趋势。\",\"teacherWorkspace\":true}"
+    },
+    {
+      "view": "mobile",
+      "name": "five-primary-entries",
+      "ok": true,
+      "detail": "[\"首页\",\"学习\",\"训练\",\"复习\",\"分析\"]"
+    },
+    {
+      "view": "mobile",
+      "name": "bottom-nav-fit",
+      "ok": true,
+      "detail": "5 columns fit within viewport"
+    },
+    {
+      "view": "mobile",
+      "name": "independent-ai-entry",
+      "ok": true,
+      "detail": "topbar/sidebar AI assistant entry visible"
+    },
+    {
+      "view": "mobile",
+      "name": "single-primary-action",
+      "ok": true,
+      "detail": "primaryCount=1"
+    },
+    {
+      "view": "mobile",
+      "name": "today-mission-visible",
+      "ok": true,
+      "detail": "taskRows=3"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-学习计划",
+      "ok": true,
+      "detail": "{\"active\":\"学习计划\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-学习计划",
+      "ok": true,
+      "detail": "{\"active\":\"学习计划\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-阶段测评",
+      "ok": true,
+      "detail": "{\"active\":\"阶段测评\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-阶段测评",
+      "ok": true,
+      "detail": "{\"active\":\"阶段测评\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-模拟考试",
+      "ok": true,
+      "detail": "{\"active\":\"模拟考试\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-模拟考试",
+      "ok": true,
+      "detail": "{\"active\":\"模拟考试\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-题库训练",
+      "ok": true,
+      "detail": "{\"active\":\"题库训练\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-题库训练",
+      "ok": true,
+      "detail": "{\"active\":\"题库训练\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-记忆卡",
+      "ok": true,
+      "detail": "{\"active\":\"记忆卡\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-记忆卡",
+      "ok": true,
+      "detail": "{\"active\":\"记忆卡\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "center-tab-错题本",
+      "ok": true,
+      "detail": "{\"active\":\"错题本\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "no-page-overflow-错题本",
+      "ok": true,
+      "detail": "{\"active\":\"错题本\",\"pageWidth\":390,\"viewportWidth\":390,\"tabOverflow\":\"auto\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "reason-prompt-handled",
+      "ok": true,
+      "detail": "no reason prompt shown"
+    },
+    {
+      "view": "mobile",
+      "name": "training-submit",
+      "ok": true,
+      "detail": "{\"hash\":\"#/question\",\"hasResult\":true,\"text\":\"回答正确你的答案：A. A.元素地址可由下标直接计算下一题核心考点线性表定义解析顺序表连续存储，元素地址可由首地址和下标计算，因此随机访问时间为 O(1)。下一步建议继续下一题，巩固当前知识点。学习影响与推荐依据练习提交结果解读事实本次记录 1 次判分作答。事实练习证据已增加。推断还需要一道陌生新题来验证迁移——同源题做得好不代表新题会做。做一次阶段测评目前只有练习记录，没有任何测量记录；没有测量就无法验证训练是否有效。完成 ≠ 学会：系统只承认它观测到的判分作答，完成标记本身不构成能力证据。本次学习影响知识点线性表定义学习变化本次会帮助提升该知识点掌握度。本题反馈依据数据可信度：中：有部分记录，建议继续练习验证为什么推荐本题答对，系统会把它作为当前考点的正向练习记录。依据来自答案结果：正确；考点：线性表定义做完会更新会提升该考点掌握度，并计入今日练习进度。如何让判断更准继续完成同考点题目，系统会用更多记录校准掌握度。目标进度这一步如何接近目标目标来自入学诊断48 分当前估分62 分目标分110 分还差48 分剩余天数120 天本周推进线性表定义今天任务贡献线性表定义已完成 0/0 项今日任务；继续完成后，系统会用真实练习记录校准目标差距。训练结果下一步下一步：继续下一题为什么推荐本题已形成正向练习记录，继续同节奏巩固继续训练查看报告\",\"options\":4}"
+    },
+    {
+      "view": "mobile",
+      "name": "training-options-present",
+      "ok": true,
+      "detail": "options=4"
+    },
+    {
+      "view": "mobile",
+      "name": "wrong-redo-click",
+      "ok": true,
+      "detail": "wrong book redo action clicked"
+    },
+    {
+      "view": "mobile",
+      "name": "wrong-redo-mode",
+      "ok": true,
+      "detail": "错题重做模式"
+    },
+    {
+      "view": "mobile",
+      "name": "analysis-report-reachable",
+      "ok": true,
+      "detail": "{\"hash\":\"#/report\",\"hasReport\":true,\"hasTabs\":true,\"text\":\"总览努力与效果四科掌握度测评历史今日行动资源与反馈报告结论先看结论，再看数据数据不足预测分数67–81 分参考值 74 分 · 基于当前正确率 42.9%、平均掌握度 53% 与剩余 120 天估算主要进步暂无足够对比数据，坚持一周学习后自动生成当前风险还有 4 道错题尚未标记解决下周最重要任务先完成今日任务「线性表结构与操作」；完成后再优先补强 PV 操作（演示）p005trial（掌握 38%\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "refresh-session-restored",
+      "ok": true,
+      "detail": "{\"before\":{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true},\"after\":{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true,\"hasLoginGate\":false}}"
+    },
+    {
+      "view": "mobile",
+      "name": "refresh-report-restored",
+      "ok": true,
+      "detail": "{\"hash\":\"#/report\",\"name\":\"演示学生，当前处于基础阶段\",\"hasSession\":true,\"hasLoginGate\":false}"
+    },
+    {
+      "view": "mobile",
+      "name": "dark-theme-applied",
+      "ok": true,
+      "detail": "{\"theme\":\"a\",\"resolved\":\"dark\",\"background\":\"rgb(11, 17, 28)\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "theme-visual-change",
+      "ok": true,
+      "detail": "{\"light\":\"rgba(0, 0, 0, 0)\",\"dark\":\"rgb(11, 17, 28)\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "light-theme-restored",
+      "ok": true,
+      "detail": "light resolved to data-theme=c"
+    },
+    {
+      "view": "mobile",
+      "name": "system-theme-preference",
+      "ok": true,
+      "detail": "{\"preference\":\"system\",\"resolved\":\"light\",\"theme\":\"c\"}"
+    },
+    {
+      "view": "mobile",
+      "name": "legacy-plan",
+      "ok": true,
+      "detail": "{\"hash\":\"#/plan\",\"activeTab\":\"学习计划\",\"hasEntry\":false,\"hasReport\":false}"
+    },
+    {
+      "view": "mobile",
+      "name": "legacy-test",
+      "ok": true,
+      "detail": "{\"hash\":\"#/test\",\"activeTab\":\"阶段测评\",\"hasEntry\":true,\"hasReport\":false}"
+    },
+    {
+      "view": "mobile",
+      "name": "legacy-score-center-alias",
+      "ok": true,
+      "detail": "{\"hash\":\"#/dashboard\",\"home\":true}"
+    },
+    {
+      "view": "mobile",
+      "name": "request-failure-visible",
+      "ok": true,
+      "detail": "{\"errorPill\":\" API 异常重试\",\"retryButton\":\"重试\",\"hasRetry\":true}"
+    },
+    {
+      "view": "mobile",
+      "name": "request-retry-recovers",
+      "ok": true,
+      "detail": "{\"connected\":true,\"report\":true}"
+    }
+  ],
+  "screenshots": [
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-01-home-light.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-02-training-submit.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-03-wrong-redo.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-04-analysis-report.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-05-refresh-restored.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-06-dark.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-07-light-restored.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-08-request-failure.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-09-retry-recovered.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\desktop-10-teacher-report.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-01-home-light.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-02-training-submit.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-03-wrong-redo.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-04-analysis-report.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-05-refresh-restored.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-06-dark.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-07-light-restored.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-08-request-failure.png",
+    "D:\\计算机考研提分系统\\assets\\b7-evidence\\mobile-09-retry-recovered.png"
+  ],
+  "consoleErrors": [
+    "desktop: [API network error] Object",
+    "mobile: [API network error] Object",
+    "mobile: [API network error] Object"
+  ],
+  "outDir": "D:\\计算机考研提分系统\\assets\\b7-evidence"
+}

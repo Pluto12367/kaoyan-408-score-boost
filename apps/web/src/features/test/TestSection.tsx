@@ -66,6 +66,7 @@ interface TestSectionProps {
   onSubmitAssessment: () => void;
   onGenerateAssessment: () => void;
   onNavigate: (section: RoleSection) => void;
+  mode?: 'all' | 'assessment' | 'report';
 }
 
 // V3 测试中心：顶部为阶段测评入口，下方保留完整提分报告工作台。
@@ -77,6 +78,7 @@ export function TestSection(props: TestSectionProps) {
 
   return (
     <div className="test-section student-section student-section-test">
+      {props.mode !== 'report' ? (
       <section className="panel test-section-entry" aria-label="阶段测评入口">
         <div className="panel-heading">
           <div>
@@ -103,7 +105,9 @@ export function TestSection(props: TestSectionProps) {
           />
         ) : null}
       </section>
+      ) : null}
 
+      {props.mode !== 'assessment' ? (
       <section className="panel test-section-report" aria-label="提分报告">
         <Suspense fallback={sectionFallback('提分报告')}>
           <ReportWorkspace
@@ -139,6 +143,7 @@ export function TestSection(props: TestSectionProps) {
           />
         </Suspense>
       </section>
+      ) : null}
     </div>
   );
 }

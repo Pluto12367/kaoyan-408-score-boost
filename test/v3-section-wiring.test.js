@@ -4,14 +4,20 @@ import { readFileSync } from 'node:fs';
 
 // V3 Sprint 1 收尾接线：首页/测试中心页面层收敛的行为契约。
 
-test('dashboard section renders StudentHome and keeps profile + launchpad content', () => {
+test('home center renders only StudentHome; launchpad and plan live in their own centers', () => {
   const source = readFileSync('apps/web/src/features/student/StudentSections.tsx', 'utf8');
   assert.match(source, /<StudentHome/);
-  assert.match(source, /LearningProfileCard/);
-  assert.match(source, /StudentLaunchpad/);
-  // mock 模式下的七天计划总览保留在首页
-  assert.match(source, /StudyPlanOverview plan=\{props\.plan\}/);
-  assert.match(source, /isMockAllowed\(\)/);
+  const dashboardBlock = source.slice(
+    source.indexOf("visibleSection === 'dashboard'"),
+    source.indexOf("visibleSection === 'test' || visibleSection === 'report'"),
+  );
+  assert.doesNotMatch(dashboardBlock, /<StudentLaunchpad/);
+  assert.doesNotMatch(dashboardBlock, /<ScoreLedgerCard/);
+  assert.doesNotMatch(dashboardBlock, /<LearningProfileCard/);
+  assert.match(source, /visibleSection === 'mock-exam'/);
+  assert.match(source, /<StudentLaunchpad/);
+  assert.match(source, /visibleSection === 'plan'/);
+  assert.match(source, /<StudyPlanOverview plan=\{props\.plan\}/);
 });
 
 test('test section renders TestSection with stage assessment entry and full report workspace', () => {
@@ -30,13 +36,17 @@ test('test section renders TestSection with stage assessment entry and full repo
   assert.match(testSection, /onSubmitFeedback=\{props\.onSubmitFeedback\}/);
 });
 
-test('legacy plan and score-center sections are merged into the v3 home', () => {
+test('legacy score-center route maps home while plan/report stay addressable', () => {
   const app = readFileSync('apps/web/src/App.tsx', 'utf8');
-  assert.equal(app.includes("visibleSection === 'plan'"), false, 'plan branch should be merged into the home');
+  assert.equal(app.includes("visibleSection === 'plan'"), false, 'plan is rendered inside StudentSections');
   assert.equal(app.includes("visibleSection === 'score-center'"), false, 'score-center branch should be merged into the home');
   const navigation = readFileSync('apps/web/src/layouts/RoleNavigation.tsx', 'utf8');
-  assert.match(navigation, /if \(section === 'plan' \|\| section === 'score-center'\) return 'dashboard';/);
-  assert.match(navigation, /if \(section === 'report'\) return 'test';/);
+  assert.match(navigation, /if \(section === 'score-center'\) return 'dashboard';/);
+  assert.doesNotMatch(navigation, /if \(section === 'report'\) return 'test';/);
+  assert.match(navigation, /label: '学习'/);
+  assert.match(navigation, /label: '训练'/);
+  assert.match(navigation, /label: '复习'/);
+  assert.match(navigation, /label: '分析'/);
 });
 
 test('student home carries the learning calendar and focused today task', () => {

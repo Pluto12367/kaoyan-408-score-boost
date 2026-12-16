@@ -15,7 +15,7 @@ test('M3: 记忆卡 is a first-class student section wired end to end', async ()
   const sections = await source('apps/web/src/features/student/StudentSections.tsx');
 
   assert.match(navigation, /'memory-card'/);
-  assert.match(navigation, /\{ id: 'memory-card', label: '记忆卡', icon: Layers \}/);
+  assert.match(navigation, /id: 'review', label: '复习'[^}]*'memory-card'/, 'review center includes memory cards');
   const compat = navigation.match(/const studentCompatSections: RoleSection\[\] = \[([\s\S]*?)\];/)?.[1] ?? '';
   assert.match(compat, /'memory-card'/, 'compat sections must include memory-card');
   assert.match(sections, /import\('\.\.\/memory-card\/MemoryCardWorkspace'\)/);
@@ -135,7 +135,7 @@ test('D-M: admin card management panel is admin-only, RULE-10 stamped, demo-refu
   const panel = await source('apps/web/src/features/admin/MemoryCardAdminPanel.tsx');
   const api = await source('apps/web/src/api/endpoints/memoryCardAdmin.ts');
 
-  assert.match(navigation, /\{ id: 'card-admin', label: '记忆卡管理', icon: Layers \}/);
+  assert.match(navigation, /id: 'card-admin', label: '记忆卡管理', icon: Layers/);
   assert.match(workspace, /shouldShow\('card-admin'\) \? <MemoryCardAdminPanel \/> : null/);
   // Panel is self-fetching: no admin props leak into StudentSections surface.
   assert.match(panel, /fetchAdminMemoryCards/);

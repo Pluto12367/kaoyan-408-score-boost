@@ -171,3 +171,14 @@
 | 阴影 | `--shadow-card: 0 1px 2px rgb(15 15 15 / 4%)` / `--shadow-strong: 0 16px 40px rgb(15 15 15 / 16%)` | 平面卡 + 浮层深阴影 |
 
 已标注偏差:主色悬停 `#6654de` 与语义柔底/强色为 Notion 家族推导值(原规范只定义按下态 `#4534b3`);粉彩卡(`#ffe8d4`/`#fde0ec` 等)暂不进入全局 token,待出现真实复用场景再按第 4 节原语流程加入。
+
+---
+
+## 11. 2026-12-16 产品重构补充（PRODUCT-REASSESSMENT-001）
+
+- **主题策略**：用户偏好只有 `light`（默认）/ `dark` / `system` 三种；旧 A/B/C/D 值通过 `themePreference.ts` 兼容映射到 light/dark。CSS 继续使用稳定的 `data-theme="c"`（Light）与 `data-theme="a"`（Dark），不新增第三套独立视觉主题。
+- **推荐色板**：Light 以当前 C 主题为基线（`--bg #F5F7FB`、`--surface #FFFFFF`、`--primary #2563EB`、`--teal #0F8F83`）；Dark 以当前 A 主题为基线（`--bg #0B111C`、`--surface #141D2E`、`--primary #6B92FF`、`--teal #2BBF9E`）。语义成功/警告/危险继续沿用 `--green/--amber/--red`，不得新增品牌色。
+- **学生信息架构**：一级导航固定为「首页 / 学习 / 训练 / 复习 / 分析」，AI 助教保留独立入口；中心内二级能力通过 `.student-center-tabs` 横向 tab 暴露。旧 `plan`/`report`/`score-center`/`knowledge-catalog`/`wrong-book` 等 hash 仍可访问并按中心归组。
+- **首页原则**：只保留 `StudentHome` 内一个 `PrimaryLearningActionCard` 主行动；`TodayMission` 展示今日任务/推荐理由；`LearningInsightsCard`/`TransferProbeCard` 作为支持信息；完整计划移入详情或学习中心；学习档案进入分析中心，不在首页重复 KPI。
+- **响应式**：≤720px 底部导航固定 5 列（首页/学习/训练/复习/分析），中心 tab 横向滚动，触控目标 ≥44px；桌面侧栏保持 sticky，宽屏内容区可居中。
+- **组件约束**：新增展示组件只消费 `--*` 语义 token；禁止新增硬编码 hex；状态必须显式区分 loading / ready / empty / error / `insufficient_data`，不得用 0 或 mock 伪造缺失数据。

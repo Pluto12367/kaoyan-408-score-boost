@@ -55,7 +55,8 @@ test('recommendation card and explain drawer expose score, action, minutes and r
 test('score center remains compatible while the simplified homepage owns the CTA', async () => {
   const navigation = await source('apps/web/src/layouts/RoleNavigation.tsx');
   assert.match(navigation, /'score-center'/);
-  assert.match(navigation, /if \(section === 'plan' \|\| section === 'score-center'\) return 'dashboard'/);
+  assert.match(navigation, /if \(section === 'score-center'\) return 'dashboard'/);
+  assert.match(navigation, /id: 'learn', label: '学习'[^}]*sections: \['knowledge-catalog', 'plan'\]/);
 
   // V3 收敛后首页 CTA 由 TodayMission + StudentActionCard 承载（TodaysScoreCenter
   // 组件保留，经 RoleNavigation 的 score-center 分区进入，兼容性由上方 navigation 检查）。

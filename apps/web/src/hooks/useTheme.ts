@@ -4,29 +4,45 @@ import {
   applyTheme,
   persistTheme,
   readStoredTheme,
-  type ThemeVariant,
+  resolveTheme,
+  type ThemePreference,
 } from '../theme/themePreference';
 
-/**
- * 界面主题（A 深色 / B 极简 / C 标准）。
- * 挂载时从 localStorage 恢复，变更时写入 html[data-theme] 并持久化。
- */
+function systemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 export function useTheme() {
-  const [theme, setThemeState] = useState<ThemeVariant>(() => {
+  const [theme, setThemeState] = useState<ThemePreference>(() => {
     if (typeof window === 'undefined') return DEFAULT_THEME;
     return readStoredTheme(window.localStorage) ?? DEFAULT_THEME;
   });
+  const [prefersDark, setPrefersDark] = useState<boolean>(() => systemPrefersDark());
 
   useEffect(() => {
-    applyTheme(document, theme);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setPrefersDark(event.matches);
+    setPrefersDark(media.matches);
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    applyTheme(document, theme, prefersDark);
     if (typeof window !== 'undefined') {
       persistTheme(window.localStorage, theme);
     }
-  }, [theme]);
+  }, [theme, prefersDark]);
 
-  const setTheme = useCallback((next: ThemeVariant) => {
+  const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next);
   }, []);
 
-  return { theme, setTheme };
+  return {
+    theme,
+    resolvedTheme: resolveTheme(theme, prefersDark),
+    setTheme,
+  };
 }

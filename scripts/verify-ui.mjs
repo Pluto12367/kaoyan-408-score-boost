@@ -41,13 +41,12 @@ try {
   await stat(mobileScreenshot);
 
   const requiredText = [
-    '计算机考研 408 提分系统',
-    '学生工作区',
-    '登录后载入个人学习数据',
-    '账号与角色权限',
+    'AI 驱动的 408 学习操作系统',
+    '欢迎回来，Explorer',
+    '继续你的 408 学习旅程',
     '邮箱',
     '密码',
-    '注册账号',
+    '立即注册',
   ];
 
   const missing = requiredText.filter((text) => !dom.stdout.includes(text));
@@ -146,14 +145,12 @@ async function runInteractionChecks() {
             else errors.push('missing text ' + expected);
           };
           const registerButton = [...document.querySelectorAll('button')]
-            .find((node) => node.textContent?.trim() === '注册账号');
+            .find((node) => node.textContent?.trim() === '立即注册');
           if (!registerButton) errors.push('missing register button');
           else registerButton.click();
           await new Promise((resolve) => setTimeout(resolve, 100));
-          expectText('register-mode', '创建学生账号');
-          if (!document.querySelector('input[name="name"]')) errors.push('missing registration name field');
-          if (!document.querySelector('input[name="email"]')) errors.push('missing email field');
-          if (!document.querySelector('input[name="password"]')) errors.push('missing password field');
+          expectText('register-mode', '创建你的 408 学习档案');
+          if (document.querySelectorAll('.auth-wizard-fields input').length < 4) errors.push('missing registration fields');
           if (!document.querySelector('#root')?.children.length) errors.push('React root is empty');
           if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
             errors.push('page has horizontal overflow');

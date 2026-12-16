@@ -56,9 +56,9 @@ test('preserves navigation-edge normalization for legacy aliases', async () => {
     'lucide-react': lucide,
   });
 
-  assert.equal(normalizeRoleSection('plan'), 'dashboard');
+  assert.equal(normalizeRoleSection('plan'), 'plan');
   assert.equal(normalizeRoleSection('score-center'), 'dashboard');
-  assert.equal(normalizeRoleSection('report'), 'test');
+  assert.equal(normalizeRoleSection('report'), 'report');
   assert.equal(normalizeRoleSection('question'), 'question');
 });
 

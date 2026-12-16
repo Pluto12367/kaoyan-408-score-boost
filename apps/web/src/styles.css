@@ -5738,7 +5738,7 @@ textarea:focus-visible,
     bottom: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: #111827;
@@ -8274,4 +8274,68 @@ html[data-theme="b"] .role-pill {
 
 .gd-contract-details[open] > summary::after {
   content: '收起 ▴';
+}
+
+/* PRODUCT-REASSESSMENT-001: five primary student centers + center tabs. */
+.role-navigation-ai {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.student-center-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 4px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.student-center-tabs button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.student-center-tabs button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.student-center-tabs button.active {
+  background: var(--surface);
+  border-color: var(--primary-line);
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+
+.ai-assistant-entry {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .student-center-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  .student-center-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+}
+
+/* PRODUCT-REASSESSMENT-001: Light is the default resolved theme (data-theme="c"). */
+html[data-theme="c"] {
+  color-scheme: light;
 }

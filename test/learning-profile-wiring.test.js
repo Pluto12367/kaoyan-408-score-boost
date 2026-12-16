@@ -34,11 +34,13 @@ test('student progress hook still loads learning profile data', () => {
   assert.match(source, /learningProfile/);
 });
 
-test('student section now renders the learning profile card alongside the console', () => {
-  const source = readFileSync(studentSectionsPath, 'utf8');
-  assert.match(source, /LearningProfileCard/);
-  assert.match(source, /profile=\{props\.learningProfile\}/);
-  assert.match(source, /onRetry=\{props\.onRetryLearningProfile\}/);
+test('learning profile is rendered by the report workspace instead of duplicating the home', () => {
+  const sections = readFileSync(studentSectionsPath, 'utf8');
+  const report = readFileSync('apps/web/src/features/report/ReportWorkspace.tsx', 'utf8');
+  const panel = readFileSync(panelPath, 'utf8');
+  assert.match(sections, /<TestSection/);
+  assert.match(report, /LearningProfilePanel/);
+  assert.match(panel, /export function LearningProfilePanel\(\{ profile, onRetry \}/);
 });
 
 test('learning profile card surfaces weak-point, risk, and state copy', () => {

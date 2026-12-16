@@ -11,7 +11,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 test('P0-FE nav: 「真题」 is a first-class student section (D-R4-1)', async () => {
   const nav = await read('apps/web/src/layouts/RoleNavigation.tsx');
   assert.match(nav, /'real-exam'/, 'RoleSection union includes real-exam');
-  assert.match(nav, /id: 'real-exam', label: '真题'/, 'nav item registered');
+  assert.match(nav, /id: 'practice', label: '训练'[^}]*'real-exam'/, 'real-exam is reachable from the Practice center');
   assert.match(nav, /studentCompatSections/, 'compat list present');
   const compat = nav.slice(nav.indexOf('studentCompatSections'), nav.indexOf('studentCompatSections') + 400);
   assert.match(compat, /'real-exam'/, 'real-exam allowed for student role');
