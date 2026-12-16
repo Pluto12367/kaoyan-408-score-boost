@@ -57,7 +57,11 @@ const FIXTURE_RELATIONS = [{ fromId: 'node-co', toId: 'node-ds', type: 'PREREQUI
 
 function createPrisma(captures) {
   const tx = {
+    // A0.1: the plan writer now takes the per-user lifecycle lock and reads the
+    // complete archive candidate set on the caller's transaction.
+    $queryRaw: async () => [{ ok: 1 }],
     studyPlan: {
+      findMany: async () => [],
       updateMany: async (args) => { captures.archive.push(args); return { count: 0 }; },
       create: async (args) => {
         captures.create.push(args);

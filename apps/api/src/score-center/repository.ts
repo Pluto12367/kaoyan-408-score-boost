@@ -1,5 +1,16 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { MasteryState } from '@kaoyan408/shared';
+import {
+  PLAN_ACTIVE_STATUS,
+  PLAN_ARCHIVED_STATUS,
+  SCORE_CENTER_PLAN_SOURCE,
+  PlanWriteGuardError,
+  assertArchiveCandidates,
+  assertConditionalArchiveCount,
+  requirePlanWriteTransaction,
+  resolvePlanSourceForWrite,
+  type PlanWriteIntent,
+} from '../study/plan-write-guard';
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -482,11 +493,56 @@ export async function loadKnowledgeRelations(db: DbClient) {
   });
 }
 
-export async function archiveScoreCenterPlans(db: DbClient, userId: string) {
-  await db.studyPlan.updateMany({
-    where: { userId, source: 'score-center', status: 'ACTIVE' },
-    data: { status: 'ARCHIVED' },
+export async function archiveScoreCenterPlans(
+  db: DbClient,
+  userId: string,
+  intent?: PlanWriteIntent,
+): Promise<{ count: number; ids: string[] }> {
+  // A0.1-R1: the archive is a lifecycle write, so it must run on the caller's
+  // transaction (never the global client) and prove the COMPLETE candidate set
+  // against the trusted write intent before touching a row. One unprovable
+  // candidate rejects the whole archive.
+  requirePlanWriteTransaction(db);
+  if (intent && intent.userId !== userId) {
+    throw new PlanWriteGuardError('PLAN_OWNERSHIP_CONFLICT', 'write intent does not belong to the authorized user', 409);
+  }
+
+  const candidates = await db.studyPlan.findMany({
+    where: { userId, source: SCORE_CENTER_PLAN_SOURCE, status: PLAN_ACTIVE_STATUS },
+    select: { id: true, userId: true, source: true, status: true, generationKey: true },
   });
+  if (candidates.length === 0) {
+    // Nothing to replace: no write and no authorization decision is needed
+    // (the legacy no-key caller still creates a plan through its own guard).
+    return { count: 0, ids: [] };
+  }
+  if (!intent) {
+    // A non-empty candidate set can only be archived under a trusted intent.
+    throw new PlanWriteGuardError(
+      'PLAN_WRITE_INTENT_INVALID',
+      'archiving existing plans requires a trusted plan write intent',
+      409,
+    );
+  }
+  // The full candidate set is proven against the trusted intent: user, source,
+  // ACTIVE state, supported generation identity, operation and business date.
+  // Legacy key-less rows cannot be proven and therefore reject the whole write.
+  assertArchiveCandidates(candidates, intent);
+
+  const ids = candidates.map((candidate) => candidate.id);
+  const result = await db.studyPlan.updateMany({
+    // The proven ids, original user, original source and original status are
+    // all part of the condition: the update can never widen or drift.
+    where: {
+      id: { in: ids },
+      userId,
+      source: SCORE_CENTER_PLAN_SOURCE,
+      status: PLAN_ACTIVE_STATUS,
+    },
+    data: { status: PLAN_ARCHIVED_STATUS },
+  });
+  assertConditionalArchiveCount(ids.length, result.count);
+  return { count: result.count, ids };
 }
 
 export async function createScoreCenterPlan(
@@ -505,9 +561,16 @@ export async function createScoreCenterPlan(
     targetExamDate: Date | null;
     availableMinutes: number;
     scheduledDate: string;
+    /**
+     * A0.1: the legacy writer may only persist the score-center source. A
+     * declared foreign source (e.g. the study agent) is refused here instead of
+     * being stored as an ordinary recommendation that later archiving touches.
+     */
+    source?: string | null;
   },
   tasks: Array<Record<string, unknown>>,
 ) {
+  const source = resolvePlanSourceForWrite(input.source);
   return db.studyPlan.create({
     data: {
       userId,
@@ -516,7 +579,7 @@ export async function createScoreCenterPlan(
       remainingDays: input.remainingDays,
       dailyHours: input.dailyHours,
       checkpoint: 'score-center',
-      source: 'score-center',
+      source,
       modelVersion: input.modelVersion,
       targetExamDate: input.targetExamDate,
       availableMinutes: input.availableMinutes,

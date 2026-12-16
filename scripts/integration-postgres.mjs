@@ -1263,11 +1263,22 @@ async function main() {
   const reviewCapacityPrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   try {
     const activePlan = await reviewCapacityPrisma.studyPlan.findFirst({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { where: { scheduledDate: firstReviewTargetDate.toISOString().slice(0, 10) }, orderBy: { id: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
-    const protectedTaskIds = activePlan?.tasks.slice(0, 3).map((task) => task.id) ?? [];
+    assert(activePlan, 'capacity test requires an active plan');
+    const scheduledDate = firstReviewTargetDate.toISOString().slice(0, 10);
+    // Establish a full day independently of the number of diagnosed weak points.
+    assert(activePlan.tasks.length <= 3, 'generated day must respect daily capacity');
+    for (let index = activePlan.tasks.length; index < 3; index++) {
+      await reviewCapacityPrisma.studyTask.create({
+        data: deterministicCollisionTask(randomUUID(), activePlan.id, scheduledDate),
+      });
+    }
+    const protectedTaskIds = (await reviewCapacityPrisma.studyTask.findMany({
+      where: { planId: activePlan.id, scheduledDate }, select: { id: true },
+    })).map(task => task.id);
     assert(protectedTaskIds.length === 3, 'review scheduler regression requires three target-date tasks');
     await reviewCapacityPrisma.studyTask.updateMany({
       where: { id: { in: protectedTaskIds } },
@@ -1896,7 +1907,7 @@ async function main() {
   try {
     try {
       const rollbackPlan = await rollbackPrisma.studyPlan.findFirstOrThrow({
-        where: { userId: registered.user.id, status: 'ACTIVE' },
+        where: { userId: registered.user.id, status: 'ACTIVE', source: null },
         include: { tasks: { select: { id: true, scheduledDate: true }, orderBy: { id: 'asc' } } },
         orderBy: { createdAt: 'desc' },
       });
@@ -1997,13 +2008,13 @@ async function main() {
   let nearestEmptyPostponeDate;
   try {
     const postponeGapPlan = await postponeGapPrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
     postponeGapTask = postponeGapPlan.tasks.find((task) =>
       task.status === 'pending'
-      && task.mode !== '鑰冨悗澶嶇洏'
+      && task.mode !== '考后复盘'
       && !task.id.startsWith('exam-review-'),
     );
     assert(postponeGapTask, 'nearest-gap postponement regression requires a pending ordinary task');
@@ -2079,7 +2090,7 @@ async function main() {
   let postponePlanId;
   try {
     const postponePlan = await postponeCapacityPrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2150,7 +2161,7 @@ async function main() {
   let externallyScheduledCompleteDate;
   try {
     const activePlan = await staleLifecyclePrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2209,7 +2220,7 @@ async function main() {
   let raceCompleteTask;
   try {
     const activePlan = await lifecycleRacePrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2666,8 +2677,12 @@ async function main() {
 
   const nodeRecommended = await getJson(`${apiUrl}/practice-sets/recommended`, scoreCenterHeaders);
   assert(
-    nodeRecommended.knowledgePointIds.includes(weakNodeId),
-    'recommended set should prioritize the node-mastery weak point',
+    nodeRecommended.knowledgeNodeIds.includes(weakNodeId),
+    'recommended set should prioritize the node-mastery weak node',
+  );
+  assert(
+    !nodeRecommended.knowledgePointIds.includes(weakNodeId),
+    'an unmapped knowledge node must not masquerade as a knowledge point',
   );
   assert(
     nodeRecommended.questions.some((question) => question.id === weakQuestionId),
@@ -2764,7 +2779,7 @@ async function main() {
   // F7 regression: an expired or empty seven-day plan must roll over so the
   // week strip and today's tasks are regenerated from the current period.
   const onboardingPlan = await migrationPrisma.studyPlan.findFirst({
-    where: { userId: registered.user.id, status: 'ACTIVE' },
+    where: { userId: registered.user.id, status: 'ACTIVE', source: null },
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });

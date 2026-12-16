@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DiagnosticProfile, Subject } from '@kaoyan408/shared';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -38,9 +39,12 @@ export class LearningProfileRepository {
     return profiles;
   }
 
-  async save(userId: string, profile: DiagnosticProfile) {
+  async save(userId: string, profile: DiagnosticProfile, tx?: Prisma.TransactionClient) {
     if (!this.enabled) return;
-    await this.prisma.user.update({
+    // A0.2a: an explicit transaction client keeps the diagnostic write inside
+    // the caller's onboarding transaction; omitted keeps the independent path.
+    const db = tx ?? this.prisma;
+    await db.user.update({
       where: { id: userId },
       data: {
         targetScore: profile.targetScore,

@@ -23,6 +23,16 @@ import {
 import { toLegacyStudyTaskIdentity } from './practice-set-recommendation.adapter';
 import { RecommendationActionAdapterService } from './recommendation-action-adapter.service';
 import { StudyPlanRepository } from './study-plan.repository';
+import {
+  PLAN_ACTIVE_STATUS,
+  PlanWriteGuardError,
+  acquirePlanWriteLock,
+  assertPlanOwnership,
+  buildPlanWriteIntent,
+  isPlanWriteGuardError,
+  requireReliableGenerationIdentity,
+  resolvePlanSourceForWrite,
+} from './plan-write-guard';
 
 // Sprint 3.2：Daily Plan Integration。
 // 职责边界（契约见 docs/sprint3-recommendation-contract.md）：
@@ -277,6 +287,15 @@ export class RecommendationService {
     input: DailyPlanGenerationInput,
   ): Promise<PrismaValidationPlan> {
     const scheduledDate = input.scheduledDate ?? todayKey();
+    // A0.1-R1 CR-02: the minimal write intent lives only on this call stack.
+    // It is derived from the trusted server call (source + generation identity
+    // + server-resolved date) — never persisted, never guessed from a client.
+    const intent = buildPlanWriteIntent({
+      userId,
+      source: input.source,
+      generationKey: input.generationKey,
+      scheduledDate,
+    });
     const { result, nodeById, breakdownByNode, user, daysToExam } = await this.runRecommendationForUser(userId, {
       availableMinutes: input.availableMinutes,
       targetExamDate: input.targetExamDate,
@@ -314,30 +333,86 @@ export class RecommendationService {
     });
 
     const useGenerationRepository = Boolean(
-      input.generationKey && this.studyPlanRepository && process.env.DATABASE_URL,
+      intent.generationKey && this.studyPlanRepository && process.env.DATABASE_URL,
     );
+    const expectedSource = intent.source;
+    const actionDrafts = taskDrafts.map((draft) => ({
+      userId,
+      scheduledDate,
+      generationKey: intent.generationKey,
+      actionType: draft.action,
+      targetType: 'KNOWLEDGE_NODE' as const,
+      targetId: draft.knowledgeNodeId,
+      reason: studentReasonText(draft.reasonCodes),
+      evidenceRefs: [{
+        kind: 'recommendation-result',
+        id: `${userId}:${scheduledDate}`,
+        knowledgeNodeId: draft.knowledgeNodeId,
+      }],
+    }));
+    const actionCreationKeys = actionDrafts.map((draft) =>
+      RecommendationActionAdapterService.resolveCreationKey(draft));
+
+    const assertReusablePlan = (plan: unknown) => assertPlanOwnership(plan as Parameters<typeof assertPlanOwnership>[0], {
+      userId,
+      source: expectedSource,
+      status: PLAN_ACTIVE_STATUS,
+      ...(intent.generationKey ? { generationKey: intent.generationKey } : {}),
+    });
+    // A0.1-R2.1 CR-R2-01: a successful binding verification returns the exact
+    // task rows it verified (re-read when the hit plan did not carry them).
+    // The returned plan must include those real tasks; nothing is fabricated.
+    const withVerifiedTasks = (
+      plan: unknown,
+      tasks: Array<Record<string, any>> | undefined,
+    ): PrismaValidationPlan => (tasks === undefined
+      ? plan as PrismaValidationPlan
+      : { ...(plan as Record<string, unknown>), tasks } as unknown as PrismaValidationPlan);
 
     try {
+      // A0.1: a larger timeout than Prisma's 5s default keeps the bounded lock
+      // wait the only timeout a caller can observe (otherwise the transaction
+      // client aborts with P2028 instead of the guard's 503).
       return await this.prisma.$transaction(async (tx) => {
+        // A0.1: the per-user lifecycle lock is the FIRST protected read. Every
+        // archive / create / bind below runs on this same transaction client.
+        await acquirePlanWriteLock(tx, userId);
+
         if (useGenerationRepository) {
+          requireReliableGenerationIdentity(intent.generationKey!, userId);
           const existingGenerationPlan = await this.studyPlanRepository!.findByGenerationKey(
             userId,
-            input.generationKey!,
+            intent.generationKey!,
             tx,
           );
-          if (existingGenerationPlan) return existingGenerationPlan as PrismaValidationPlan;
+          if (existingGenerationPlan) {
+            // Idempotent reuse is legal only for a proven ACTIVE plan of this
+            // user, this source and this generation identity — and only when
+            // its persisted Action linkage is complete (CR-05).
+            assertReusablePlan(existingGenerationPlan);
+            let verifiedTasks: Array<Record<string, any>> | undefined;
+            if (this.actionAdapter) {
+              verifiedTasks = await this.actionAdapter.verifyGenerationPlanBinding(
+                existingGenerationPlan as unknown as { id?: string; tasks?: Array<Record<string, any>> },
+                userId,
+                intent.generationKey!,
+                tx,
+              );
+            }
+            return withVerifiedTasks(existingGenerationPlan, verifiedTasks);
+          }
         }
 
         const generationPlan = useGenerationRepository
           ? {
               userId,
-              generationKey: input.generationKey!,
+              generationKey: intent.generationKey!,
               phase: 'score-center',
               targetScore: user?.targetScore ?? 115,
               remainingDays: user?.remainingDays ?? daysToExam,
               dailyHours: user?.dailyHours ?? 3.5,
               checkpoint: 'score-center',
-              source: input.source ?? 'score-center',
+              source: intent.source,
               modelVersion: input.version ?? MODEL_VERSION,
               targetExamDate: canonicalExamDate,
               availableMinutes: input.availableMinutes,
@@ -348,15 +423,20 @@ export class RecommendationService {
           : null;
 
         if (generationPlan && !this.actionAdapter) {
-          await archiveScoreCenterPlans(tx, userId);
-          return await this.studyPlanRepository!.createOrGetByGenerationKey(generationPlan, tx) as PrismaValidationPlan;
+          await archiveScoreCenterPlans(tx, userId, intent);
+          const plan = await this.studyPlanRepository!.createOrGetByGenerationKey(generationPlan, tx);
+          assertReusablePlan(plan);
+          return plan as PrismaValidationPlan;
         }
 
       // In-memory/demo mode intentionally retains the legacy plan writer. The
       // Action spine is a persisted compatibility path and must never assume a
       // Prisma delegate exists when DATABASE_URL is absent.
       if (!generationPlan && (!this.actionAdapter || !process.env.DATABASE_URL || taskDrafts.length === 0)) {
-        await archiveScoreCenterPlans(tx, userId);
+        // A0.1: the legacy writer may only persist score-center plans. A declared
+        // foreign source (study agent) is refused before anything is archived.
+        resolvePlanSourceForWrite(intent.source);
+        await archiveScoreCenterPlans(tx, userId, intent);
         return createScoreCenterPlan(tx, userId, {
           targetScore: user?.targetScore ?? 115,
           remainingDays: user?.remainingDays ?? daysToExam,
@@ -365,23 +445,10 @@ export class RecommendationService {
           targetExamDate: canonicalExamDate,
           availableMinutes: input.availableMinutes,
           scheduledDate,
+          source: intent.source,
         }, enrichedTasks);
       }
 
-      const actionDrafts = taskDrafts.map((draft) => ({
-        userId,
-        scheduledDate,
-        generationKey: input.generationKey,
-        actionType: draft.action,
-        targetType: 'KNOWLEDGE_NODE' as const,
-        targetId: draft.knowledgeNodeId,
-        reason: studentReasonText(draft.reasonCodes),
-        evidenceRefs: [{
-          kind: 'recommendation-result',
-          id: `${userId}:${scheduledDate}`,
-          knowledgeNodeId: draft.knowledgeNodeId,
-        }],
-      }));
       const actions = [];
       for (const actionDraft of actionDrafts) {
         actions.push(await this.actionAdapter!.createOrGetAction(actionDraft, tx));
@@ -395,21 +462,42 @@ export class RecommendationService {
         userId,
         tx,
       );
-      if (existingPlan) return existingPlan as PrismaValidationPlan;
+      if (existingPlan) {
+        assertReusablePlan(existingPlan);
+        let verifiedTasks: Array<Record<string, any>> | undefined;
+        if (this.actionAdapter) {
+          verifiedTasks = await this.actionAdapter.verifyBoundPlanCompleteness(
+            existingPlan as unknown as { id?: string; generationKey?: string | null; tasks?: unknown[] },
+            actions.map((action) => action.id),
+            userId,
+            tx,
+          );
+        }
+        return withVerifiedTasks(existingPlan, verifiedTasks);
+      }
 
-      await archiveScoreCenterPlans(tx, userId);
+      await archiveScoreCenterPlans(tx, userId, intent);
 
       if (generationPlan) {
         const plan = await this.studyPlanRepository!.createOrGetByGenerationKey(generationPlan, tx);
+        assertReusablePlan(plan);
         if (plan.tasks.length !== actions.length) {
-          throw new Error('StudyPlan task count does not match RecommendationAction count');
+          throw new PlanWriteGuardError(
+            'PLAN_TASK_COUNT_MISMATCH',
+            `StudyPlan task count ${plan.tasks.length} does not match RecommendationAction count ${actions.length}`,
+            409,
+          );
         }
         const tasks = [];
         for (let index = 0; index < plan.tasks.length; index += 1) {
           const task = plan.tasks[index];
-          const bound = await this.actionAdapter!.bindStudyTask(actions[index].id, task.id, tx);
+          const bound = await this.actionAdapter!.bindStudyTask(actions[index].id, task.id, tx, { userId });
           if (!bound) {
-            throw new Error(`RecommendationAction ${actions[index].id} could not bind StudyTask ${task.id}`);
+            throw new PlanWriteGuardError(
+              'PLAN_ACTION_BIND_CONFLICT',
+              `RecommendationAction ${actions[index].id} could not bind StudyTask ${task.id}`,
+              409,
+            );
           }
           tasks.push({ ...task, action: { id: actions[index].id } });
         }
@@ -424,24 +512,59 @@ export class RecommendationService {
         targetExamDate: canonicalExamDate,
         availableMinutes: input.availableMinutes,
         scheduledDate,
+        source: intent.source,
       }, []);
 
       const studyTask = (tx as Prisma.TransactionClient & { studyTask: any }).studyTask;
       const tasks = [];
       for (let index = 0; index < enrichedTasks.length; index += 1) {
         const task = await studyTask.create({ data: { ...enrichedTasks[index], planId: plan.id } });
-        const bound = await this.actionAdapter!.bindStudyTask(actions[index].id, task.id, tx);
+        const bound = await this.actionAdapter!.bindStudyTask(actions[index].id, task.id, tx, { userId });
         if (!bound) {
-          throw new Error(`RecommendationAction ${actions[index].id} could not bind StudyTask ${task.id}`);
+          throw new PlanWriteGuardError(
+            'PLAN_ACTION_BIND_CONFLICT',
+            `RecommendationAction ${actions[index].id} could not bind StudyTask ${task.id}`,
+            409,
+          );
         }
         tasks.push({ ...task, action: { id: actions[index].id } });
       }
       return { ...plan, tasks } as PrismaValidationPlan;
-      });
+      }, { maxWait: 5000, timeout: 15000 });
     } catch (error) {
+      // A0.1: a safe rejection must never be swallowed or downgraded.
+      if (isPlanWriteGuardError(error)) {
+        if (error.code === 'PLAN_ACTION_CREATE_CONFLICT' && this.actionAdapter) {
+          // Recovery runs on a FRESH connection: the failed transaction is dead.
+          const bound = await this.actionAdapter.findBoundPlanByCreationKeys(actionCreationKeys, userId);
+          if (bound) {
+            assertReusablePlan(bound);
+            const verifiedTasks = await this.actionAdapter.verifyBoundPlanCompleteness(
+              bound as unknown as { id?: string; generationKey?: string | null; tasks?: unknown[] },
+              actionCreationKeys,
+              userId,
+              undefined,
+            );
+            return withVerifiedTasks(bound, verifiedTasks);
+          }
+        }
+        throw error;
+      }
       if (useGenerationRepository && isUniqueConflict(error)) {
-        const winner = await this.studyPlanRepository!.findByGenerationKey(userId, input.generationKey!);
-        if (winner) return winner as PrismaValidationPlan;
+        const winner = await this.studyPlanRepository!.findByGenerationKey(userId, intent.generationKey!);
+        if (winner) {
+          assertReusablePlan(winner);
+          if (this.actionAdapter) {
+            const verifiedTasks = await this.actionAdapter.verifyGenerationPlanBinding(
+              winner as unknown as { id?: string; tasks?: Array<Record<string, any>> },
+              userId,
+              intent.generationKey!,
+              undefined,
+            );
+            return withVerifiedTasks(winner, verifiedTasks);
+          }
+          return winner as PrismaValidationPlan;
+        }
       }
       throw error;
     }

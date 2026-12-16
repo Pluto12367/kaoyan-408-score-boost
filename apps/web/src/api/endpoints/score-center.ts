@@ -134,6 +134,13 @@ export async function generateScoreCenterPlan(input: {
    */
   targetExamDate?: string;
   availableMinutes: 30 | 60 | 120 | 180;
+  /**
+   * FOLLOW-UP-04: one opaque request identifier per explicit manual generation
+   * operation. Retries of the same operation reuse it; a new active generation
+   * gets a new one. The server scopes it by authenticated user and business
+   * date, and rejects values that are not canonical UUIDs.
+   */
+  requestKey: string;
 }): Promise<ScoreCenterPlan> {
   const response = await fetchWithAuth(`${API_BASE_URL}/score-center/generate`, {
     method: 'POST',

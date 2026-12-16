@@ -1161,21 +1161,39 @@ export class StudyService implements OnModuleInit {
       weakestSubject: input.weakestSubject,
       completedAt: new Date().toISOString(),
     };
-    const diagnostic = await this.applyDiagnosticProfile(userId, profile);
-    const initialPlan = this.buildSevenDayPlan(userId);
-    const persistedPlan = await this.onboardingPlanRepository.saveOnboarding(userId, profile, initialPlan);
+    // A0.2a: build the diagnostic candidate outside the transaction, then one
+    // transaction persists diagnostic + user/onboarding fields + plan together.
+    const diagnostic = buildDiagnosticProfile(profile);
+    const initialPlan = this.buildSevenDayPlan(userId, { diagnostic, bypassScheduledWindow: true });
+    // When the cache already knew an original plan, a disappeared/changed one
+    // must be a conflict, never silently treated as a first-time creation.
+    const cachedPlanId = this.sevenDayPlansByUser.get(userId)?.id ?? null;
+    const committed = await this.onboardingPlanRepository.saveOnboarding(userId, profile, initialPlan, {
+      expectedPlanId: cachedPlanId,
+      writeDiagnostic: async (tx) => {
+        await this.learningProfileRepository.save(userId, diagnostic, tx);
+      },
+    });
+    const persistedPlan = committed.plan;
+    // Only after commit: publish the real persisted result to the caches.
+    this.diagnosticProfilesByUser.set(userId, diagnostic);
     this.onboardingProfiles.set(userId, profile);
     this.sevenDayPlansByUser.set(userId, persistedPlan);
+    this.publishReviewSummaryUpdates(committed.reviewSummaryUpdates);
 
     return {
       ...profile,
       stage: diagnostic.stage,
       sevenDayPlan: this.getSevenDayPlanSummary(persistedPlan),
-      todayPlan: await this.getTodayPlan(userId),
+      todayPlan: await this.getTodayPlanUnlocked(userId),
     };
   }
 
   async getTodayPlan(userId: string) {
+    return this.withPlanMutation(userId, () => this.getTodayPlanUnlocked(userId));
+  }
+
+  private async getTodayPlanUnlocked(userId: string) {
     const today = todayKey();
     let scheduledPlan = this.sevenDayPlansByUser.get(userId);
     if (scheduledPlan) {
@@ -1184,10 +1202,15 @@ export class StudyService implements OnModuleInit {
       const hasCurrentWindow = lastScheduledDate ? lastScheduledDate >= today : false;
       if (!hasCurrentWindow) {
         const profile = this.onboardingProfiles.get(userId);
-        // V8 #13 missed-day recovery: open overdue tasks ride into the fresh
-        // window instead of vanishing with the old plan.
-        const carryOver = harvestCarryOverTasks(scheduledPlan.tasks, today);
-        // V9 Phase 2: last week's evidence (if any) adjusts this week's load.
+        // CR-OA-03: exclude proven review tasks BEFORE the oldest-first cap so
+        // review rows are never duplicated as ordinary carry tasks, and the
+        // ordinary top-3 ranking is computed on the real ordinary backlog.
+        const confirmedReviewIds = this.collectConfirmedReviewTaskIds(userId, scheduledPlan.tasks);
+        const carryOver = harvestCarryOverTasks(
+          scheduledPlan.tasks.filter((task) => !confirmedReviewIds.has(task.id)
+            && task.mode !== '考后复盘' && !task.id.startsWith('exam-review-')),
+          today,
+        );
         let weeklyAdjustment;
         try {
           const outcomes = this.effectiveness ? await this.effectiveness.getOutcomes(userId, 7) : null;
@@ -1202,17 +1225,25 @@ export class StudyService implements OnModuleInit {
         } catch {
           weeklyAdjustment = undefined;
         }
-        this.sevenDayPlansByUser.delete(userId);
-        const freshPlan = this.buildSevenDayPlan(userId);
-        if (freshPlan.tasks.length > 0) {
-          let augmented = applyCarryOver(applyWeeklyIntensity(freshPlan, weeklyAdjustment ?? { factor: 1, verdict: 'maintain' }), carryOver, today);
-          if (weeklyAdjustment) augmented = { ...augmented, weeklyAdjustment };
-          scheduledPlan = profile
-            ? await this.onboardingPlanRepository.saveOnboarding(userId, profile, augmented)
-            : augmented;
-          this.sevenDayPlansByUser.set(userId, scheduledPlan);
-        } else {
-          this.sevenDayPlansByUser.set(userId, scheduledPlan);
+        // A0.2a: never delete/overwrite the old cache before commit. The
+        // repository re-validates the expected plan + carry-over snapshot and
+        // replaces only a still-expired, proven main plan in one transaction.
+        // A missing onboarding profile means we cannot prove replacement.
+        if (profile) {
+          const persisted = await this.rolloverSevenDayWindow(
+            userId,
+            scheduledPlan,
+            today,
+            weeklyAdjustment,
+            carryOver,
+            confirmedReviewIds,
+          );
+          if (persisted) scheduledPlan = persisted;
+        } else if (this.onboardingPlanRepository.enabled) {
+          // R1-04: in persistent mode an expired/empty window without the
+          // required persisted onboarding profile is an explicit conflict —
+          // never a successful old-window response and never a fake new one.
+          throw new ConflictException('ONBOARDING_PROFILE_MISSING');
         }
       }
     }
@@ -4340,8 +4371,115 @@ export class StudyService implements OnModuleInit {
     };
   }
 
-  private buildSevenDayPlan(userId: string): SevenDayPlanState {
-    const base = this.generatePlan(userId);
+  /**
+   * A0.2a: replaces the still-expired expected seven-day plan. The candidate
+   * bypasses the old cached window (no stale override), and the repository
+   * re-validates expected plan, snapshot and expiry inside the user lock.
+   * The old cache is never mutated before the transaction commits.
+   */
+  private async rolloverSevenDayWindow(
+    userId: string,
+    scheduledPlan: SevenDayPlanState,
+    today: string,
+    weeklyAdjustment: SevenDayPlanState['weeklyAdjustment'] | undefined,
+    carryOver: ScheduledStudyTaskState[],
+    reviewTaskIds: ReadonlySet<string>,
+  ): Promise<SevenDayPlanState | null> {
+    const freshPlan = this.buildSevenDayPlan(userId, { bypassScheduledWindow: true });
+    if (freshPlan.tasks.length === 0) return null;
+    let augmented = applyCarryOver(
+      applyWeeklyIntensity(freshPlan, weeklyAdjustment ?? { factor: 1, verdict: 'maintain' }),
+      carryOver,
+      today,
+    );
+    if (weeklyAdjustment) augmented = { ...augmented, weeklyAdjustment };
+    if (!this.onboardingPlanRepository.enabled) {
+      // Non-persistent development mode keeps its original in-memory contract.
+      this.sevenDayPlansByUser.set(userId, augmented);
+      return augmented;
+    }
+    const committed = await this.onboardingPlanRepository.rolloverSevenDayPlan(userId, {
+      expectedPlanId: scheduledPlan.id,
+      asOfDate: today,
+      plan: augmented,
+      // Full immutable snapshot of the task facts the carry-over, ordering and
+      // review qualification depended on (re-validated field-by-field in-lock).
+      expectedTasks: structuredClone(scheduledPlan.tasks),
+      expectedReviewTaskIds: [...reviewTaskIds],
+    });
+    this.sevenDayPlansByUser.set(userId, committed.plan);
+    // CR-OA-04: publish ONLY the summaries this transaction changed and only
+    // into already-loaded cache entries — never a full reload / global clear
+    // (that could overwrite another user's newer cache value).
+    this.publishReviewSummaryUpdates(committed.reviewSummaryUpdates);
+    return committed.plan;
+  }
+
+  /**
+   * Publishes the persisted review-summary day changes from ONE committed
+   * transaction into already-loaded in-memory summaries only.
+   */
+  private publishReviewSummaryUpdates(
+    updates: Array<{ sessionId: string; days: Array<Record<string, unknown>> }>,
+  ) {
+    for (const update of updates) {
+      const loaded = this.examReviewPlans.get(update.sessionId);
+      if (!loaded) continue;
+      this.examReviewPlans.set(update.sessionId, {
+        ...loaded,
+        days: update.days as unknown as typeof loaded.days,
+      });
+    }
+  }
+
+  private collectConfirmedReviewTaskIds(
+    userId: string,
+    tasks: ScheduledStudyTaskState[],
+  ): Set<string> {
+    const present = new Set(tasks.map((task) => task.id));
+    const ids = new Set<string>();
+    const seenTaskIds = new Set<string>();
+    for (const reviewPlan of this.examReviewPlans.values()) {
+      if (reviewPlan.userId !== userId) continue;
+      const days = reviewPlan.days as unknown;
+      if (!Array.isArray(days)) continue;
+      // Relevance only through the real candidate task-id intersection, so an
+      // unrelated broken historical summary never blocks this user's write.
+      const related = days.some((day: unknown) => day && typeof day === 'object'
+        && typeof (day as Record<string, unknown>).taskId === 'string'
+        && present.has((day as Record<string, unknown>).taskId as string));
+      if (!related) continue;
+      const seenDayIndexes = new Set<number>();
+      for (const raw of days) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        }
+        const day = raw as Record<string, unknown>;
+        const dayIndex = day.dayIndex;
+        // R1-01: explicit integer 1..3 only — array position never fills in.
+        if (typeof dayIndex !== 'number' || !Number.isInteger(dayIndex) || dayIndex < 1 || dayIndex > 3) {
+          throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        }
+        if (typeof day.taskId !== 'string' || day.taskId.length === 0) {
+          throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        }
+        if (postExamTaskId(reviewPlan.examSessionId, dayIndex) !== day.taskId) {
+          throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        }
+        if (seenDayIndexes.has(dayIndex)) throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        if (seenTaskIds.has(day.taskId)) throw new ConflictException('ONBOARDING_REVIEW_EVIDENCE_INVALID');
+        seenTaskIds.add(day.taskId);
+        seenDayIndexes.add(dayIndex);
+        if (present.has(day.taskId)) ids.add(day.taskId);
+      }
+    }
+    return ids;
+  }
+  private buildSevenDayPlan(
+    userId: string,
+    options?: { diagnostic?: DiagnosticProfile; bypassScheduledWindow?: boolean },
+  ): SevenDayPlanState {
+    const base = this.generatePlan(userId, options);
     const tasks: ScheduledStudyTaskState[] = [];
     for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
       const scheduledDate = dateKeyFromOffset(dayIndex);
@@ -4412,8 +4550,22 @@ export class StudyService implements OnModuleInit {
     }
   }
 
-  generatePlan(userId = this.student.id) {
-    const student = this.getStudent(userId);
+  generatePlan(
+    userId = this.student.id,
+    options?: { diagnostic?: DiagnosticProfile; bypassScheduledWindow?: boolean },
+  ) {
+    const baseStudent = this.getStudent(userId);
+    const student = options?.diagnostic
+      ? {
+          ...baseStudent,
+          targetScore: options.diagnostic.targetScore,
+          currentScore: options.diagnostic.currentScore,
+          dailyHours: options.diagnostic.dailyHours,
+          remainingDays: options.diagnostic.remainingDays,
+          weakestSubject: options.diagnostic.weakestSubject,
+          stage: options.diagnostic.stage,
+        }
+      : baseStudent;
     this.ensureNodeMasteryFresh();
     const plan = this.useNodeMastery
       ? this.buildNodeDrivenPlan(student)
@@ -4425,7 +4577,9 @@ export class StudyService implements OnModuleInit {
           knowledgePoints: this.knowledgePoints,
           records: this.records.filter((record) => record.userId === userId),
         });
-    const scheduledPlan = this.sevenDayPlansByUser.get(userId);
+    // A0.2a: an internal candidate build explicitly bypasses the old window so
+    // the cached seven-day tasks cannot override the freshly computed plan.
+    const scheduledPlan = options?.bypassScheduledWindow ? undefined : this.sevenDayPlansByUser.get(userId);
     if (scheduledPlan) {
       const dailyTasks = scheduledPlan.tasks
         .filter((task) => task.scheduledDate === todayKey())
