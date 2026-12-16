@@ -400,6 +400,14 @@ async function main() {
   await prisma.$disconnect();
   const adminSession = await postJson(`${apiUrl}/auth/demo-login`, { role: 'admin' });
   const adminHeaders = { Authorization: `Bearer ${adminSession.token}` };
+  async function approveFixture(question) {
+    const catalog = await getJson(`${apiUrl}/questions`, studentHeaders);
+    assert(!catalog.some(item => item.id === question.id), 'pending revision must not be distributed');
+    const item = await postJson(`${apiUrl}/admin/review-queue/review-question-${question.id}/approve`, { reviewerId: adminSession.user.id }, adminHeaders);
+    assert(item.status === 'approved' && item.reviewedAt && item.reviewerId === adminSession.user.id, 'fixture requires named approval');
+  }
+  await approveFixture(teacherQuestion);
+  await approveFixture(subjectiveQuestion);
   const adminUsers = await getJson(`${apiUrl}/admin/users`, adminHeaders);
   const registeredAdminUser = adminUsers.users.find((user) => user.id === registered.user.id);
   assert(adminUsers.source === 'postgresql', 'admin user management should report the real PostgreSQL source');
@@ -652,7 +660,8 @@ async function main() {
   assert(completedTask.nextDayAdjustment?.scheduledDate, 'task completion should adjust the next matching task');
   const masteryAfterTask = await getJson(`${apiUrl}/mastery-map`, studentHeaders);
   const masteryPointAfter = masteryAfterTask.subjects.flatMap((subject) => subject.points).find((point) => point.knowledgePointId === taskKnowledgePointId);
-  assert(masteryPointAfter.practiceCount > masteryPointBefore.practiceCount, 'task quality should update mastery evidence');
+  assert(JSON.stringify(masteryPointAfter) === JSON.stringify(masteryPointBefore), 'task completion must not create or alter point evidence');
+  assert(JSON.stringify(masteryAfterTask.subjects) === JSON.stringify(masteryBeforeTask.subjects), 'task completion must preserve all subject projections');
   const postponeTaskId = todayPlanBeforeTask.priorityTasks.find((task) => task.id !== taskId)?.id;
   assert(postponeTaskId, 'dashboard should expose another task for postponement testing');
   const postponedTask = await postJson(`${apiUrl}/tasks/${encodeURIComponent(postponeTaskId)}/postpone`, {}, studentHeaders);
@@ -675,7 +684,7 @@ async function main() {
   const startedObjectiveQuestion = startedSession.questions.find((question) => question.id === 'q-001');
   const startedSubjectiveQuestion = startedSession.questions.find((question) => question.id === subjectiveQuestion.id);
   assert(startedObjectiveQuestion?.answer === '' && startedObjectiveQuestion.analysis === '', 'active exams must redact objective answers and explanations');
-  assert(startedSubjectiveQuestion?.answer === '' && startedSubjectiveQuestion.analysis.includes('Scoring points'), 'active exams should expose subjective scoring points without the standard answer');
+  assert(startedSubjectiveQuestion?.answer === '' && startedSubjectiveQuestion.analysis === '', 'active exams must hide subjective solutions and scoring points');
   assert(startedSession.revision === 0, 'a new session should start at revision zero');
 
   const atomicQuestion = await postJson(`${apiUrl}/questions`, {
@@ -689,6 +698,7 @@ async function main() {
     source: 'integration atomic submission',
     expectedTimeSec: 90,
   }, teacherHeaders);
+  await approveFixture(atomicQuestion);
   const atomicSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-atomic-submission',

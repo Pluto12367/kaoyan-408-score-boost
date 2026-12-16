@@ -18,9 +18,9 @@ test('login hero positions 408 OS as an AI learning operating system', async () 
   assert.match(hero, /AI 驱动的 408 学习操作系统/);
   assert.match(hero, /Student State/);
   assert.match(hero, /AI 推荐引擎/);
-  assert.match(hero, /<StatsCard value="152" label="距离考研"/);
-  assert.match(hero, /<StatsCard value="87%" label="知识掌握"/);
-  assert.match(hero, /<StatsCard value="3240" label="累计训练题"/);
+  assert.doesNotMatch(hero, /<StatsCard value="152" label="距离考研"/);
+  assert.doesNotMatch(hero, /<StatsCard value="87%" label="知识掌握"/);
+  assert.doesNotMatch(hero, /<StatsCard value="3240" label="累计训练题"/);
   assert.match(hero, /<AIVisual/);
 });
 

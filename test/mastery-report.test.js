@@ -46,8 +46,15 @@ test('stage 5: imported 16-point catalog produces a full mastery map', () => {
   ];
   const model = computeMasteryReport({ knowledgePoints, records, targetScore: 115 });
   assert.ok(model.points.length >= 16, `expected >=16 points, got ${model.points.length}`);
-  assert.ok(model.points.every((point) => point.masteryRate >= 0 && point.masteryRate <= 100));
-  assert.ok(model.points.every((point) => ['weak', 'review', 'mastered'].includes(point.status)));
+  for (const point of model.points) {
+    if (point.attempts === 0) {
+      assert.equal(point.masteryRate, null);
+      assert.equal(point.status, 'untouched');
+    } else {
+      assert.ok(Number.isFinite(point.masteryRate) && point.masteryRate >= 0 && point.masteryRate <= 100);
+      assert.ok(['weak', 'review', 'mastered'].includes(point.status));
+    }
+  }
   const cache = model.points.find((point) => point.knowledgePointId === 'co-cache');
   assert.equal(cache.status, 'weak');
   assert.equal(cache.wrongCount, 2);

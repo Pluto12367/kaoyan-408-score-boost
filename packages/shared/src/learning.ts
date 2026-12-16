@@ -559,7 +559,7 @@ export function filterWrongQuestions<T extends WrongQuestionFilterItem>(
 }
 // ---- Unified mastery model and predicted score (Stage 5) ----
 
-export type MasteryStatus = 'weak' | 'review' | 'mastered';
+export type MasteryStatus = 'untouched' | 'weak' | 'review' | 'mastered';
 
 export interface MasteryPointMetrics {
   knowledgePointId: string;
@@ -573,7 +573,7 @@ export interface MasteryPointMetrics {
   wrongCount: number;
   slowCount: number;
   accuracyRate: number;
-  masteryRate: number;
+  masteryRate: number | null;
   status: MasteryStatus;
   weaknessScore: number;
   topReason: MistakeReason | null;
@@ -653,13 +653,15 @@ export function computeMasteryReport(input: {
     const totalWrong = recordWrong + (extras.wrongCount ?? 0);
     const slowCount = items.filter((item) => isSlowAnswer(item.timeSpentSec, item.expectedTimeSec)).length;
     const rawAccuracy = attempts ? (totalCorrect / attempts) * 100 : 0;
-    const practiceCoverage = Math.min(100, attempts * 25);
+    // Repeating one item measures familiarity, not breadth.
+    const distinctQuestions = new Set(items.map((record) => record.questionId)).size;
+    const practiceCoverage = Math.min(100, distinctQuestions * 25);
     const masteryRate = attempts
       ? Math.round(Math.round(rawAccuracy) * 0.7 + practiceCoverage * 0.3)
-      : Math.max(10, Math.round((point.frequency + point.importance) * 6));
-    const status: MasteryStatus = masteryRate < 60 || totalWrong >= 2
+      : null;
+    const status: MasteryStatus = masteryRate === null ? 'untouched' : masteryRate < 60 || totalWrong >= 2
       ? 'weak'
-      : masteryRate < 80 || attempts < 3
+      : masteryRate < 80 || distinctQuestions < 3
         ? 'review'
         : 'mastered';
     const wrongRate = attempts ? totalWrong / attempts : 1;
@@ -684,7 +686,7 @@ export function computeMasteryReport(input: {
       weaknessScore,
       topReason: reason,
       suggestion: reason ? MISTAKE_SUGGESTIONS[reason] : '补做同源题并复述解题步骤',
-      nextAction: status === 'weak'
+      nextAction: status === 'untouched' ? '未评估，先完成基础诊断。' : status === 'weak'
         ? '先复盘错题，再做 5 道同考点基础题。'
         : status === 'review'
           ? '补 3 道变式题，并记录易混点。'

@@ -35,7 +35,6 @@ import {
   type DiagnosticProfile,
   type KnowledgeEvidenceSummary,
   type KnowledgePoint,
-  type MasteryPointExtras,
   type NodePlanEvidenceNode,
   type NodeMasteryRow,
   type PracticeRecord,
@@ -907,39 +906,15 @@ export class StudyService implements OnModuleInit {
       return toLegacyMasteryMap(canonical);
     }
     const subjects: Subject[] = ['数据结构', '计算机组成原理', '操作系统', '计算机网络'];
-    const wrongQuestions = this.listWrongQuestions(userId);
-    const wrongByPoint = new Map<string, number>();
-    for (const item of wrongQuestions) {
-      wrongByPoint.set(item.knowledgePointId, (wrongByPoint.get(item.knowledgePointId) ?? 0) + item.wrongCount);
-    }
-
-    const extrasByPoint = new Map<string, MasteryPointExtras>();
-    for (const point of this.knowledgePoints) {
-      const taskIds = new Set(this.sevenDayPlansByUser.get(userId)?.tasks
-        .filter((task) => task.knowledgePointId === point.id)
-        .map((task) => task.id) ?? []);
-      const taskMetrics = [...(this.taskCompletionMetricsByUser.get(userId)?.entries() ?? [])]
-        .filter(([taskId]) => taskIds.has(taskId))
-        .map(([, metric]) => metric);
-      const taskQuestionCount = taskMetrics.reduce((sum, metric) => sum + metric.completedQuestionCount, 0);
-      const taskCorrectCount = taskMetrics.reduce((sum, metric) => sum + metric.correctCount, 0);
-      extrasByPoint.set(point.id, {
-        practiceCount: taskQuestionCount,
-        correctCount: taskCorrectCount,
-        wrongCount: Math.max(0, taskQuestionCount - taskCorrectCount) + (wrongByPoint.get(point.id) ?? 0),
-      });
-    }
-
     const model = computeMasteryReport({
       knowledgePoints: this.knowledgePoints,
       records: this.records.filter((record) => record.userId === userId),
       targetScore: this.getStudent(userId).targetScore ?? 115,
-      extrasByPoint,
     });
 
     const subjectMaps = subjects.map((subject) => {
       const points = model.points
-        .filter((point) => point.subject === subject)
+        .filter((point) => point.subject === subject && point.status !== 'untouched')
         .map((point) => {
           const display = resolveKnowledgePointDisplay(
             { id: point.knowledgePointId, title: point.title, chapter: point.chapter },
@@ -951,7 +926,7 @@ export class StudyService implements OnModuleInit {
           chapter: display.chapter,
           importance: point.importance,
           frequency: point.frequency,
-          masteryRate: point.masteryRate,
+          masteryRate: point.masteryRate!,
           accuracyRate: point.accuracyRate,
           practiceCount: point.attempts,
           wrongCount: point.wrongCount,
@@ -1620,12 +1595,12 @@ export class StudyService implements OnModuleInit {
 
   async getAdminMetrics() {
     if (this.betaMetricsService.enabled) {
-      return this.betaMetricsService.calculate(this.getReviewQueue().pendingCount);
+      return this.betaMetricsService.calculate((await this.getReviewQueue()).pendingCount);
     }
-    return this.getMemoryAdminMetrics();
+    return await this.getMemoryAdminMetrics();
   }
 
-  private getMemoryAdminMetrics() {
+  private async getMemoryAdminMetrics() {
     const report = this.getOverviewReport();
     const calendar = this.getLearningCalendar(this.student.id);
     const wrongQuestions = this.listWrongQuestions(this.student.id);
@@ -1644,7 +1619,7 @@ export class StudyService implements OnModuleInit {
       accuracyRate: report.accuracyRate,
       weakPointCount: report.weakPoints.length,
       pendingWrongQuestionCount: wrongQuestions.length,
-      pendingReviewCount: this.getReviewQueue().pendingCount,
+      pendingReviewCount: (await this.getReviewQueue()).pendingCount,
       averagePracticeTimeSec: this.records.length
         ? Math.round(this.records.reduce((sum, record) => sum + record.timeSpentSec, 0) / this.records.length)
         : 0,
@@ -1812,8 +1787,14 @@ export class StudyService implements OnModuleInit {
     };
   }
 
-  getReviewQueue() {
-    const items = [...this.questionsService.listReviewItems(), ...this.aiReviewItems]
+  async getReviewQueue() {
+    const service = this.questionsService as QuestionsService & {
+      listReviewItemsFresh?: () => Promise<ReviewItem[]>;
+    };
+    const questionReviewItems = typeof service.listReviewItemsFresh === 'function'
+      ? await service.listReviewItemsFresh()
+      : this.questionsService.listReviewItems();
+    const items = [...questionReviewItems, ...this.aiReviewItems]
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
     return {
@@ -2229,8 +2210,10 @@ export class StudyService implements OnModuleInit {
     return { ...this.systemConfig, source: this.dataSource };
   }
 
-  async approveReviewItem(reviewItemId: string, reviewerId = 'admin-001') {
-    const questionReviewItem = await this.questionsService.approveReviewItem(reviewItemId, reviewerId);
+  async approveReviewItem(reviewItemId: string, reviewerId?: string) {
+    const reviewer = typeof reviewerId === 'string' ? reviewerId.trim() : '';
+    if (!reviewer) throw new BadRequestException('reviewerId is required');
+    const questionReviewItem = await this.questionsService.approveReviewItem(reviewItemId, reviewer);
     if (questionReviewItem) return questionReviewItem;
 
     const aiReviewItem = this.aiReviewItems.find((item) => item.id === reviewItemId);
@@ -2239,13 +2222,15 @@ export class StudyService implements OnModuleInit {
     }
 
     aiReviewItem.status = 'approved';
-    aiReviewItem.reviewerId = reviewerId;
+    aiReviewItem.reviewerId = reviewer;
     aiReviewItem.reviewedAt = new Date().toISOString();
     return aiReviewItem;
   }
 
-  async markReviewItemNeedsRecheck(reviewItemId: string, reviewerId = 'admin-001') {
-    const questionReviewItem = await this.questionsService.markReviewItemNeedsRecheck(reviewItemId, reviewerId);
+  async markReviewItemNeedsRecheck(reviewItemId: string, reviewerId?: string) {
+    const reviewer = typeof reviewerId === 'string' ? reviewerId.trim() : '';
+    if (!reviewer) throw new BadRequestException('reviewerId is required');
+    const questionReviewItem = await this.questionsService.markReviewItemNeedsRecheck(reviewItemId, reviewer);
     if (questionReviewItem) return questionReviewItem;
 
     const aiReviewItem = this.aiReviewItems.find((item) => item.id === reviewItemId);
@@ -2254,7 +2239,7 @@ export class StudyService implements OnModuleInit {
     }
 
     aiReviewItem.status = 'needs_recheck';
-    aiReviewItem.reviewerId = reviewerId;
+    aiReviewItem.reviewerId = reviewer;
     aiReviewItem.reviewedAt = new Date().toISOString();
     return aiReviewItem;
   }
@@ -3225,8 +3210,8 @@ export class StudyService implements OnModuleInit {
 
   private async createPracticeRecordLegacy(input: CreatePracticeRecordDto & { userId: string; questionSnapshot?: Question }) {
     const questionSnapshot = input.questionSnapshot
-      ?? await this.questionsService.findQuestionById(input.questionId)
-      ?? undefined;
+      ?? await this.questionsService.findQuestionById(input.questionId);
+    if (!questionSnapshot) throw new BadRequestException(`Question ${input.questionId} was not found`);
     const record = this.buildPracticeRecord({ ...input, questionSnapshot });
     const savedRecord = this.prisma
       ? await this.prisma.$transaction(async (tx) => {
@@ -3275,6 +3260,7 @@ export class StudyService implements OnModuleInit {
       throw error;
     }
 
+    const afterCommit: Array<() => void> = [];
     let result: {
       response: PracticeRecord & Record<string, unknown>;
       savedRecord: PracticeRecord;
@@ -3292,7 +3278,7 @@ export class StudyService implements OnModuleInit {
           ? await this.persistReviewScheduleForWrongRecord(savedRecord, tx)
           : null;
         const variantProgress = input.variantQuestionId
-          ? await this.applyVariantRetest(savedRecord, input.variantQuestionId, tx)
+          ? await this.applyVariantRetest(savedRecord, input.variantQuestionId, tx, afterCommit)
           : null;
         const response = await this.buildPracticeRecordResponse(savedRecord, variantProgress);
         const responseSnapshot = toJsonSnapshot(response);
@@ -3308,6 +3294,7 @@ export class StudyService implements OnModuleInit {
       throw error;
     }
 
+    afterCommit.forEach(publish => publish());
     this.triggerActionFeedback(input.userId, result.savedRecord.actionId);
     if (this.prisma) await this.refreshNodeMasteryCache(input.userId);
     this.records.push(result.savedRecord);
@@ -3356,6 +3343,7 @@ export class StudyService implements OnModuleInit {
     input: CreatePracticeRecordDto & { userId: string; questionSnapshot?: Question },
     receipt: AnswerReceiptState,
   ): Promise<PracticeRecord & Record<string, unknown>> {
+    const afterCommit: Array<() => void> = [];
     let result: {
       response: PracticeRecord & Record<string, unknown>;
       savedRecord: PracticeRecord;
@@ -3373,7 +3361,7 @@ export class StudyService implements OnModuleInit {
           ? await this.persistReviewScheduleForWrongRecord(savedRecord, tx)
           : null;
         const variantProgress = input.variantQuestionId
-          ? await this.applyVariantRetest(savedRecord, input.variantQuestionId, tx)
+          ? await this.applyVariantRetest(savedRecord, input.variantQuestionId, tx, afterCommit)
           : null;
         const response = await this.buildPracticeRecordResponse(savedRecord, variantProgress);
         const responseSnapshot = toJsonSnapshot(response);
@@ -3389,6 +3377,7 @@ export class StudyService implements OnModuleInit {
       throw error;
     }
 
+    afterCommit.forEach(publish => publish());
     this.triggerActionFeedback(input.userId, result.savedRecord.actionId);
     if (this.prisma) await this.refreshNodeMasteryCache(input.userId);
     this.records.push(result.savedRecord);
@@ -3472,6 +3461,14 @@ export class StudyService implements OnModuleInit {
       throw new BadRequestException(`Question ${input.questionId} was not found`);
     }
 
+    if (input.variantQuestionId) {
+      if (input.variantQuestionId === question.id) throw new BadRequestException('变式题必须与原题不同');
+      const original = this.questions.find((item) => item.id === input.variantQuestionId);
+      if (!original || !original.knowledgePointIds.some((id) => question.knowledgePointIds.includes(id))
+          || !this.reviewSchedules.has(scheduleKey(input.userId, original.id))) {
+        throw new BadRequestException('变式题需要关联本人的同考点错题');
+      }
+    }
     const expectedTimeSec = input.expectedTimeSec ?? question.expectedTimeSec;
     const isSubjective = question.type === '综合题';
     if (isSubjective && (input.selfScore === undefined || input.maxScore === undefined || input.selfScore > input.maxScore)) {
@@ -3519,7 +3516,7 @@ export class StudyService implements OnModuleInit {
     };
   }
 
-  private async applyVariantRetest(record: PracticeRecord, originalQuestionId: string, tx?: Prisma.TransactionClient) {
+  private async applyVariantRetest(record: PracticeRecord, originalQuestionId: string, tx?: Prisma.TransactionClient, afterCommit?: Array<() => void>) {
     if (originalQuestionId === record.questionId) return null;
     const key = scheduleKey(record.userId, originalQuestionId);
     const existing = this.reviewSchedules.get(key);
@@ -3545,7 +3542,6 @@ export class StudyService implements OnModuleInit {
       reviewCount: existing.reviewCount + 1,
       lastReviewedAt: now.toISOString(),
     };
-    this.reviewSchedules.set(key, schedule);
     const attempt: ReviewAttemptState = {
       redoCorrect: record.correct,
       timeSpentSec: record.timeSpentSec,
@@ -3553,19 +3549,23 @@ export class StudyService implements OnModuleInit {
       nextIntervalDays,
       reviewedAt: now.toISOString(),
     };
-    const attempts = this.reviewAttemptsByKey.get(key) ?? [];
-    attempts.push(attempt);
-    this.reviewAttemptsByKey.set(key, attempts);
     await this.reviewScheduleRepository.saveReview(schedule, attempt, tx);
-
-    const reviewed = this.wrongQuestionReviewDatesByUser.get(record.userId) ?? new Map<string, string>();
-    reviewed.set(originalQuestionId, now.toISOString());
-    this.wrongQuestionReviewDatesByUser.set(record.userId, reviewed);
     await this.learningProgressRepository.saveWrongQuestionReview(record.userId, originalQuestionId, now.toISOString(), tx);
     const db = tx ?? this.prisma;
     if (stability === 'mastered' && db) {
       await resolveWrongQuestion(db, record.userId, originalQuestionId, now);
     }
+
+    const publish = () => {
+      this.reviewSchedules.set(key, schedule);
+      const attempts = this.reviewAttemptsByKey.get(key) ?? [];
+      this.reviewAttemptsByKey.set(key, [...attempts, attempt]);
+      const reviewed = this.wrongQuestionReviewDatesByUser.get(record.userId) ?? new Map<string, string>();
+      reviewed.set(originalQuestionId, now.toISOString());
+      this.wrongQuestionReviewDatesByUser.set(record.userId, reviewed);
+    };
+    if (afterCommit) afterCommit.push(publish);
+    else publish();
 
     return {
       originalQuestionId,
@@ -4053,22 +4053,11 @@ export class StudyService implements OnModuleInit {
   }
 
   private collectSimilarQuestions(question: Question): AiTutorSimilarQuestion[] {
-    const knowledgePoint = this.knowledgePoints.find((point) => point.id === question.knowledgePointIds[0]);
     const similarQuestions = this.questions
       .filter((item) => item.id !== question.id)
       .filter((item) => item.knowledgePointIds.some((id) => question.knowledgePointIds.includes(id)))
       .slice(0, 3);
-    const fallbackSimilarQuestions = this.questions
-      .filter((item) => item.id !== question.id && !similarQuestions.includes(item))
-      .filter((item) => item.knowledgePointIds.some((id) => {
-        const point = this.knowledgePoints.find((candidate) => candidate.id === id);
-        return point?.subject === knowledgePoint?.subject;
-      }))
-      .slice(0, Math.max(0, 3 - similarQuestions.length));
-    const broadSimilarQuestions = this.questions
-      .filter((item) => item.id !== question.id && !similarQuestions.includes(item) && !fallbackSimilarQuestions.includes(item))
-      .slice(0, Math.max(0, 3 - similarQuestions.length - fallbackSimilarQuestions.length));
-    return [...similarQuestions, ...fallbackSimilarQuestions, ...broadSimilarQuestions].map((item) => ({
+    return similarQuestions.map((item) => ({
       id: item.id,
       stem: item.stem,
       difficulty: item.difficulty,
@@ -4087,16 +4076,9 @@ export class StudyService implements OnModuleInit {
     );
     const correctCount = pointRecords.filter((record) => record.correct).length;
     const wrongCount = pointRecords.length - correctCount;
-    const masteryRate = pointRecords.length
-      ? Math.min(1, correctCount / pointRecords.length)
-      : 0;
-    const status: 'untouched' | 'weak' | 'review' | 'mastered' = pointRecords.length === 0
-      ? 'untouched'
-      : masteryRate >= 0.8 && wrongCount === 0
-        ? 'mastered'
-        : masteryRate >= 0.6
-          ? 'review'
-          : 'weak';
+    const metric = computeMasteryReport({
+      knowledgePoints: [knowledgePoint], records: pointRecords, targetScore: this.getStudent(userId).targetScore ?? 115,
+    }).points[0];
     const relatedQuestions = this.questions
       .filter((item) => item.id !== question.id)
       .filter((item) => item.knowledgePointIds.includes(knowledgePoint.id))
@@ -4110,10 +4092,10 @@ export class StudyService implements OnModuleInit {
         difficulty: knowledgePoint.importance,
         evidence: null,
       },
-      mastery: {
-        status,
-        mastery: masteryRate,
-        accuracy: masteryRate,
+      mastery: metric.masteryRate === null ? null : {
+        status: metric.status,
+        mastery: metric.masteryRate / 100,
+        accuracy: metric.accuracyRate / 100,
         attempts: pointRecords.length,
         correctCount,
         wrongCount,
@@ -4722,6 +4704,9 @@ export class StudyService implements OnModuleInit {
           ? [{ questionId, ...answer }]
           : [];
       });
+      if (!finalAnswers.length && ['practice_set', 'stage_assessment'].includes(session.type)) {
+        throw new BadRequestException('请至少作答一道题再提交，或保存后退出。');
+      }
       const snapshotQuestions = new Map(submittedSession.questionSnapshot.map((question) => [question.id, question]));
       const records = finalAnswers.map((answer) =>
         this.buildPracticeRecord({

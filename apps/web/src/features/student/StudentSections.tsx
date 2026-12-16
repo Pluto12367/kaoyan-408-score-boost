@@ -325,10 +325,13 @@ export function StudentSections(props: StudentSectionsProps) {
         studentOverviewReady ? (
           <Suspense fallback={sectionFallback('学习总览')}>
             <>
-              <TodayActionsPanel
+              <details>
+                <summary>更多复习与训练建议</summary>
+                <TodayActionsPanel
                 onNavigate={(section) => props.onNavigate(section === 'wrong' ? 'wrong-book' : section === 'memory-card' ? 'memory-card' : 'question')}
                 onStartPracticeFromNode={props.onStartFreePractice}
               />
+              </details>
               <ScoreLedgerCard />
               <StudentHome
                 student={props.student}
@@ -355,9 +358,9 @@ export function StudentSections(props: StudentSectionsProps) {
                 onSelectCanonicalAction={onSelectCanonicalAction}
                 onboardingOutstanding={props.showOnboarding}
               />
-              {!props.todayPlan && isMockAllowed() ? (
+              {!props.showOnboarding && !props.todayPlan && !props.todayPlanError && isMockAllowed() ? (
                 <Suspense fallback={sectionFallback('学习计划')}>
-                  <StudyPlanOverview plan={props.plan} />
+                  <StudyPlanOverview plan={props.plan} onPractice={() => props.onNavigate('question')} />
                 </Suspense>
               ) : null}
               <LearningProfileCard profile={props.learningProfile} onRetry={props.onRetryLearningProfile} />

@@ -10,10 +10,10 @@ test('auth gate delegates to the focused product experience', async () => {
   assert.doesNotMatch(app, /auth-brand-row/);
 });
 
-test('auth hero presents product metrics and the AI learning visual', async () => {
+test('auth hero omits invented metrics and the AI learning visual', async () => {
   const hero = await source('apps/web/src/features/auth/LoginHero.tsx');
   assert.match(hero, /408 OS/);
-  assert.match(hero, /StatsCard/);
+  assert.doesNotMatch(hero, /StatsCard|87%|3240/);
   assert.match(hero, /AIVisual/);
 });
 

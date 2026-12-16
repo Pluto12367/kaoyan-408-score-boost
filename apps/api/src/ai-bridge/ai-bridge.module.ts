@@ -7,6 +7,7 @@
  * Consumers inject 'AI_BRIDGE' starting M6-b.
  */
 
+import { isPublicDeployEnv } from '../auth/auth-environment';
 import { Module } from '@nestjs/common';
 import { AiBridgeService, createAiBridgeFromEnv } from './ai-bridge.service';
 
@@ -14,7 +15,7 @@ import { AiBridgeService, createAiBridgeFromEnv } from './ai-bridge.service';
   providers: [
     {
       provide: 'AI_BRIDGE',
-      useFactory: (): AiBridgeService | null => createAiBridgeFromEnv(),
+      useFactory: (): AiBridgeService | null => isPublicDeployEnv() ? null : createAiBridgeFromEnv(),
     },
   ],
   exports: ['AI_BRIDGE'],

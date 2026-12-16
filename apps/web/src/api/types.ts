@@ -662,11 +662,11 @@ export interface AdminMetrics {
   todayPracticeCount: number;
   todayCompletedTaskCount: number;
   completedTaskCount: number;
-  accuracyRate: number;
+  accuracyRate: number | null;
   weakPointCount: number;
   pendingWrongQuestionCount: number;
   pendingReviewCount: number;
-  averagePracticeTimeSec: number;
+  averagePracticeTimeSec: number | null;
   retentionDays: number;
   topWeakPoint: string | null;
   core: Record<AdminCoreMetricKey, AdminRateMetric>;

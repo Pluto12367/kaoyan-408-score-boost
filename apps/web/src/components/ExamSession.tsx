@@ -306,7 +306,10 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
     );
   }
 
+  const needsAnswer = (sessionType === 'practice_set' || sessionType === 'stage_assessment') && answeredCount === 0;
+
   async function handleSubmit() {
+    if (needsAnswer) return;
     if (missingSubjectiveScores.length > 0) return;
     setSubmitError('');
     try {
@@ -372,7 +375,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
         ) : (
           <>
             <button type="button" className="secondary-action" onClick={handleExit}>保存并退出</button>
-            <button type="button" className="primary-action" disabled={submitting} onClick={() => setShowSubmitConfirm(true)}>
+            <button type="button" className="primary-action" disabled={submitting || needsAnswer} title={needsAnswer ? "请至少作答一道题，或保存后退出" : undefined} onClick={() => setShowSubmitConfirm(true)}>
               {sessionType === 'paper' ? '交卷' : '提交'}
             </button>
           </>

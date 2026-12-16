@@ -21,17 +21,21 @@ export const emptyOnboardingProfile: OnboardingProfile = {
   dailyStudyTime: '2-3 小时', studyMode: '理解与练习结合',
 };
 
-export function loadOnboardingProfile(): OnboardingProfile {
-  if (typeof window === 'undefined') return { ...emptyOnboardingProfile };
+let draft = { ...emptyOnboardingProfile };
+
+export function clearOnboardingProfile(): void {
+  draft = { ...emptyOnboardingProfile };
   try {
-    const stored = JSON.parse(window.localStorage.getItem(ONBOARDING_PROFILE_KEY) ?? '{}') as Partial<OnboardingProfile>;
-    return { ...emptyOnboardingProfile, ...stored };
+    window.localStorage.removeItem(ONBOARDING_PROFILE_KEY);
   } catch {
-    return { ...emptyOnboardingProfile };
+    // Storage may be disabled. The current draft lives only in memory.
   }
 }
 
+export function loadOnboardingProfile(): OnboardingProfile {
+  return { ...draft };
+}
+
 export function saveOnboardingProfile(profile: OnboardingProfile): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(ONBOARDING_PROFILE_KEY, JSON.stringify(profile));
+  draft = { ...profile, inviteCode: '', email: '', name: '' };
 }

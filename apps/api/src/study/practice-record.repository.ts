@@ -1,3 +1,4 @@
+import { isPublicDeployEnv } from '../auth/auth-environment';
 import { Injectable } from '@nestjs/common';
 import {
   Difficulty,
@@ -32,6 +33,10 @@ export class PracticeRecordRepository {
     questions: Question[];
     seedRecords: PracticeRecord[];
   }): Promise<PracticeRecord[]> {
+    if (isPublicDeployEnv()) {
+      if (!this.enabled) throw new Error('PostgreSQL is required for study records');
+      return this.listAll();
+    }
     if (!this.enabled) return input.seedRecords;
 
     await this.prisma.user.upsert({

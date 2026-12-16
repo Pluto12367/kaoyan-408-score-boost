@@ -1,9 +1,13 @@
+import { isPublicDeployEnv } from '../auth/auth-environment';
 import { BadRequestException, Injectable, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { Difficulty, QuestionType, type Prisma } from '@prisma/client';
 import { parseRubricInput, requireQuestionKnowledgePoint, resolveQuestionSubtypeInput, type Question } from '@kaoyan408/shared';
 import { computeContentFingerprint } from '@kaoyan408/shared/questionImport.server';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { PrismaService } from '../prisma/prisma.service';
+
+const QUESTION_REVIEW_STATE_KEY = 'questionReviewItems';
+const QUESTION_REVIEW_LOCK_KEY = 'question-review-items:v1';
 
 @Injectable()
 export class QuestionsService implements OnModuleInit {
@@ -49,10 +53,7 @@ export class QuestionsService implements OnModuleInit {
 
   async onModuleInit() {
     if (!this.persistenceEnabled) return;
-    const reviewState = await this.prisma.runtimeState.findUnique({ where: { key: 'questionReviewItems' } });
-    if (Array.isArray(reviewState?.value)) {
-      this.reviewItems.splice(0, this.reviewItems.length, ...(reviewState.value as unknown as ReviewItem[]));
-    }
+    await this.loadReviewItemsSnapshot();
     await this.refreshFromDatabase();
   }
 
@@ -67,7 +68,7 @@ export class QuestionsService implements OnModuleInit {
     // their seed records during its own startup hook. Replacing the in-memory
     // bootstrap list with an empty query result first leaves those records
     // pointing at questions that were never created.
-    if (rows.length === 0) return;
+    if (rows.length === 0 && !isPublicDeployEnv()) return;
     this.questions.splice(0, this.questions.length, ...rows.map(toSharedQuestion));
   }
 
@@ -78,35 +79,64 @@ export class QuestionsService implements OnModuleInit {
     });
   }
 
+  private isReleased(questionId: string) {
+    return isQuestionReleasedByEvidence(this.reviewItems, questionId);
+  }
+
+  private matchesFilters(question: Question, filters: {
+    knowledgePointId?: string;
+    subject?: string;
+    chapter?: string;
+  }) {
+    if (filters.knowledgePointId && !question.knowledgePointIds.includes(filters.knowledgePointId)) {
+      return false;
+    }
+    if (filters.subject || filters.chapter) {
+      const pointMeta = question.knowledgePointIds
+        .map((id) => this.knowledgePointIndex.get(id))
+        .filter(Boolean);
+      if (filters.subject && !pointMeta.some((point) => point?.subject === filters.subject)) {
+        return false;
+      }
+      if (filters.chapter && !pointMeta.some((point) => point?.chapter === filters.chapter)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   listQuestions(filters: {
     knowledgePointId?: string;
     subject?: string;
     chapter?: string;
-  } = {}) {
+  } = {}, includePending = false) {
     return this.questions.filter((question) => {
-      if (filters.knowledgePointId && !question.knowledgePointIds.includes(filters.knowledgePointId)) {
-        return false;
-      }
-
-      if (filters.subject || filters.chapter) {
-        const pointMeta = question.knowledgePointIds
-          .map((id) => this.knowledgePointIndex.get(id))
-          .filter(Boolean);
-
-        if (filters.subject && !pointMeta.some((point) => point?.subject === filters.subject)) {
-          return false;
-        }
-
-        if (filters.chapter && !pointMeta.some((point) => point?.chapter === filters.chapter)) {
-          return false;
-        }
-      }
-
-      return true;
+      if (!includePending && !this.isReleased(question.id)) return false;
+      return this.matchesFilters(question, filters);
     });
   }
 
+  /**
+   * Reads the authoritative review facts from PostgreSQL when persistence is
+   * enabled. The in-memory copy is only an immediate mirror for synchronous
+   * compatibility APIs; student distribution must use the async methods below
+   * so another process's revocation cannot be bypassed by a stale cache.
+   */
+  private async loadReviewItemsSnapshot(): Promise<ReviewItem[]> {
+    if (!this.persistenceEnabled || typeof this.prisma?.runtimeState?.findUnique !== 'function') {
+      return cloneReviewItems(this.reviewItems);
+    }
+    const reviewState = await this.prisma.runtimeState.findUnique({ where: { key: QUESTION_REVIEW_STATE_KEY } });
+    const items = Array.isArray(reviewState?.value)
+      ? (reviewState.value as unknown as ReviewItem[])
+      : [];
+    this.reviewItems.splice(0, this.reviewItems.length, ...cloneReviewItems(items));
+    return cloneReviewItems(items);
+  }
+
   async findQuestionById(questionId: string): Promise<Question | null> {
+    const reviewItems = await this.loadReviewItemsSnapshot();
+    if (!isQuestionReleasedByEvidence(reviewItems, questionId)) return null;
     const inMemory = this.questions.find((question) => question.id === questionId);
     if (inMemory) return inMemory;
     if (!this.persistenceEnabled) return null;
@@ -176,20 +206,27 @@ export class QuestionsService implements OnModuleInit {
       });
     }
     this.questions.push(question);
-    this.reviewItems.push({
-      id: `review-question-${question.id}`,
-      contentType: 'question',
-      relatedId: question.id,
-      title: question.stem,
-      summary: `教师新增题目，绑定 ${question.knowledgePointIds.length} 个知识点，来源：${question.source}`,
-      status: 'pending',
-      riskLevel: 'medium',
-      reviewReason: '教师新增题目需要确认题干、答案、解析和知识点绑定是否准确。',
-      suggestedAction: '检查标准答案、解析步骤、难度和知识点绑定；确认无误后通过审核。',
-      createdAt: new Date().toISOString(),
-    });
-    await this.saveReviewItems();
+    await this.queueReview(question);
     return question;
+  }
+
+  private async queueReview(question: Question) {
+    await this.mutateReviewItems((current) => {
+      const items = current.filter((item) => item.relatedId !== question.id);
+      items.push({
+        id: `review-question-${question.id}`,
+        contentType: 'question',
+        relatedId: question.id,
+        title: question.stem,
+        summary: `教师新增题目，绑定 ${question.knowledgePointIds.length} 个知识点，来源：${question.source}`,
+        status: 'pending',
+        riskLevel: 'medium',
+        reviewReason: '教师新增题目需要确认题干、答案、解析和知识点绑定是否准确。',
+        suggestedAction: '检查标准答案、解析步骤、难度和知识点绑定；确认无误后通过审核。',
+        createdAt: new Date().toISOString(),
+      });
+      return { items, result: undefined, changed: true };
+    });
   }
 
   async updateQuestion(questionId: string, input: Partial<CreateQuestionDto>) {
@@ -279,6 +316,7 @@ export class QuestionsService implements OnModuleInit {
       });
     }
     this.questions[index] = question;
+    await this.queueReview(question);
     return question;
   }
 
@@ -296,11 +334,10 @@ export class QuestionsService implements OnModuleInit {
       if (archived.count !== 1) throw new BadRequestException(`Question ${questionId} is historical and cannot be deleted`);
     }
     this.questions.splice(index, 1);
-    const reviewIndex = this.reviewItems.findIndex((item) => item.relatedId === questionId);
-    if (reviewIndex !== -1) {
-      this.reviewItems.splice(reviewIndex, 1);
-    }
-    await this.saveReviewItems();
+    await this.mutateReviewItems((current) => {
+      const items = current.filter((item) => item.relatedId !== questionId);
+      return { items, result: undefined, changed: items.length !== current.length };
+    });
 
     return {
       id: questionId,
@@ -314,25 +351,78 @@ export class QuestionsService implements OnModuleInit {
   }
 
   async approveReviewItem(reviewItemId: string, reviewerId: string) {
-    const item = this.reviewItems.find((candidate) => candidate.id === reviewItemId);
-    if (!item) return null;
-
-    item.status = 'approved';
-    item.reviewerId = reviewerId;
-    item.reviewedAt = new Date().toISOString();
-    await this.saveReviewItems();
-    return item;
+    const reviewer = typeof reviewerId === 'string' ? reviewerId.trim() : '';
+    if (!reviewer) throw new BadRequestException('reviewerId is required');
+    return this.mutateReviewItems((current) => {
+      const index = current.findIndex((candidate) => candidate.id === reviewItemId);
+      if (index < 0) return { items: current, result: null, changed: false };
+      const next = [...current];
+      next[index] = {
+        ...current[index],
+        status: 'approved',
+        reviewerId: reviewer,
+        reviewedAt: new Date().toISOString(),
+      };
+      return { items: next, result: next[index], changed: true };
+    });
   }
 
   async markReviewItemNeedsRecheck(reviewItemId: string, reviewerId: string) {
-    const item = this.reviewItems.find((candidate) => candidate.id === reviewItemId);
-    if (!item) return null;
+    const reviewer = typeof reviewerId === 'string' ? reviewerId.trim() : '';
+    if (!reviewer) throw new BadRequestException('reviewerId is required');
+    return this.mutateReviewItems((current) => {
+      const index = current.findIndex((candidate) => candidate.id === reviewItemId);
+      if (index < 0) return { items: current, result: null, changed: false };
+      const next = [...current];
+      next[index] = {
+        ...current[index],
+        status: 'needs_recheck',
+        reviewerId: reviewer,
+        reviewedAt: new Date().toISOString(),
+      };
+      return { items: next, result: next[index], changed: true };
+    });
+  }
 
-    item.status = 'needs_recheck';
-    item.reviewerId = reviewerId;
-    item.reviewedAt = new Date().toISOString();
-    await this.saveReviewItems();
-    return item;
+  /**
+   * All review decisions are a read-merge-write of the single RuntimeState row.
+   * A transaction-scoped advisory lock serialises API approvals, API queueing
+   * and the separate importer process; the in-memory array is refreshed only
+   * after COMMIT. A persistence failure therefore never publishes a phantom
+   * approved state from memory.
+   */
+  private async mutateReviewItems<T>(
+    mutate: (current: ReviewItem[]) => { items: ReviewItem[]; result: T; changed: boolean },
+  ): Promise<T> {
+    const canPersist = this.persistenceEnabled
+      && typeof this.prisma?.$transaction === 'function'
+      && typeof this.prisma?.runtimeState?.findUnique === 'function';
+    if (!canPersist) {
+      const next = mutate(cloneReviewItems(this.reviewItems));
+      this.reviewItems.splice(0, this.reviewItems.length, ...cloneReviewItems(next.items));
+      return next.result;
+    }
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${QUESTION_REVIEW_LOCK_KEY}::text))::text`;
+      const row = await tx.runtimeState.findUnique({ where: { key: QUESTION_REVIEW_STATE_KEY } });
+      const current = Array.isArray(row?.value) ? (row.value as unknown as ReviewItem[]) : [];
+      const next = mutate(cloneReviewItems(current));
+      if (next.changed) {
+        const value = next.items as unknown as Prisma.InputJsonValue;
+        await tx.runtimeState.upsert({
+          where: { key: QUESTION_REVIEW_STATE_KEY },
+          create: { key: QUESTION_REVIEW_STATE_KEY, value },
+          update: { value },
+        });
+      }
+      return { items: next.items, result: next.result };
+    });
+    this.reviewItems.splice(0, this.reviewItems.length, ...cloneReviewItems(outcome.items));
+    return outcome.result;
+  }
+
+  async listReviewItemsFresh(): Promise<ReviewItem[]> {
+    return this.loadReviewItemsSnapshot();
   }
 
   private async nextPersistedQuestionId() {
@@ -365,18 +455,10 @@ export class QuestionsService implements OnModuleInit {
       throw new ServiceUnavailableException('存储不可用，目录刷新需要连接数据库');
     }
     await this.refreshFromDatabase();
+    await this.loadReviewItemsSnapshot();
     return { refreshed: true, questionCount: this.listQuestions().length };
   }
 
-  private async saveReviewItems() {
-    if (!this.persistenceEnabled) return;
-    const value = this.reviewItems as unknown as Prisma.InputJsonValue;
-    await this.prisma.runtimeState.upsert({
-      where: { key: 'questionReviewItems' },
-      create: { key: 'questionReviewItems', value },
-      update: { value },
-    });
-  }
 }
 
 function nextQuestionId(questions: Array<{ id: string }>) {
@@ -385,6 +467,40 @@ function nextQuestionId(questions: Array<{ id: string }>) {
     return Math.max(max, match ? Number(match[1]) : 0);
   }, 0) + 1;
   return `q-${String(next).padStart(3, '0')}`;
+}
+
+function cloneReviewItems(items: readonly ReviewItem[]): ReviewItem[] {
+  return items.map((item) => ({ ...item }));
+}
+
+export function hasValidQuestionReviewApproval(review: ReviewItem | null | undefined): boolean {
+  return Boolean(
+    review
+    && review.status === 'approved'
+    && typeof review.reviewerId === 'string'
+    && review.reviewerId.trim().length > 0
+    && typeof review.reviewedAt === 'string'
+    && review.reviewedAt.trim().length > 0
+    && !Number.isNaN(Date.parse(review.reviewedAt)),
+  );
+}
+
+/**
+ * Single release decision for one actual Question version id.
+ *  • no review item: legacy DEV/demo boundary allows only when NOT public;
+ *  • any matching review item must be approved with a named reviewer and a
+ *    parseable server review timestamp (duplicates fail closed).
+ */
+export function isQuestionReleasedByEvidence(
+  reviewItems: readonly ReviewItem[],
+  questionId: string,
+  publicEnv: boolean = isPublicDeployEnv(),
+): boolean {
+  const reviews = reviewItems.filter(
+    (item) => item.contentType === 'question' && item.relatedId === questionId,
+  );
+  if (reviews.length === 0) return !publicEnv;
+  return reviews.every((review) => hasValidQuestionReviewApproval(review));
 }
 
 export function toSharedQuestion(row: {

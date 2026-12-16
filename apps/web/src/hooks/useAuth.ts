@@ -1,3 +1,4 @@
+import { clearOnboardingProfile } from '../features/onboarding/onboardingProfile';
 import { useState, useEffect, useCallback } from 'react';
 import type { AuthSession, UserProfile, UserRole } from '../api/types';
 import {
@@ -74,6 +75,8 @@ export function useAuth() {
   }
 
   function clearAccountSession(message: string) {
+    clearOnboardingProfile();
+    setLastAuthAction(null);
     clearStoredAuthSession();
     setActiveAuthSession(null);
     setAuthSession(null);
@@ -82,6 +85,8 @@ export function useAuth() {
   }
 
   const handleRoleSwitch = useCallback(async (role: UserRole) => {
+    clearOnboardingProfile();
+    setLastAuthAction(null);
     setAuthStatus('正在切换演示身份...');
     try {
       const session = await loginAsRole(role);
@@ -126,7 +131,11 @@ export function useAuth() {
       setLastAuthAction(authMode === 'register' ? 'registered' : 'login');
       formElement.reset();
     } catch (error) {
-      setAuthStatus(error instanceof Error ? error.message : '登录失败，请稍后重试。');
+      clearOnboardingProfile();
+      const message = error instanceof Error ? error.message : '';
+      setAuthStatus(/PostgreSQL|fetch|network/i.test(message)
+        ? '账号服务暂时不可用，请稍后重试。'
+        : message || '登录失败，请稍后重试。');
     }
   }, [authMode]);
 

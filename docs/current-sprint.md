@@ -1,5 +1,10 @@
 # Current Sprint
 
+## 408 上线审计整改（2026-12-14）
+
+- Owner 已批准按批实施 P0/P1，历史题保留明确审批，其余待核暂缓发布。当前 PARTIAL，未部署。公开环境按审核记录过滤题目，缺审批可能导致无题。不得以测试审批代替内容授权。
+- 本批涉及 API、Web、shared、集成及回归用例。待完成正式内容分发全链、库存约束、数据隔离、费用控制、双端复验和灾备演练。工程门禁见当日学习记录。
+
 ## 当前迁移任务（2026-11-25）
 
 - **PY-M6 可靠性五项实施（2026-12-13，CODE READY 待 Owner 评审；分支 `feature/python-ai-service`）**：Agent deadline 取消传播（`asyncio.timeout_at` + 工具级 timeout）、`X-User-Assertion` 收紧 `/agent/run` 身份（请求体移除 `userId`）、Retry-After/重试总预算（TS/Python 双侧，`X-Timeout-Ms`）、RAG holdout 隔离评测（排除 holdout 题 chunk + 近重复同片）、JSONL Trace + 回放。门禁（一手 2026-12-13）：pytest **228 passed / 5 skipped**、ruff **PASS**（修复 1×E501）、`build:api`/`build:web` **PASS**、`npm test` **2767/2769/0/2 skipped**；真实跨服务 E2E **UNVERIFIED**、PostgreSQL 集成 **BLOCKED**（Docker 未启动）。遗留：`budgetMs` 与 `createUserAssertion` 尚无生产调用方（接线缺口）；新增 Node 测试 import `apps/api/dist`，干净环境需先 `build:api`。设计/实施见 [可靠性设计](superpowers/specs/2026-12-08-python-ai-reliability-design.md)。

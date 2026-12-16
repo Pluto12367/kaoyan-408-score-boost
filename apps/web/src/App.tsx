@@ -120,11 +120,16 @@ interface QuestContext {
 }
 
 export function App() {
+  const auth = useAuth();
+  return <Workspace key={auth.sessionUser?.id ?? 'signed-out'} auth={auth} />;
+}
+
+function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const {
     authSession, sessionUser, authMode, authStatus,
     setAuthSession, setSessionUser, setAuthMode, setAuthStatus,
     handleRoleSwitch, handleAccountSubmit, handlePasswordChangeSubmit, handleLogout, lastAuthAction,
-  } = useAuth();
+  } = auth;
 
   const authKey = authSession?.accessToken ?? authSession?.token;
   const studentDataEnabled = isStaticDemoMode() || sessionUser?.role === 'student';
@@ -176,6 +181,7 @@ export function App() {
   const [questVersion, setQuestVersion] = useState(0);
   // V14 题库浏览/自由刷题（D-B 批准）：显式题单练习上下文——与 quest/task 启动互斥。
   const [freePracticeContext, setFreePracticeContext] = useState<{ title: string; questionIds: string[] } | null>(null);
+  const [onboardingRetry, setOnboardingRetry] = useState(0);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [diagnosticStatus, setDiagnosticStatus] = useState('完成入学诊断后，系统会更新备考阶段、目标和学习计划。');
   const [assessmentStatus, setAssessmentStatus] = useState('等待生成阶段测评');
@@ -282,7 +288,26 @@ export function App() {
       setDetailQuestionId(command.questionId);
     }
     setActiveSection(section);
+    setFocusReport(section === 'report');
   }
+
+  const [focusReport, setFocusReport] = useState(false);
+  useEffect(() => {
+    if (!focusReport || visibleSection !== 'test') return;
+    const focus = () => {
+      const tab = document.getElementById('report-tab-overview');
+      if (!tab) return false;
+      tab.click();
+      tab.scrollIntoView({ block: 'start' });
+      tab.focus({ preventScroll: true });
+      setFocusReport(false);
+      return true;
+    };
+    if (focus()) return;
+    const observer = new MutationObserver(() => { if (focus()) observer.disconnect(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [focusReport, visibleSection]);
 
   useEffect(() => {
     if (todayTaskLaunchContext && activeSection !== todayTaskLaunchContext.destination) {
@@ -353,13 +378,18 @@ export function App() {
       setTodayPlanLoading(false);
       return;
     }
+    let cancelled = false;
     fetchOnboardingStatus()
       .then((status) => {
-        if (!status.completed) setShowOnboarding(true);
+        if (cancelled) return;
+        setShowOnboarding(!status.completed);
         setOnboardingChecked(true);
       })
-      .catch(() => setOnboardingChecked(true));
-  }, [authKey, studentDataEnabled]);
+      .catch(() => {
+        if (!cancelled) setTodayPlanError('首次学习状态加载失败，请重试。');
+      });
+    return () => { cancelled = true; };
+  }, [authKey, studentDataEnabled, onboardingRetry]);
 
   // Phase 3: Load today plan when onboarding is done
   useEffect(() => {
@@ -690,7 +720,7 @@ export function App() {
       const isReview = redoQuestionId === currentQuestion.id;
       if (isVariant) {
         if (record.correct) {
-          setPracticeStatus(record.variantProgress?.message ?? '变式题回答正确，已更新掌握状态。');
+          setPracticeStatus(record.variantProgress?.message ?? '回答正确，尚未确认原错题复习进度。');
           restartPracticeTimer();
         } else {
           setReasonQueue([{
@@ -1493,7 +1523,7 @@ paperId: paper.id,
         ) : null}
 
         {(sessionUser?.role ?? 'student') === 'student' ? (
-          <StudentLoopGuide activeSection={visibleSection} onNavigate={setActiveSection} />
+          <StudentLoopGuide activeSection={visibleSection} onNavigate={handleStudentNavigate} />
         ) : null}
 
         <StudentLayout role={sessionUser?.role}>
@@ -1567,7 +1597,7 @@ paperId: paper.id,
             tutorFailed={tutorFailed}
             onNavigate={handleStudentNavigate}
             onLaunchTodayTask={handleLaunchTodayTask}
-            onRetryTodayPlan={refreshTodayPlan}
+            onRetryTodayPlan={onboardingChecked ? refreshTodayPlan : () => setOnboardingRetry((attempt) => attempt + 1)}
             onOnboardingComplete={handleOnboardingComplete}
             onOpenReview={(questionId, command) => {
               if (command?.kind === 'assessment' && command.assessmentId !== stageResult?.id) return;
@@ -1616,11 +1646,27 @@ paperId: paper.id,
               if (knowledgePointTitle) setPracticeStatus(`正在重做：${knowledgePointTitle}。请选择答案。`);
               setActiveSection('question');
             }}
-            onPracticeVariant={(questionId, variantQuestionId) => {
+            onPracticeVariant={(requestedId, originalId) => {
+              const original = questions.find((item) => item.id === originalId);
+              const candidates = questions.filter((item) => item.id !== originalId
+                && item.type === '选择题'
+                && item.knowledgePointIds.some((id) => original?.knowledgePointIds.includes(id))
+                && item.stem.split('（变式')[0] !== original?.stem.split('（变式')[0]);
+              const variant = candidates.find((item) => item.id === requestedId) ?? candidates[0];
+              if (!original || !variant) {
+                setDetailQuestionId(null);
+                setWrongStatus('暂无可用的同考点新题，请选择重做原题。');
+                return;
+              }
+              const questionId = variant.id;
+              const variantQuestionId = original.id;
+              setQuestContext(null);
+              setFreePracticeContext(null);
+              setTodayTaskLaunchContext(null);
               invalidatePracticeAttempt(practiceSubmissionGateRef.current);
               applyPracticeAttemptState(beginVariantRetest(readPracticeAttemptState(), questionId, variantQuestionId));
               setDetailQuestionId(null);
-              setPracticeStatus('正在复测变式题：答对可推动原错题掌握度。');
+              setPracticeStatus('正在复测同考点新题，提交后查看原错题复习进度。');
               setActiveSection('question');
             }}
             onAskTutor={handleAskTutor}

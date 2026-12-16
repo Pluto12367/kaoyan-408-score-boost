@@ -945,15 +945,17 @@ export class StudyController {
   @Post('admin/review-queue/:reviewItemId/approve')
   @UseGuards(RoleGuard)
   @Roles('admin')
-  approveReviewItem(@Param('reviewItemId') reviewItemId: string, @Body('reviewerId') reviewerId?: string) {
-    return this.studyService.approveReviewItem(reviewItemId, reviewerId);
+  approveReviewItem(@CurrentUser() user: UserProfile, @Param('reviewItemId') reviewItemId: string) {
+    // Trusted reviewer identity comes from the authenticated admin, never from
+    // a request-body reviewerId. Legacy clients may still send it; it is ignored.
+    return this.studyService.approveReviewItem(reviewItemId, user.id);
   }
 
   @Post('admin/review-queue/:reviewItemId/recheck')
   @UseGuards(RoleGuard)
   @Roles('admin')
-  markReviewItemNeedsRecheck(@Param('reviewItemId') reviewItemId: string, @Body('reviewerId') reviewerId?: string) {
-    return this.studyService.markReviewItemNeedsRecheck(reviewItemId, reviewerId);
+  markReviewItemNeedsRecheck(@CurrentUser() user: UserProfile, @Param('reviewItemId') reviewItemId: string) {
+    return this.studyService.markReviewItemNeedsRecheck(reviewItemId, user.id);
   }
 
   @Get('admin/system-config')

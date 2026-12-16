@@ -28,7 +28,9 @@ const resultActions: Array<{
   { label: '查看学习报告', detail: '确认分数变化和下一步方向。', target: 'report', studentActionType: 'open_report' },
 ];
 
-function buildAssessmentVerdict(result: StageAssessmentResult) {
+function buildAssessmentVerdict(result: StageAssessmentResult, expected: number) {
+  if (result.totalQuestions < expected) return '本次为部分作答，仅展示已答题表现，暂不判断阶段。';
+  if (result.totalQuestions < 3) return '题量较少，仅供本次复盘，暂不判断阶段。';
   if (result.score >= 85) return '当前阶段基本达标，可以进入下一轮巩固。';
   if (result.score >= 70) return '当前阶段接近达标，建议先补齐错题和薄弱点。';
   return '当前阶段还不稳，先别急着进入下一阶段。';
@@ -72,7 +74,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
           <div className="assessment-action-panel">
             <article>
               <span>测评结论</span>
-              <p>{buildAssessmentVerdict(result)}</p>
+              <p>{buildAssessmentVerdict(result, assessment.questions.length)}</p>
             </article>
             <article>
               <span>下一步行动</span>

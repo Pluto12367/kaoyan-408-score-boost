@@ -17,8 +17,8 @@ export function AIVisual() {
       <div className="auth-ai-node auth-ai-node-map"><Network size={18} /><span>Knowledge Map</span></div>
       <div className="auth-ai-node auth-ai-node-plan"><Sparkles size={18} /><span>Adaptive Plan</span></div>
       <div className="auth-ai-readout">
-        <span>LEARNING SIGNAL</span>
-        <strong>87.4</strong>
+        <span>EXAM</span>
+        <strong>408</strong>
         <i />
       </div>
     </div>

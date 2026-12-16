@@ -19,11 +19,7 @@ export function RegisterWizard({ status, onSubmit, onBackToLogin }: RegisterWiza
   const visibleStatus = status === '请登录后同步学习记录。' ? '' : status;
 
   function update<K extends keyof OnboardingProfile>(key: K, value: OnboardingProfile[K]) {
-    setProfile((current) => {
-      const next = { ...current, [key]: value };
-      saveOnboardingProfile(next);
-      return next;
-    });
+    setProfile((current) => ({ ...current, [key]: value }));
     setValidationMessage('');
   }
 
@@ -45,6 +41,10 @@ export function RegisterWizard({ status, onSubmit, onBackToLogin }: RegisterWiza
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   function nextStep() {
+    if (step === 0 && (profile.inviteCode.trim().length < 6 || password.length < 8 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(profile.email))) {
+      setValidationMessage('请检查邀请码（至少 6 位）、邮箱及密码（至少 8 位）。');
+      return;
+    }
     if (step === 0 && (!password.trim() || password !== confirmPassword)) {
       setValidationMessage(password ? '两次输入的密码不一致。' : '请设置一个登录密码。');
       return;
@@ -93,7 +93,7 @@ export function RegisterWizard({ status, onSubmit, onBackToLogin }: RegisterWiza
           <div className="auth-wizard-fields">
             <label><span>目标院校</span><input value={profile.targetSchool} onChange={(event) => update('targetSchool', event.target.value)} placeholder="例如：清华大学" /></label>
             <label><span>考试类型</span><select value={profile.examType} onChange={(event) => update('examType', event.target.value)}><option value="11408">统考 11408</option><option value="自命题">自命题 408 方向</option></select></label>
-            <label><span>目标分数</span><input type="number" min="1" max="500" value={profile.targetScore} onChange={(event) => update('targetScore', event.target.value)} placeholder="例如：380" /></label>
+            <label><span>考研总分目标（满分 500）</span><input type="number" min="1" max="500" value={profile.targetScore} onChange={(event) => update('targetScore', event.target.value)} placeholder="例如：380" /></label>
           </div>
         ) : null}
         {step === 2 ? (
@@ -107,7 +107,7 @@ export function RegisterWizard({ status, onSubmit, onBackToLogin }: RegisterWiza
           <div className="auth-wizard-fields">
             <label><span>每天学习时间</span><select value={profile.dailyStudyTime} onChange={(event) => update('dailyStudyTime', event.target.value)}><option>1 小时以内</option><option>2-3 小时</option><option>4-6 小时</option><option>6 小时以上</option></select></label>
             <label><span>学习方式</span><select value={profile.studyMode} onChange={(event) => update('studyMode', event.target.value)}><option>理解与练习结合</option><option>先听课再练习</option><option>以真题复盘为主</option></select></label>
-            <p className="auth-wizard-note"><LockKeyhole size={14} />你的学习档案仅保存在当前浏览器，之后可在系统内继续完善。</p>
+            <p className="auth-wizard-note"><LockKeyhole size={14} />注册后再填写 408 单科目标（满分 150）。</p>
             <input type="hidden" name="inviteCode" value={profile.inviteCode} />
             <input type="hidden" name="name" value={profile.name} />
             <input type="hidden" name="email" value={profile.email} />

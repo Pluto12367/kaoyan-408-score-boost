@@ -585,7 +585,7 @@ function weakCandidates(
     const status = masteryById[point.id]?.status;
     return status === 'weak' || status === 'review';
   });
-  if (candidates.length === 0) return highFrequencyCandidates(points, masteryById);
+  if (candidates.length === 0) return [];
   return candidates.sort((left, right) => {
     const leftMastery = masteryById[left.id]?.mastery ?? 1;
     const rightMastery = masteryById[right.id]?.mastery ?? 1;
@@ -652,5 +652,5 @@ function reasonFor(
 }
 
 function formatPercent(value?: number): string {
-  return `${Math.round((value ?? 0) * 100)}%`;
+  return value == null ? "未评估" : `${Math.round(value * 100)}%`;
 }

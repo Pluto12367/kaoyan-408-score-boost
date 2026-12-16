@@ -2,9 +2,10 @@ import type { StudyPlan } from '@kaoyan408/shared';
 
 interface StudyPlanOverviewProps {
   plan: StudyPlan;
+  onPractice: () => void;
 }
 
-export function StudyPlanOverview({ plan }: StudyPlanOverviewProps) {
+export function StudyPlanOverview({ plan, onPractice }: StudyPlanOverviewProps) {
   return (
     <section id="plan-preview" className="panel">
       <div className="panel-heading">
@@ -39,7 +40,7 @@ export function StudyPlanOverview({ plan }: StudyPlanOverviewProps) {
             </div>
             <div className="task-actions">
               {index === 0 ? (
-                <button type="button" className="primary-action">开始今日任务</button>
+                <button type="button" className="primary-action" onClick={onPractice}>进入题库练习</button>
               ) : null}
               <span>{task.minutes} 分钟 · {task.questionCount} 题</span>
             </div>

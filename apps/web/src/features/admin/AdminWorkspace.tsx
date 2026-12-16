@@ -77,11 +77,11 @@ export function AdminWorkspace(props: AdminWorkspaceProps) {
             <article><strong>{metrics.activeStudentCount}</strong><span>活跃学生</span></article>
             <article><strong>{metrics.questionCount}</strong><span>题库题目</span></article>
             <article><strong>{metrics.practiceRecordCount}</strong><span>练习记录</span></article>
-            <article><strong>{metrics.accuracyRate}%</strong><span>整体正确率</span></article>
+            <article><strong>{metrics.accuracyRate == null ? "暂无数据" : metrics.accuracyRate + "%"}</strong><span>整体正确率</span></article>
             <article><strong>{metrics.pendingReviewCount}</strong><span>待审核内容</span></article>
             <article><strong>{metrics.todayPracticeCount}</strong><span>今日练习</span></article>
           </div>
-          <p className="task-status">当前最弱考点：{metrics.topWeakPoint ?? '暂无'} · 平均耗时 {metrics.averagePracticeTimeSec} 秒 · 留存学习日 {metrics.retentionDays} 天</p>
+          <p className="task-status">当前最弱考点：{metrics.topWeakPoint ?? '暂无'} · 平均耗时 {metrics.averagePracticeTimeSec == null ? "暂无数据" : metrics.averagePracticeTimeSec + " 秒"} · 留存学习日 {metrics.retentionDays} 天</p>
           <details className="admin-metrics-details">
             <summary>
               <div><p className="eyebrow">可靠内测指标</p><h4>学习闭环与系统质量</h4></div>
@@ -247,7 +247,7 @@ export function AdminWorkspace(props: AdminWorkspaceProps) {
 }
 
 const coreMetricEntries = [
-  ['registrationCompletionRate', '注册完成率'],
+  ['registrationCompletionRate', '近30天注册请求成功率'],
   ['diagnosticCompletionRate', '诊断完成率'],
   ['firstTaskCompletionRate', '首任务完成率'],
   ['day1RetentionRate', '次日留存'],

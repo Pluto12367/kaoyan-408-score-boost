@@ -4,7 +4,7 @@ export function toStudentQuestion(question: Question): Question {
   return {
     ...question,
     answer: '',
-    analysis: question.type === '综合题' ? question.analysis : '',
+    analysis: '',
     // V14-P0 (design §10.1): trap analyses reveal which options are wrong —
     // they are answer-revealing content and must never reach a pre-submission
     // student view. Explicit strip as a structural tripwire, independent of

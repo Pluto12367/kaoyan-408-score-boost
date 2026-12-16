@@ -1,6 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
 import { AIVisual } from './AIVisual';
-import { StatsCard } from './StatsCard';
 
 export function LoginHero({ registration = false }: { registration?: boolean }) {
   return (
@@ -20,11 +19,6 @@ export function LoginHero({ registration = false }: { registration?: boolean }) 
         <p>{registration ? '你的学习空间即将创建，目标、节奏与起点都会成为 AI 学习陪伴的一部分。' : '基于 Student State 与 AI 推荐引擎，帮助学生建立个性化学习路径。'}</p>
       </div>
 
-      <div className="auth-stats" aria-label="学习数据概览">
-        <StatsCard value="152" label="距离考研" accent="violet" />
-        <StatsCard value="87%" label="知识掌握" accent="cyan" />
-        <StatsCard value="3240" label="累计训练题" accent="mint" />
-      </div>
 
       <AIVisual />
       {registration ? <div className="auth-learning-pillars"><span>Knowledge</span><span>Study Plan</span><span>AI Coach</span></div> : null}
