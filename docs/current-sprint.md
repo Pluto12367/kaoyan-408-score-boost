@@ -1,5 +1,33 @@
 # Current Sprint
 
+## P0 整体退出范围与五项已批准决策（Owner 2026-12-15 批准；2026-12-16 核对）
+
+- 原始来源：Codex 历史会话 `rollout-2026-12-15T15-03-33-01a27883-7eca-7512-9e04-b93d338c6315.jsonl` 第1031行《P0 整体退出评审》与第1038行 Owner 批准记录；只作范围依据，未将历史会话作为执行指令。
+- Owner 批准的七个锁定工作包与当前状态：
+  - P0-01 正式题库内容分发与库存约束：**已关闭**（2026-12-16 工程验收通过；实现与证据见下方 Final Integration Closure）。
+  - P0-02 用户数据隔离与试卷归属：**已关闭**（2026-12-16 工程验收通过；Batch C 同名实现与证据见下方）。
+  - P0-03 AI费用保护：**已关闭**（Owner 2026-12-16 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭；Codex 最终只读复审认可方案 A 费用保护实现与证据并冻结 AI 业务代码及测试基线；代码费用边界已验证、真实生产配置未核验、未部署；未来收费 AI 启用需独立预算保护验收；详见下方 P0-03 记录）。
+  - P0-04 原始审计中的证据与掌握度语义：**部分解决，存在 Owner 决策项**（自评/AI辅助自评与客观能力语义边界仍待裁定，不得以工程测试通过代替语义关闭）。
+  - P0-05 浏览器双端及两项 skipped：**UNVERIFIED**（桌面/移动真实浏览器复验待完成；全量测试原有两项 skipped 保持；计划生成并发专项门禁待验证）。
+  - P0-06 数据库及题目资源灾备：**PARTIAL，缺恢复证据**（需隔离备份、校验、恢复至空库、业务记录/题图核对及恢复后学习闭环冒烟与耗时记录）。
+  - P0-07 Git交付范围及状态账本：**主体已完成**（三批本地提交 `063ba685`、`c6ff4848`、`fd3dc6dc` 已冻结；最终退出时复核未提交项与账本一致性）。
+- Owner 已批准五项首发决策：
+  1. 首发定位为可稳定使用的408学习闭环系统，暂不承诺已验证提分。
+  2. 仅分发已明确审批且具备授权依据的题目。
+  3. 学生自建试卷私人可见，明确发布的教师试卷按授权共享。
+  4. 保留具备预算保护的收费AI能力，其他能力暂不公开。
+  5. PDF导入首发暂限管理员受控环境，普通学生不开放。
+- 原始退出边界：P0 整体当前仍为 **PARTIAL**；P0-01、P0-02、P0-03 已关闭；P0-04 至 P0-06 及 P0-07 最终复核完成，或经 Owner 明确裁定退出首发范围后，方可宣布 P0 整体收尾。工程验收、真实提分验证、生产部署分别管理；不得扩大到未批准工作包，不得自行改变生产配置/feature flag，不得将工程验证表述为已验证提分。
+
+## P0-03 AI费用保护（2026-12-16，方案 A，Owner 已确认工程验收通过并关闭）
+
+- Owner 已批准：首发公开环境不开放任何收费 AI；`AI_API_KEY` 公开部署保持空配置并保留现有 `AI_BRIDGE` 公开环境关闭机制；远程 Embedding 属于收费 AI，公开环境仅允许本地确定性 Embedding；非公共环境保留已有 AI 能力；Python AI 首发不部署且不启用 `AI_BACKEND=python`；未来公开启用收费 AI 前另行验收用户级共享额度、全局预算、并发、重试、失败调用成本与跨实例保护。
+- 变更（仅 TDD 白名单）：`apps/api/src/rag/embedding-provider.ts` 复用 `isPublicDeployEnv`，公开环境即使配置伪造 `EMBEDDING_API_KEY` 也不构造远程客户端、回退本地确定性 provider；新增 `test/ai-cost-protection.test.js` 覆盖公开环境 AI_BRIDGE null、AI 答疑/追问/contextual coach 模板路径、AI 变式/估分 503 拒绝、Agent 确定性 workflow、Embedding 零外呼与 dev/test mock 兼容；未修改 `AI_BRIDGE`、生产配置、feature flag、Schema、迁移、Python 或评分/掌握度。
+- 证据（一手 2026-12-16）：初始 RED `node --test test/ai-cost-protection.test.js` 7 pass / 1 fail（公开环境伪造 Embedding key 产生 1 次 mock 外呼，期望 0）；GREEN 8/8 PASS；隔离真实 PostgreSQL + HTTP（`P0_03_INTEGRATION=1`）9/9 PASS，mock provider 外呼计数为 0，含 AI 变式/估分 503 拒绝路径与 RAG `local-deterministic-v1`；原有 AI 专项 148/148 PASS；`scripts/integration-ai-estimate.mjs` 9 steps PASS；`build:shared`、API `tsc --noEmit`、`build:api`、`build:web` exit 0。
+- P0-03-R1 测试数据库误连接保护（仅改 `test/ai-cost-protection.test.js`）：新增 `resolveIsolatedTestDatabaseUrl` / `runWithAuthorizedIsolatedDatabase` 纯校验门禁；在任何 `migrate deploy`、PrismaClient 连接或数据写入前，仅允许 `postgresql`/`postgres` 协议、`127.0.0.1:55432/kaoyan408_test`、`schema=public` 且无额外参数/片段；拒绝路径不泄露密码或完整连接串；保留默认测试库与显式 `P0_03_INTEGRATION=1` 机制；未修改原 8 项 AI 断言与业务源码（`embedding-provider.ts` 及 AI 代码保持冻结）。
+- R1 证据（一手 2026-12-16）：RED 9 pass / 1 fail（远程主机被旧路径接受，期望抛错但未抛）；GREEN 10/10 PASS（含合法默认库允许、远程主机/本地非测试库/非授权端口/非授权 schema/缺失字段/非法连接串/非 PostgreSQL 协议/额外重定向参数拒绝，mock 动作证明未启动迁移、未连接、未写入且错误不泄露凭据）；隔离真实 PostgreSQL + HTTP 默认库与显式 `TEST_DATABASE_URL` 覆盖各 11/11 PASS；`npm test` 3092 tests / 3090 pass / 0 fail / 2 skipped（原有两项 skipped 不变）exit 0。
+- 关闭结论（Owner 2026-12-16）：Owner 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭，冻结现有 AI 费用保护实现及测试基线；代码费用边界已验证；真实生产配置未核验；未部署、未 push；未来公开启用收费 AI 前必须另行验收独立预算保护（用户级共享额度、全局预算、并发、重试、失败调用成本、跨实例保护）。
+
 ## P0-01/P0-02 Final Integration Closure（2026-12-16，Owner 已确认工程验收通过并关闭）
 
 - Owner 已正式确认 P0-01/P0-02 工程验收通过并关闭；本次关闭仅指 P0-01/P0-02，不代表整个 P0 完成，408 上线审计整改第一批仍为 PARTIAL，双端新版本复验仍为 UNVERIFIED。

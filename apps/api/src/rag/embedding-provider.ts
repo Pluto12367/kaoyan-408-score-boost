@@ -6,6 +6,8 @@
  * - OpenAICompatibleEmbeddingProvider: OpenAI-compatible HTTP API.
  *
  * The provider is selected at runtime via EMBEDDING_API_KEY environment variable.
+ * In public deployment environments remote embeddings are disabled regardless of
+ * any injected key: only the local deterministic provider may be selected.
  * When no key is configured, the local provider is used, ensuring RAG works
  * even without external services (content indexed from the knowledge tree and
  * question bank remains retrievable via lexical hashing).
@@ -18,6 +20,8 @@
  * This approach provides baseline retrieval without external APIs while
  * maintaining explicit source indication in search results.
  */
+
+import { isPublicDeployEnv } from '../auth/auth-environment';
 
 export interface EmbeddingProvider {
   readonly name: string;
@@ -43,7 +47,7 @@ export function createEmbeddingProvider(
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
 ): EmbeddingProvider {
-  if (env.EMBEDDING_API_KEY?.trim()) {
+  if (env.EMBEDDING_API_KEY?.trim() && !isPublicDeployEnv(env.NODE_ENV)) {
     const baseUrl = (env.EMBEDDING_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
     const model = env.EMBEDDING_MODEL ?? 'text-embedding-3-small';
     const timeoutMs = Number(env.EMBEDDING_TIMEOUT_MS ?? 30000);
