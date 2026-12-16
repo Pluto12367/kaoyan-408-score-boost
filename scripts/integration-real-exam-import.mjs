@@ -232,16 +232,18 @@ async function seedBeforeBoot() {
 
 // ---------------------------------------------------------------- boot helpers
 
-function startApi() {
+function startApi(overrides = {}) {
+  const port = overrides.PORT ?? '3271';
   const child = spawn(process.execPath, ['dist/main.js'], {
     cwd: `${root}/apps/api`,
     env: {
       ...process.env,
-      PORT: '3271',
+      PORT: port,
       WEB_ORIGIN: 'http://127.0.0.1:5173',
       DATABASE_URL: databaseUrl,
       JWT_SECRET: jwtSecret,
       ALLOW_DEMO_AUTH: 'true',
+      ...overrides,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -252,12 +254,12 @@ function startApi() {
   return child;
 }
 
-async function waitForHealth(child) {
+async function waitForHealth(child, baseUrl = apiUrl) {
   const deadline = Date.now() + 40_000;
   while (Date.now() < deadline) {
     if (child.exitCode != null) throw new Error(`API exited with ${child.exitCode}: ${child.getOutput?.().trim() ?? ''}`);
     try {
-      const response = await fetch(`${apiUrl}/health`);
+      const response = await fetch(`${baseUrl}/health`);
       if (response.ok) return;
     } catch { /* not up yet */ }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -413,11 +415,25 @@ async function importAndVerify() {
     { id: qWrongA, stem: `${MARKER} 卷内单选 A`, type: '单选题', options: ['A.选项甲', 'B.选项乙', 'C.选项丙', 'D.选项丁'], answer: mcqRows.find((row) => row.id === qWrongA).answer, analysis: 'x' },
     { id: qWrongB, stem: `${MARKER} 卷内单选 B`, type: '单选题', options: ['A.选项甲', 'B.选项乙', 'C.选项丙', 'D.选项丁'], answer: anyMcq.answer, analysis: 'x' },
   ];
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: `${MARKER} 真题定价卷`, paperType: '模拟卷', questionCount: 2,
-      knowledgePointIds: [ids.pointDs], questions: paperQuestions, estimatedMinutes: 5, createdBy: ids.admin,
-    },
+  // P0-02 Batch C fixture: atomic paper + trusted admin draft; explicit
+  // publication happens after the real admin review approvals + API boot.
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: `${MARKER} 真题定价卷`, paperType: '模拟卷', questionCount: 2,
+        knowledgePointIds: [ids.pointDs], questions: paperQuestions, estimatedMinutes: 5, createdBy: ids.admin,
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: new Date().toISOString(), status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
   record('paper', `pre-boot paper ready (${ids.paper}) with two priced fixture MCQs`);
 }
@@ -434,6 +450,102 @@ async function verifyAfterBoot() {
   const studentHeaders = { authorization: `Bearer ${await login(`re-student-${runId}@integration.test`)}` };
   assert.ok(studentHeaders.authorization, 'student login must succeed');
   record('accounts', `student ready (${student})`);
+
+  // ---- P0-01: every imported actual version starts pending; the batch audit
+  // (reviewedBy/rightsConfirmed title + rightsConfirmed flag) is not per-question
+  // approval. A separate public-rule API process verifies it refuses them until
+  // the real authenticated admin approves each version through the review API.
+  const adminLogin = await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password });
+  const adminHeaders = { Authorization: `Bearer ${adminLogin.accessToken}` };
+  assert.ok(adminHeaders.Authorization, 'real admin login must succeed');
+  const readReviewItems = async () => {
+    const row = await prisma.runtimeState.findUnique({ where: { key: 'questionReviewItems' } });
+    return Array.isArray(row?.value) ? row.value : [];
+  };
+  const fixtureCurrentBefore = await prisma.question.findMany({
+    where: { isCurrent: true, stem: { contains: MARKER } },
+    select: { id: true },
+    orderBy: { examNo: 'asc' },
+  });
+  assert.equal(fixtureCurrentBefore.length, 47, '47 current fixture versions exist before approval');
+  const reviewBefore = await readReviewItems();
+  for (const row of fixtureCurrentBefore) {
+    const item = reviewBefore.find((candidate) => candidate.relatedId === row.id && candidate.contentType === 'question');
+    assert.ok(item && item.id === `review-question-${row.id}`, `actual version ${row.id} has its own review item`);
+    assert.equal(item.status, 'pending', 'imported actual version starts pending');
+    assert.equal(item.reviewerId, undefined, 'import does not fabricate an approver');
+    assert.equal(item.reviewedAt, undefined, 'import does not fabricate a review time');
+  }
+  const batchAudit = await prisma.questionImportBatch.findFirst({
+    where: { source: 'real-exam-authoring', title: { contains: REVIEWED_BY }, createdAt: { gte: runStartedAt } },
+    orderBy: { createdAt: 'desc' },
+  });
+  assert.equal(batchAudit?.rightsConfirmed, true, 'batch rights are confirmed but do not replace per-question approval');
+  const preApprovalBank = await getJson(`${apiUrl}/questions`, studentHeaders);
+  const preApprovalItems = preApprovalBank.questions ?? preApprovalBank;
+  assert.equal(
+    preApprovalItems.filter((row) => typeof row.stem === 'string' && row.stem.includes(MARKER)).length,
+    0,
+    'pending imported versions must not be distributed (even in the DEV process)',
+  );
+  const publicBase = 'http://127.0.0.1:3272';
+  const publicApi = startApi({
+    PORT: '3272',
+    NODE_ENV: 'production',
+    WEB_ORIGIN: 'https://localhost:5173',
+    VITE_API_BASE_URL: 'https://localhost:5173/api',
+    ALLOW_DEMO_AUTH: 'false',
+  });
+  try {
+    await waitForHealth(publicApi, publicBase);
+    const publicBefore = await fetch(`${publicBase}/questions`, { headers: studentHeaders });
+    assert.equal(publicBefore.status, 200, 'public-rule API serves authenticated student catalog');
+    const publicBeforeBody = await publicBefore.json();
+    const publicBeforeItems = publicBeforeBody.questions ?? publicBeforeBody;
+    assert.equal(
+      publicBeforeItems.filter((row) => typeof row.stem === 'string' && row.stem.includes(MARKER)).length,
+      0,
+      'public deployment rules refuse every unapproved imported fixture version',
+    );
+    const forbidden = await fetch(`${publicBase}/admin/review-queue/review-question-${fixtureCurrentBefore[0].id}/approve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...studentHeaders }, body: JSON.stringify({}),
+    });
+    assert.equal(forbidden.status, 403, 'student must not execute admin review');
+    const reviewAfterForbidden = await readReviewItems();
+    assert.equal(
+      reviewAfterForbidden.find((candidate) => candidate.relatedId === fixtureCurrentBefore[0].id)?.status,
+      'pending',
+      'rejected non-admin review leaves the item pending',
+    );
+    for (const row of fixtureCurrentBefore) {
+      const approved = await postJson(
+        `${publicBase}/admin/review-queue/review-question-${row.id}/approve`,
+        { reviewerId: 'forged-reviewer-id' },
+        adminHeaders,
+      );
+      assert.equal(approved.status, 'approved');
+      assert.equal(approved.reviewerId, ids.admin, 'actual reviewer equals the authenticated admin');
+      assert.notEqual(approved.reviewerId, 'forged-reviewer-id', 'forged body reviewerId is ignored');
+      assert.ok(approved.reviewedAt && Number.isFinite(Date.parse(approved.reviewedAt)), 'server review time is valid');
+    }
+    const publicAfter = await getJson(`${publicBase}/questions`, studentHeaders);
+    const publicAfterItems = publicAfter.questions ?? publicAfter;
+    assert.equal(
+      publicAfterItems.filter((item) => typeof item.stem === 'string' && item.stem.includes(MARKER)).length,
+      47,
+      'after real per-question admin approval all 47 versions distribute under public rules',
+    );
+  } finally {
+    publicApi.kill();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  record('review-pending-approval', '47 imported versions pending; public-rule process denied before approval; real admin approved each version (reviewer=authenticated admin)');
+  const publishedFixturePaper = await postJson(
+    `${apiUrl}/papers/${ids.paper}/publish`,
+    { scope: 'all_students' },
+    adminHeaders,
+  );
+  assert.equal(publishedFixturePaper.status, 'published', 'fixture paper must be explicitly published by its authenticated trusted creator');
 
   // ---- 4. student strip: no answer, no traps, pre-submission.
   const bank = await getJson(`${apiUrl}/questions`, studentHeaders);
@@ -609,6 +721,72 @@ async function verifyAfterBoot() {
   const badYear = await fetch(`${apiUrl}/coach/real-exam-board?year=abc`, { headers: studentHeaders });
   assert.equal(badYear.status, 400, `invalid year → 400 (got ${badYear.status}: ${await badYear.text().catch(() => '')})`);
   record('guards', 'unauthenticated score-loss + 4 new presentation endpoints → 401; invalid year → 400 (rejection paths)');
+
+  // ---- P0-01: replace an ALREADY APPROVED actual version. The new Question.id
+  // starts pending; the old approved review item stays as history; the new
+  // version only distributes after its own real admin approval. Restart the dev
+  // API to verify the persisted decision is read back after restart.
+  const candidateRows = await prisma.question.findMany({
+    where: { isCurrent: true, stem: { contains: MARKER }, type: 'SINGLE_CHOICE' },
+    orderBy: { examNo: 'asc' },
+  });
+  const replaceCandidate = candidateRows.find((row) => row.id !== qWrongA && row.id !== qWrongB) ?? candidateRows.find((row) => row.id !== qWrongB);
+  assert.ok(replaceCandidate, 'a current approved MCQ is available for the post-approval replace test');
+  const candidateCsvPath = await writeFixtureCsv(
+    'real-exam-post-approval-replace.csv',
+    buildFixtureRows().filter((row) => row.examNo === String(replaceCandidate.examNo)),
+  );
+  const postApprovalReplace = runImporter(candidateCsvPath, [
+    '--replace', '--reviewed-by', REVIEWED_BY, '--uploaded-by', ids.admin, '--rights-confirmed',
+  ]);
+  assert.equal(postApprovalReplace.status, 0, `post-approval --replace failed: ${postApprovalReplace.stderr || postApprovalReplace.stdout}`);
+  const candidateVersions = await prisma.question.findMany({
+    where: { familyId: replaceCandidate.familyId },
+    orderBy: { versionNumber: 'asc' },
+  });
+  const replacedOld = candidateVersions.find((row) => row.id === replaceCandidate.id);
+  const replacedNew = candidateVersions.find((row) => row.isCurrent);
+  assert.ok(replacedOld && replacedNew);
+  assert.equal(replacedOld.isCurrent, false, 'replaced version is historical');
+  assert.notEqual(replacedNew.id, replaceCandidate.id, '--replace creates a new actual Question.id');
+  assert.equal(replacedNew.versionNumber, replacedOld.versionNumber + 1, 'version increments by one');
+  const reviewAfterReplace = await readReviewItems();
+  const replacedOldReview = reviewAfterReplace.find((item) => item.relatedId === replaceCandidate.id);
+  const replacedNewReview = reviewAfterReplace.find((item) => item.relatedId === replacedNew.id);
+  assert.equal(replacedOldReview?.status, 'approved', 'old version historical approval is preserved');
+  assert.equal(replacedOldReview?.reviewerId, ids.admin, 'old approval keeps its real reviewer');
+  assert.ok(replacedOldReview?.reviewedAt, 'old approval keeps its real review time');
+  assert.equal(replacedNewReview?.status, 'pending', 'new version starts pending and never inherits approval');
+  assert.equal(replacedNewReview?.reviewerId, undefined, 'new pending item has no reviewer');
+  assert.equal(replacedNewReview?.reviewedAt, undefined, 'new pending item has no review time');
+
+  await new Promise((resolve) => {
+    activeApi.once('exit', resolve);
+    activeApi.kill();
+  });
+  activeApi = startApi();
+  await waitForHealth(activeApi);
+  const bankAfterReplace = await getJson(`${apiUrl}/questions`, studentHeaders);
+  const bankAfterReplaceItems = bankAfterReplace.questions ?? bankAfterReplace;
+  assert.equal(bankAfterReplaceItems.some((row) => row.id === replaceCandidate.id), false, 'replaced old version is no longer distributed');
+  assert.equal(bankAfterReplaceItems.some((row) => row.id === replacedNew.id), false, 'new pending version is not distributed after restart');
+  const approvedReplacement = await postJson(
+    `${apiUrl}/admin/review-queue/review-question-${replacedNew.id}/approve`,
+    { reviewerId: 'forged-reviewer-id' },
+    adminHeaders,
+  );
+  assert.equal(approvedReplacement.status, 'approved');
+  assert.equal(approvedReplacement.reviewerId, ids.admin, 're-approved replacement records the real authenticated admin');
+  assert.ok(approvedReplacement.reviewedAt && Number.isFinite(Date.parse(approvedReplacement.reviewedAt)), 'replacement review time is a valid server timestamp');
+  const bankAfterReplacementApproval = await getJson(`${apiUrl}/questions`, studentHeaders);
+  const bankAfterReplacementItems = bankAfterReplacementApproval.questions ?? bankAfterReplacementApproval;
+  assert.equal(bankAfterReplacementItems.some((row) => row.id === replacedNew.id), true, 'new version distributes after its own approval');
+  assert.equal(bankAfterReplacementItems.filter((row) => typeof row.stem === 'string' && row.stem.includes(MARKER)).length, 47, 'still exactly 47 current approved fixture versions');
+  const yearPaperAfterReplace = await postJson(`${apiUrl}/exam/papers/prepare`, { paperType: '模拟卷', year: 2026 }, studentHeaders);
+  assert.equal(yearPaperAfterReplace.questions?.length, 47, '47-question annual paper still composes after the approved replacement');
+  assert.equal(yearPaperAfterReplace.questions.some((question) => question.id === replacedNew.id), true, 'the annual paper uses the newly approved replacement version');
+  assert.equal(yearPaperAfterReplace.questions.some((question) => question.id === replaceCandidate.id), false, 'the annual paper no longer uses the historical version');
+  record('replace-pending-reapproval', 'approved version replaced: new Question.id pending, old approval preserved as history, real admin re-approved, 47-question paper uses new version');
 }
 
 async function verifyRejectionPaths() {
@@ -671,7 +849,20 @@ async function runCleanup() {
       await prisma.practiceRecord.deleteMany({ where: { user: { email: { endsWith: `${runId}@integration.test` } } } }).catch(() => {});
       await prisma.wrongQuestionReview.deleteMany({ where: { user: { email: { endsWith: `${runId}@integration.test` } } } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
       await prisma.question.deleteMany({ where: { stem: { contains: MARKER } } }).catch(() => {});
+      const reviewRowForCleanup = await prisma.runtimeState.findUnique({ where: { key: 'questionReviewItems' } }).catch(() => null);
+      if (Array.isArray(reviewRowForCleanup?.value)) {
+        const remainingReviews = reviewRowForCleanup.value.filter((item) => !(
+          item && typeof item.title === 'string' && item.title.includes(MARKER)
+        ));
+        if (remainingReviews.length !== reviewRowForCleanup.value.length) {
+          await prisma.runtimeState.update({
+            where: { key: 'questionReviewItems' },
+            data: { value: remainingReviews },
+          }).catch(() => {});
+        }
+      }
       await prisma.questionFamily.deleteMany({ where: { createdAt: { gte: runStartedAt }, versions: { none: {} } } }).catch(() => {});
       await prisma.questionImportBatch.deleteMany({ where: { source: 'real-exam-authoring', createdAt: { gte: runStartedAt } } }).catch(() => {});
       await prisma.examQuestion.deleteMany({ where: { id: { startsWith: `re-exq-${runId}-` } } }).catch(() => {});

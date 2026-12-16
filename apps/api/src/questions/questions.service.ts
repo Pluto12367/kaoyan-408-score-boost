@@ -134,6 +134,28 @@ export class QuestionsService implements OnModuleInit {
     return cloneReviewItems(items);
   }
 
+  async listReleasedQuestions(filters: {
+    knowledgePointId?: string;
+    subject?: string;
+    chapter?: string;
+  } = {}): Promise<Question[]> {
+    const reviewItems = await this.loadReviewItemsSnapshot();
+    return this.questions.filter((question) =>
+      isQuestionReleasedByEvidence(reviewItems, question.id) && this.matchesFilters(question, filters),
+    );
+  }
+
+  /**
+   * Filters an arbitrary question snapshot (paper/session or a direct DB
+   * projection) against ONE fresh review snapshot. Version identity is the
+   * actual Question.id carried by the snapshot.
+   */
+  async filterReleasedQuestions(questions: Question[]): Promise<Question[]> {
+    if (questions.length === 0) return [];
+    const reviewItems = await this.loadReviewItemsSnapshot();
+    return questions.filter((question) => isQuestionReleasedByEvidence(reviewItems, question.id));
+  }
+
   async findQuestionById(questionId: string): Promise<Question | null> {
     const reviewItems = await this.loadReviewItemsSnapshot();
     if (!isQuestionReleasedByEvidence(reviewItems, questionId)) return null;
@@ -144,7 +166,58 @@ export class QuestionsService implements OnModuleInit {
       where: { id: questionId },
       include: { knowledgePoints: true },
     });
+    // Exact-id lookup keeps the existing historical-snapshot/legacy-session
+    // behaviour: an old approved actual version is still addressable by its own
+    // id, while a NEW version never inherits that approval.
     return row ? toSharedQuestion(row) : null;
+  }
+
+  async findReleasedQuestionsByIds(questionIds: string[]): Promise<Array<Question | null>> {
+    const reviewItems = await this.loadReviewItemsSnapshot();
+    const uniqueIds = [...new Set(questionIds)];
+    const memoryById = new Map(this.questions.map((question) => [question.id, question]));
+    const missingIds = uniqueIds.filter((id) =>
+      isQuestionReleasedByEvidence(reviewItems, id) && !memoryById.has(id),
+    );
+    const dbById = new Map<string, Question>();
+    if (missingIds.length > 0 && this.persistenceEnabled) {
+      const rows = await this.prisma.question.findMany({
+        where: { id: { in: missingIds } },
+        include: { knowledgePoints: true },
+      });
+      for (const row of rows) dbById.set(row.id, toSharedQuestion(row));
+    }
+    return questionIds.map((id) => {
+      if (!isQuestionReleasedByEvidence(reviewItems, id)) return null;
+      return memoryById.get(id) ?? dbById.get(id) ?? null;
+    });
+  }
+
+  /**
+   * P0-01 A-01: resolve questions for a NEW independent practice session.
+   * Unlike the historical snapshot/exact-id helper above, the target must be a
+   * currently active actual version in PostgreSQL. With persistence enabled
+   * the database is authoritative here: this instance's memory catalog may
+   * still hold a version another process has already replaced.
+   */
+  async findCurrentReleasedQuestionsByIds(questionIds: string[]): Promise<Array<Question | null>> {
+    const reviewItems = await this.loadReviewItemsSnapshot();
+    const uniqueIds = [...new Set(questionIds)];
+    let currentById: Map<string, Question>;
+    if (this.persistenceEnabled) {
+      const rows = await this.prisma.question.findMany({
+        where: { id: { in: uniqueIds }, isCurrent: true },
+        include: { knowledgePoints: true },
+      });
+      currentById = new Map(
+        rows.filter((row) => row.isCurrent).map((row) => [row.id, toSharedQuestion(row)]),
+      );
+    } else {
+      currentById = new Map(this.questions.map((question) => [question.id, question]));
+    }
+    return questionIds.map((id) =>
+      isQuestionReleasedByEvidence(reviewItems, id) ? currentById.get(id) ?? null : null,
+    );
   }
 
   async createQuestion(input: CreateQuestionDto) {

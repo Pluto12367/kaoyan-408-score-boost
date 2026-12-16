@@ -140,17 +140,32 @@ async function seedBeforeBoot() {
   await seed(ids.m2, 'MEDIUM');
 
   // Papers hydrate at boot: one 模拟卷 mixing the 大题 with one objective item
-  // (the proven conservation shape from the question-scoring suite).
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: '大题链验收卷', paperType: '模拟卷', questionCount: 2,
-      knowledgePointIds: [ids.point],
-      questions: [
-        { id: ids.big, stem: '大题链夹具 big', type: '综合题', options: ['作答区'], answer: '', analysis: '参考解析。' },
-        { id: ids.m1, stem: '大题链夹具 m1', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-      ],
-      estimatedMinutes: 15, createdBy: ids.admin,
-    },
+  // (the proven conservation shape from the question-scoring suite). The
+  // trusted draft is created atomically with the fixture paper, then published
+  // through the real admin endpoint after boot.
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: '大题链验收卷', paperType: '模拟卷', questionCount: 2,
+        knowledgePointIds: [ids.point],
+        questions: [
+          { id: ids.big, stem: '大题链夹具 big', type: '综合题', options: ['作答区'], answer: '', analysis: '参考解析。' },
+          { id: ids.m1, stem: '大题链夹具 m1', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+        ],
+        estimatedMinutes: 15, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -394,6 +409,7 @@ async function runCleanup() {
       await prisma.invitationCode.deleteMany({ where: { createdBy: { id: ids.admin } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
       await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
       await prisma.questionFamily.deleteMany({ where: { id: { startsWith: 'lqc-fam-' } } }).catch(() => {});
@@ -415,6 +431,11 @@ async function runCleanup() {
     await seedBeforeBoot();
     activeApi = startApi();
     await waitForHealth(activeApi);
+    const adminToken = (await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }))?.accessToken;
+    assert.ok(adminToken, 'fixture admin login must succeed');
+    const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, { authorization: `Bearer ${adminToken}` });
+    assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+    record('publication', 'fixture paper published through real admin endpoint (scope=all_students)');
     await runJourney();
     console.log(`\nLARGE-QUESTION TRAINING-CHAIN HARNESS PASSED (${steps.length} stages, ${pending.length} PENDING)`);
     for (const item of pending) console.log(`  ⏸ ${item}`);

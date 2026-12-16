@@ -109,18 +109,33 @@ async function seedBeforeBoot() {
     await prisma.questionKnowledgePoint.create({ data: { questionId: id, knowledgePointId: ids.point } });
   }
   // Day 7 paper: three priced questions (wrong/wrong/correct) so the real
-  // ScoreLoss derivation has evidence. Papers hydrate at boot.
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: '闭环 Day7 试卷', paperType: '模拟卷', questionCount: 3,
-      knowledgePointIds: [ids.point],
-      questions: [
-        { id: qA, stem: '闭环夹具 A', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-        { id: qC, stem: '闭环夹具 C', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-        { id: qD, stem: '闭环夹具 D', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-      ],
-      estimatedMinutes: 15, createdBy: ids.admin,
-    },
+  // ScoreLoss derivation has evidence. Pending publications are created as a
+  // trusted draft in the same transaction, then explicitly published through
+  // the real admin endpoint after boot.
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: '闭环 Day7 试卷', paperType: '模拟卷', questionCount: 3,
+        knowledgePointIds: [ids.point],
+        questions: [
+          { id: qA, stem: '闭环夹具 A', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+          { id: qC, stem: '闭环夹具 C', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+          { id: qD, stem: '闭环夹具 D', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+        ],
+        estimatedMinutes: 15, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -423,6 +438,7 @@ async function runCleanup() {
       await prisma.invitationCode.deleteMany({ where: { createdBy: { id: ids.admin } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
       await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
       await prisma.knowledgePoint.deleteMany({ where: { id: ids.point } }).catch(() => {});
@@ -444,6 +460,11 @@ async function runCleanup() {
     await seedBeforeBoot();
     activeApi = startApi();
     await waitForHealth(activeApi);
+    const adminToken = (await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }))?.accessToken;
+    assert.ok(adminToken, 'fixture admin login must succeed');
+    const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, { authorization: `Bearer ${adminToken}` });
+    assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+    record('publication', 'Day7 fixture paper published through real admin endpoint (scope=all_students)');
     await runJourney();
     console.log(`\nCLEAN-ACCOUNT CLOSED-LOOP HARNESS PASSED (${steps.length} stages, ${pending.length} PENDING)`);
     for (const item of pending) console.log(`  ⏸ ${item}`);

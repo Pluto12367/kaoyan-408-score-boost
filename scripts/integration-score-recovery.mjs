@@ -91,16 +91,29 @@ async function seedBeforeBoot() {
     await prisma.question.create({ data: question(id, overrides) });
     await prisma.questionKnowledgePoint.create({ data: { questionId: id, knowledgePointId: ids.point } });
   }
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: 'P9 恢复卷', paperType: '模拟卷', questionCount: 5,
-      knowledgePointIds: [ids.point],
-      questions: [qA, qB, qC, qD, qE].map((id, index) => ({
-        id, stem: `P9 fixture ${id}`, type: '单选题', options: ['A', 'B', 'C', 'D'],
-        answer: index === 3 ? 'B' : 'A', analysis: 'x',
-      })),
-      estimatedMinutes: 15, createdBy: ids.admin,
-    },
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: 'P9 恢复卷', paperType: '模拟卷', questionCount: 5,
+        knowledgePointIds: [ids.point],
+        questions: [qA, qB, qC, qD, qE].map((id, index) => ({
+          id, stem: `P9 fixture ${id}`, type: '单选题', options: ['A', 'B', 'C', 'D'],
+          answer: index === 3 ? 'B' : 'A', analysis: 'x',
+        })),
+        estimatedMinutes: 15, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -165,6 +178,11 @@ async function runJourney() {
   await prisma.user.update({ where: { id: studentId }, data: { trialStatus: 'ACTIVE', accountStatus: 'ACTIVE' } });
   studentHeaders = { authorization: `Bearer ${(await postJson(`${apiUrl}/auth/login`, { email, password })).accessToken}` };
   record('seed', `student=${studentId}; bank = qA/qB/qC/qE priced(2) + qD unpriced, one paper`);
+  const adminHeaders = { authorization: `Bearer ${(await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password })).accessToken}` };
+  assert.ok(adminHeaders.authorization, 'fixture admin login must succeed');
+  const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, adminHeaders);
+  assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+  record('publication', 'fixture paper published through real admin endpoint (scope=all_students)');
 
   // Real loss derivation: paper with qA/qB/qD/qE wrong, qC correct.
   const submission = await postJson(`${apiUrl}/papers/${ids.paper}/submit`, {
@@ -253,6 +271,7 @@ async function runCleanup() {
       await prisma.invitationCode.deleteMany({ where: { createdBy: { id: ids.admin } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
       await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
       await prisma.knowledgePoint.deleteMany({ where: { id: ids.point } }).catch(() => {});

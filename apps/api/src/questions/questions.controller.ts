@@ -20,8 +20,8 @@ export class QuestionsController {
   // and option traps); kept @Public() to preserve smoke-migration unauthenticated checks.
   @Get()
   @Public()
-  listQuestions(@Query('knowledgePointId') knowledgePointId?: string, @Query('subject') subject?: string, @Query('chapter') chapter?: string) {
-    return toStudentQuestions(this.questionsService.listQuestions({
+  async listQuestions(@Query('knowledgePointId') knowledgePointId?: string, @Query('subject') subject?: string, @Query('chapter') chapter?: string) {
+    return toStudentQuestions(await this.questionsService.listReleasedQuestions({
       knowledgePointId,
       subject,
       chapter,
@@ -96,6 +96,6 @@ export class TeacherQuestionsController {
       knowledgePointId,
       subject,
       chapter,
-    });
+    }, true);
   }
 }

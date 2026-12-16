@@ -103,18 +103,31 @@ async function seedBeforeBoot() {
     await prisma.questionKnowledgePoint.create({ data: { questionId: id, knowledgePointId: ids.pointOs } });
   }
 
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: 'A2 诊断集成卷', paperType: '模拟卷', questionCount: 4,
-      knowledgePointIds: [ids.pointOs],
-      questions: [
-        { id: qPriced, stem: 'A2 定价题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-        { id: qUnpriced, stem: 'A2 未定价题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'B', analysis: 'x' },
-        { id: qComprehensive, stem: 'A2 大题（自评）', type: '综合题', options: ['作答区', '作答区'], answer: '', analysis: '逐步更新。' },
-        { id: qCorrect, stem: 'A2 答对题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-      ],
-      estimatedMinutes: 20, createdBy: ids.admin,
-    },
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: 'A2 诊断集成卷', paperType: '模拟卷', questionCount: 4,
+        knowledgePointIds: [ids.pointOs],
+        questions: [
+          { id: qPriced, stem: 'A2 定价题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+          { id: qUnpriced, stem: 'A2 未定价题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'B', analysis: 'x' },
+          { id: qComprehensive, stem: 'A2 大题（自评）', type: '综合题', options: ['作答区', '作答区'], answer: '', analysis: '逐步更新。' },
+          { id: qCorrect, stem: 'A2 答对题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+        ],
+        estimatedMinutes: 20, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -197,12 +210,34 @@ async function verifyAfterBoot() {
   const studentHeaders = { authorization: `Bearer ${await postJson(`${apiUrl}/auth/login`, { email: `ed-student-${runId}@integration.test`, password }).then((r) => r.accessToken)}` };
   const adminHeaders = { authorization: `Bearer ${await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }).then((r) => r.accessToken)}` };
   record('seed', `accounts ready (student=${student})`);
+  const seededPricedId = qPriced;
+  const seededComprehensiveId = qComprehensive;
 
   // Price two questions through the REAL PATCH path (qUnpriced stays NULL).
   await patchJson(`${apiUrl}/questions/${qPriced}`, { questionSubtype: 'OS_PV', maxScore: 2 }, adminHeaders);
   qPriced = (await prisma.question.findFirst({ where: { familyId: `ed-fam-${qPriced}` }, orderBy: { versionNumber: 'desc' }, select: { id: true } })).id;
+  const approvedPriced = await postJson(`${apiUrl}/admin/review-queue/review-question-${qPriced}/approve`, {}, adminHeaders);
+  assert.equal(approvedPriced.status, 'approved', 'new priced version must be explicitly approved before distribution');
   await patchJson(`${apiUrl}/questions/${qComprehensive}`, { questionSubtype: 'ALGORITHM', maxScore: 10 }, adminHeaders);
   qComprehensive = (await prisma.question.findFirst({ where: { familyId: `ed-fam-${qComprehensive}` }, orderBy: { versionNumber: 'desc' }, select: { id: true } })).id;
+  const approvedComprehensive = await postJson(`${apiUrl}/admin/review-queue/review-question-${qComprehensive}/approve`, {}, adminHeaders);
+  assert.equal(approvedComprehensive.status, 'approved', 'new comprehensive version must be explicitly approved before distribution');
+  // Keep the fixture paper snapshot consistent with the newly approved current
+  // versions before publishing it through the real admin endpoint.
+  const fixturePaper = await prisma.paper.findUniqueOrThrow({ where: { id: ids.paper }, select: { questions: true } });
+  const rawQuestions = Array.isArray(fixturePaper.questions) ? fixturePaper.questions : [];
+  const syncedQuestions = rawQuestions.map((question) => {
+    if (!question || typeof question !== 'object') return question;
+    if (question.id === seededPricedId) return { ...question, id: qPriced };
+    if (question.id === seededComprehensiveId) return { ...question, id: qComprehensive };
+    return question;
+  });
+  assert.equal(syncedQuestions.filter((question, index) => question?.id !== rawQuestions[index]?.id).length, 2,
+    'fixture paper snapshot must replace both PATCHed old ids with their current ids');
+  await prisma.paper.update({ where: { id: ids.paper }, data: { questions: syncedQuestions } });
+  const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, adminHeaders);
+  assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+  record('publication', 'fixture paper snapshot synced to current versions and published via real admin endpoint');
   record('price', 'qPriced → OS_PV/2, qComprehensive → ALGORITHM/10 via PATCH; qUnpriced stays NULL');
 
   // A CREATE-path question priced too (proves both write entrances).
@@ -314,6 +349,7 @@ async function runCleanup() {
         await prisma.question.deleteMany({ where: { family: { id: { startsWith: 'ed-fam-' } } } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: ids.createdQuestion } }).catch(() => {});
+        await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
         await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
         await prisma.knowledgePoint.deleteMany({ where: { id: ids.pointOs } }).catch(() => {});
         await prisma.knowledgeNode.deleteMany({ where: { id: ids.nodeOs } }).catch(() => {});

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, OnModuleInit, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, OnModuleInit, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   accumulateTaskProgress,
@@ -68,7 +68,14 @@ import type { RecommendationItem } from '@kaoyan408/shared';
 import { RecommendationService } from './recommendation.service';
 import { buildCanonicalPracticeSetIdentity, buildPracticeSetCopy } from './practice-set-recommendation.adapter';
 import { buildReviewResourcesDto, resolveReviewPointAccuracyRate } from './review-resources-recommendation.adapter';
-import { PaperRepository } from './paper.repository';
+import {
+  isTrustedPaperCreatorRole,
+  PAPER_PUBLICATION_SCOPE,
+  parsePaperPublicationRecord,
+  PaperRepository,
+  type PaperPublicationRecord,
+  type TrustedPaperCreator,
+} from './paper.repository';
 import { SystemConfigRepository } from './system-config.repository';
 import { ReviewScheduleRepository, scheduleKey, type ReviewAttemptState } from './review-schedule.repository';
 import { ExamReviewPlanRepository, type ExamReviewPlanState } from './exam-review-plan.repository';
@@ -285,6 +292,181 @@ export class StudyService implements OnModuleInit {
 
   private get questions(): Question[] {
     return this.questionsService.listQuestions();
+  }
+
+  /** Fresh review-authoritative catalog for new student distribution paths. */
+  private async releaseAuthorizedQuestions(): Promise<Question[]> {
+    const service = this.questionsService as QuestionsService & {
+      listReleasedQuestions?: () => Promise<Question[]>;
+    };
+    return typeof service.listReleasedQuestions === 'function'
+      ? service.listReleasedQuestions()
+      : this.questions;
+  }
+
+  /** Filter an existing snapshot (paper/session) against fresh review evidence. */
+  private async filterReleasedSnapshot(questions: Question[]): Promise<Question[]> {
+    const service = this.questionsService as QuestionsService & {
+      filterReleasedQuestions?: (items: Question[]) => Promise<Question[]>;
+    };
+    return typeof service.filterReleasedQuestions === 'function'
+      ? service.filterReleasedQuestions(questions)
+      : questions;
+  }
+
+  private async findReleaseAuthorizedQuestionsByIds(questionIds: string[]): Promise<Array<Question | null>> {
+    const service = this.questionsService as QuestionsService & {
+      findCurrentReleasedQuestionsByIds?: (ids: string[]) => Promise<Array<Question | null>>;
+      findReleasedQuestionsByIds?: (ids: string[]) => Promise<Array<Question | null>>;
+    };
+    if (typeof service.findCurrentReleasedQuestionsByIds === 'function') {
+      return service.findCurrentReleasedQuestionsByIds(questionIds);
+    }
+    if (typeof service.findReleasedQuestionsByIds === 'function') {
+      return service.findReleasedQuestionsByIds(questionIds);
+    }
+    return Promise.all(questionIds.map((questionId) => this.questionsService.findQuestionById(questionId)));
+  }
+
+  // -------------------------------------------------------------------------
+  // P0-02 Batch C — trusted paper creation / publication / access helpers.
+  // Publication facts live only in PostgreSQL RuntimeState rows
+  // (paper-publication:v1:<paperId>); the local map below is a memory-mode
+  // fallback for direct unit harnesses and never substitutes for PostgreSQL.
+  // -------------------------------------------------------------------------
+  private readonly localPaperPublications = new Map<string, unknown>();
+
+  private normalizePaperActor(actor: PaperActor | undefined, fallbackId?: string): { id: string; role: string } {
+    return {
+      id: (actor?.id ?? fallbackId ?? '').trim(),
+      role: (actor?.role ?? 'student').trim() || 'student',
+    };
+  }
+
+  private async refreshPapersFromRepository(): Promise<void> {
+    const repo = this.paperRepository as PaperRepository & { loadAll?: () => Promise<GeneratedPaper[]> };
+    if (repo?.enabled === true && typeof repo.loadAll === 'function') {
+      const persisted = await repo.loadAll();
+      if (Array.isArray(persisted)) this.papers.splice(0, this.papers.length, ...persisted);
+    }
+  }
+
+  private async findPaperById(paperId: string): Promise<GeneratedPaper | null> {
+    if (!paperId) return null;
+    const repo = this.paperRepository as PaperRepository & {
+      loadById?: (id: string) => Promise<GeneratedPaper | null>;
+    };
+    if (repo?.enabled === true && typeof repo.loadById === 'function') {
+      const persisted = await repo.loadById(paperId);
+      if (!persisted) return null;
+      const index = this.papers.findIndex((paper) => paper.id === persisted.id);
+      if (index >= 0) this.papers[index] = persisted;
+      else this.papers.push(persisted);
+      return persisted;
+    }
+    return this.papers.find((paper) => paper.id === paperId) ?? null;
+  }
+
+  private async loadPaperPublication(paperId: string): Promise<unknown> {
+    const repo = this.paperRepository as PaperRepository & { loadPublication?: (id: string) => Promise<unknown> };
+    if (typeof repo?.loadPublication === 'function') return repo.loadPublication(paperId);
+    return this.localPaperPublications.get(paperId) ?? null;
+  }
+
+  private async loadPaperPublications(paperIds: string[]): Promise<Map<string, unknown>> {
+    const repo = this.paperRepository as PaperRepository & {
+      loadPublications?: (ids: string[]) => Promise<Map<string, unknown>>;
+    };
+    if (typeof repo?.loadPublications === 'function') return repo.loadPublications(paperIds);
+    const values = new Map<string, unknown>();
+    for (const paperId of paperIds) {
+      const value = await this.loadPaperPublication(paperId);
+      if (value !== null && value !== undefined) values.set(paperId, value);
+    }
+    return values;
+  }
+
+  private async mutatePaperPublicationState<T>(
+    paperId: string,
+    operation: (
+      current: unknown,
+      nowIso: string,
+    ) => Promise<{ result: T; write: boolean; value?: unknown }> | { result: T; write: boolean; value?: unknown },
+  ): Promise<T> {
+    const repo = this.paperRepository as PaperRepository & {
+      withPaperPublicationState?: <R>(
+        id: string,
+        op: (current: unknown, nowIso: string) => Promise<{ result: R; write: boolean; value?: unknown }> | { result: R; write: boolean; value?: unknown },
+      ) => Promise<R>;
+    };
+    if (typeof repo?.withPaperPublicationState === 'function') {
+      return repo.withPaperPublicationState(paperId, operation);
+    }
+    const outcome = await operation(this.localPaperPublications.get(paperId) ?? null, new Date().toISOString());
+    if (outcome.write) {
+      if (outcome.value === undefined) throw new Error('paper publication state write requires a value');
+      this.localPaperPublications.set(paperId, outcome.value);
+    }
+    return outcome.result;
+  }
+
+  private async runWithPaperPublicationLock<T>(paperId: string | undefined, operation: () => Promise<T>): Promise<T> {
+    const repo = this.paperRepository as PaperRepository & {
+      withPaperPublicationLock?: <R>(id: string, op: () => Promise<R>) => Promise<R>;
+    };
+    if (paperId && typeof repo?.withPaperPublicationLock === 'function') {
+      return repo.withPaperPublicationLock(paperId, operation);
+    }
+    return operation();
+  }
+
+  private publicationRecordForPaper(paper: GeneratedPaper, raw: unknown): PaperPublicationRecord | null {
+    const record = parsePaperPublicationRecord(raw);
+    if (!record || record.paperId !== paper.id || record.creatorId !== paper.createdBy) return null;
+    return record;
+  }
+
+  private canAccessPaper(paper: GeneratedPaper, actor: { id: string; role: string }, record: PaperPublicationRecord | null): boolean {
+    if (!actor.id) return false;
+    if (paper.createdBy && paper.createdBy === actor.id) return true;
+    if (actor.role !== 'student') return false;
+    return Boolean(record && record.status === 'published' && record.scope === PAPER_PUBLICATION_SCOPE);
+  }
+
+  private async assertPaperAccess(paper: GeneratedPaper, actor: { id: string; role: string }): Promise<PaperPublicationRecord | null> {
+    if (actor.id && paper.createdBy === actor.id) return null;
+    const raw = await this.loadPaperPublication(paper.id);
+    const record = this.publicationRecordForPaper(paper, raw);
+    if (!this.canAccessPaper(paper, actor, record)) {
+      throw new NotFoundException(`Paper ${paper.id} was not found`);
+    }
+    return record;
+  }
+
+  private isPaperQuestionSetComplete(paper: GeneratedPaper): boolean {
+    const questions = Array.isArray(paper.questions) ? paper.questions : [];
+    const ids = questions.map((question) => question.id);
+    return questions.length > 0
+      && questions.length === paper.questionCount
+      && new Set(ids).size === ids.length
+      && ids.every((id) => typeof id === 'string' && id.length > 0);
+  }
+
+  private async assertQuestionsCurrentlyReleased(ids: string[]): Promise<void> {
+    const service = this.questionsService as QuestionsService & {
+      findCurrentReleasedQuestionsByIds?: (questionIds: string[]) => Promise<Array<Question | null>>;
+    };
+    let resolved: Array<Question | null>;
+    if (typeof service.findCurrentReleasedQuestionsByIds === 'function') {
+      resolved = await service.findCurrentReleasedQuestionsByIds(ids);
+    } else {
+      const filtered = await this.filterReleasedSnapshot(ids.map((id) => ({ id } as Question)));
+      const allowed = new Set(filtered.map((question) => question.id));
+      resolved = ids.map((id) => (allowed.has(id) ? ({ id } as Question) : null));
+    }
+    if (resolved.length !== ids.length || resolved.some((question) => !question)) {
+      throw new BadRequestException('Paper contains unreleased or non-current questions');
+    }
   }
 
   private readonly records: PracticeRecord[] = [
@@ -1889,10 +2071,114 @@ export class StudyService implements OnModuleInit {
     };
   }
 
-  listPapers(forStudent = false) {
-    return forStudent
-      ? this.papers.map((paper) => ({ ...paper, questions: toStudentQuestions(paper.questions) }))
-      : this.papers;
+  async listPapers(actorOrForStudent?: PaperActor | boolean) {
+    if (typeof actorOrForStudent !== 'object' || actorOrForStudent === null) {
+      // Legacy internal management calls (`false`/undefined) keep the previous
+      // raw shape; `true` without an authenticated actor fails closed.
+      if (actorOrForStudent === true) return [];
+      return this.papers;
+    }
+    const actor = this.normalizePaperActor(actorOrForStudent);
+    if (!actor.id) return [];
+    await this.refreshPapersFromRepository();
+    if (actor.role !== 'student') {
+      // Teachers/admins can manage only their own created papers here; the
+      // explicit admin emergency revoke endpoint is the only cross-owner gate.
+      return this.papers.filter((paper) => paper.createdBy === actor.id);
+    }
+    const rawPublications = await this.loadPaperPublications(this.papers.map((paper) => paper.id));
+    const accessiblePapers = this.papers.filter((paper) => {
+      if (paper.createdBy === actor.id) return true;
+      const record = this.publicationRecordForPaper(paper, rawPublications.get(paper.id));
+      return this.canAccessPaper(paper, actor, record);
+    });
+    // A student paper-list snapshot is still content distribution: filter it
+    // against ONE fresh review snapshot before redacting answers/traps.
+    const allQuestions = accessiblePapers.flatMap((paper) => paper.questions);
+    const allowedIds = new Set((await this.filterReleasedSnapshot(allQuestions)).map((question) => question.id));
+    return accessiblePapers.map((paper) => ({
+      ...paper,
+      questions: toStudentQuestions(paper.questions.filter((question) => allowedIds.has(question.id))),
+    }));
+  }
+
+  async publishPaper(
+    paperId: string,
+    actorInput: PaperActor | undefined,
+    input: { scope?: unknown } = {},
+  ): Promise<PaperPublicationRecord> {
+    const actor = this.normalizePaperActor(actorInput);
+    if (!actor.id || !isTrustedPaperCreatorRole(actor.role)) {
+      throw new ForbiddenException('Only teachers and administrators can publish papers');
+    }
+    if (!paperId) throw new NotFoundException('Paper was not found');
+    return this.mutatePaperPublicationState(paperId, async (current, nowIso) => {
+      const paper = await this.findPaperById(paperId);
+      if (!paper) throw new NotFoundException(`Paper ${paperId} was not found`);
+      const record = this.publicationRecordForPaper(paper, current);
+      if (!record || record.creatorId !== actor.id || record.creatorRole !== actor.role) {
+        throw new NotFoundException(`Paper ${paperId} was not found`);
+      }
+      if (input?.scope !== PAPER_PUBLICATION_SCOPE) {
+        throw new BadRequestException('scope must explicitly be all_students');
+      }
+      if (record.status === 'revoked') {
+        throw new ConflictException('Paper publication has been revoked and cannot be published again');
+      }
+      if (record.status === 'published') {
+        // Safe idempotent retry: never rewrite publisher/time/scope evidence.
+        return { result: record, write: false };
+      }
+      if (!this.isPaperQuestionSetComplete(paper)) {
+        throw new BadRequestException('Paper question set is incomplete');
+      }
+      await this.assertQuestionsCurrentlyReleased(paper.questions.map((question) => question.id));
+      const published: PaperPublicationRecord = {
+        ...record,
+        status: 'published',
+        publisherId: actor.id,
+        publishedAt: nowIso,
+        scope: PAPER_PUBLICATION_SCOPE,
+        revokedBy: null,
+        revokedAt: null,
+        revision: record.revision + 1,
+      };
+      return { result: published, write: true, value: published };
+    });
+  }
+
+  async unpublishPaper(paperId: string, actorInput: PaperActor | undefined): Promise<PaperPublicationRecord> {
+    const actor = this.normalizePaperActor(actorInput);
+    if (!actor.id || !isTrustedPaperCreatorRole(actor.role)) {
+      throw new ForbiddenException('Only teachers and administrators can revoke paper publication');
+    }
+    if (!paperId) throw new NotFoundException('Paper was not found');
+    return this.mutatePaperPublicationState(paperId, async (current, nowIso) => {
+      const paper = await this.findPaperById(paperId);
+      if (!paper) throw new NotFoundException(`Paper ${paperId} was not found`);
+      const record = this.publicationRecordForPaper(paper, current);
+      if (!record) throw new NotFoundException(`Paper ${paperId} was not found`);
+      const isOwnerPublisher = record.creatorId === actor.id && record.creatorRole === actor.role;
+      const isEmergencyAdmin = actor.role === 'admin';
+      if (!isOwnerPublisher && !isEmergencyAdmin) {
+        throw new NotFoundException(`Paper ${paperId} was not found`);
+      }
+      if (record.status === 'draft') {
+        throw new ConflictException('Paper is not published');
+      }
+      if (record.status === 'revoked') {
+        // Idempotent retry: the first revoker and revocation time are immutable.
+        return { result: record, write: false };
+      }
+      const revoked: PaperPublicationRecord = {
+        ...record,
+        status: 'revoked',
+        revokedBy: actor.id,
+        revokedAt: nowIso,
+        revision: record.revision + 1,
+      };
+      return { result: revoked, write: true, value: revoked };
+    });
   }
 
   getAssessmentHistory(userId = this.student.id) {
@@ -1948,34 +2234,49 @@ export class StudyService implements OnModuleInit {
     knowledgePointIds?: string[];
     questionCount?: number;
     createdBy?: string;
-  }) {
-    const questionCount = clampNumber(input.questionCount ?? 6, 1, 50);
+  }, actor?: PaperActor) {
+    const requestedQuestionCount = input.questionCount ?? 6;
+    if (!Number.isInteger(requestedQuestionCount) || requestedQuestionCount < 1 || requestedQuestionCount > 50) {
+      throw new BadRequestException('题目数量必须是 1 至 50 之间的整数');
+    }
+    const questionCount = requestedQuestionCount;
     const requestedPointIds = new Set(input.knowledgePointIds ?? []);
-    const selectedQuestions = this.questions
+    const availableQuestions = await this.releaseAuthorizedQuestions();
+    const matchedQuestions = availableQuestions
       .filter((question) => {
         if (requestedPointIds.size === 0) return true;
         return question.knowledgePointIds.some((id) => requestedPointIds.has(id));
-      })
-      .slice(0, questionCount);
+      });
+    // A question is never counted twice toward the requested inventory.
+    const uniqueQuestions = [...new Map(matchedQuestions.map((question) => [question.id, question])).values()];
+    const selectedQuestions = uniqueQuestions.slice(0, questionCount);
 
-    if (selectedQuestions.length === 0) {
-      throw new BadRequestException('No questions matched the paper generation criteria');
+    if (selectedQuestions.length !== questionCount) {
+      throw new BadRequestException(
+        `题库库存不足：符合当前筛选条件的已发布题目仅 ${uniqueQuestions.length} 道，无法生成 ${questionCount} 道试卷`,
+      );
     }
 
+    const normalizedActor = actor ? this.normalizePaperActor(actor) : null;
+    const trustedCreator: TrustedPaperCreator | null = normalizedActor
+      && normalizedActor.id
+      && isTrustedPaperCreatorRole(normalizedActor.role)
+      ? { id: normalizedActor.id, role: normalizedActor.role }
+      : null;
     const paper: GeneratedPaper = {
-      id: `paper-${Date.now()}`,
+      id: `paper-${randomUUID()}`,
       title: input.title?.trim() || `${input.paperType ?? '阶段卷'}-${todayKey()}`,
       paperType: input.paperType ?? '阶段卷',
       questionCount: selectedQuestions.length,
       knowledgePointIds: [...new Set(selectedQuestions.flatMap((question) => question.knowledgePointIds))],
       questions: selectedQuestions,
       estimatedMinutes: Math.max(10, Math.round(selectedQuestions.reduce((sum, question) => sum + question.expectedTimeSec, 0) / 60)),
-      createdBy: input.createdBy ?? 'teacher-001',
+      createdBy: normalizedActor?.id || 'local-user',
       createdAt: new Date().toISOString(),
     };
 
+    await this.paperRepository.save(paper, trustedCreator);
     this.papers.push(paper);
-    await this.paperRepository.save(paper);
     return paper;
   }
 
@@ -1985,13 +2286,14 @@ export class StudyService implements OnModuleInit {
     questionCount?: number;
     /** V14-R4-B (D-R4-3): 真题套卷年份。additive 可选——缺省时走既有路径逐字节不变。 */
     year?: number;
-  }) {
+  }, actor?: PaperActor) {
+    const effectiveActor = this.normalizePaperActor(actor, userId);
     // V14-R4-B: year provided → compose the full real-exam paper for that year
     // (40 选择 + 7 综合 straight from the imported bank, examNo order).
     const yearRequest = resolveYearPaperRequest(input);
     if (yearRequest !== null) {
       if ('error' in yearRequest) throw new BadRequestException(yearRequest.error);
-      return this.prepareRealExamPaper(userId, yearRequest.year);
+      return this.prepareRealExamPaper(userId, yearRequest.year, effectiveActor);
     }
     const paperType = input.paperType ?? '模拟卷';
     if (paperType !== '模拟卷' && paperType !== '专项卷') {
@@ -2018,8 +2320,7 @@ export class StudyService implements OnModuleInit {
       paperType,
       knowledgePointIds,
       questionCount,
-      createdBy: userId,
-    });
+    }, effectiveActor);
     return {
       ...paper,
       questions: toStudentQuestions(paper.questions),
@@ -2033,7 +2334,7 @@ export class StudyService implements OnModuleInit {
    * score semantics (D-R4-3): in-app grading stays accuracy 口径, the 150-point
    * structure lives in the priced maxScores of the snapshot.
    */
-  private async prepareRealExamPaper(userId: string, year: number) {
+  private async prepareRealExamPaper(userId: string, year: number, actor?: PaperActor) {
     if (!this.prisma) {
       throw new BadRequestException('真题套卷需要连接数据库后使用（演示模式无真题内容）');
     }
@@ -2045,25 +2346,56 @@ export class StudyService implements OnModuleInit {
     if (rows.length === 0) {
       throw new BadRequestException(`${year} 年真题尚未收录，收录后将在此提供`);
     }
+    if (rows.length !== 47) {
+      throw new BadRequestException(
+        `${year} 年真题库存不完整：年度整卷需要精确 47 道有效题目，当前 ${rows.length} 道`,
+      );
+    }
+    if (!rows.every((row, index) => row.examNo === index + 1)) {
+      throw new BadRequestException(
+        `${year} 年真题题号不完整或重复：必须唯一覆盖 1 至 47 并按题号排序`,
+      );
+    }
+    for (const [index, row] of rows.entries()) {
+      const expectedType = index < 40 ? 'SINGLE_CHOICE' : 'COMPREHENSIVE';
+      if (row.type !== expectedType) {
+        throw new BadRequestException(
+          `${year} 年真题第 ${row.examNo} 题题型不符合年度整卷契约（前 40 题选择题，后 7 题综合题）`,
+        );
+      }
+    }
     const questions: Question[] = rows.map((row) => ({
       ...toSharedQuestion(row),
       questionSubtype: row.questionSubtype ?? undefined,
       maxScore: row.maxScore ?? undefined,
       examNo: row.examNo ?? undefined,
     }));
+    // Annual real-exam composition is student distribution too: every one of
+    // the 47 actual versions needs its own release approval. Never bypass by
+    // using the raw isCurrent rows.
+    const releasedQuestions = await this.filterReleasedSnapshot(questions);
+    if (releasedQuestions.length !== questions.length) {
+      throw new BadRequestException(`${year} 年真题包含未通过审核的题目，不能生成正式整卷`);
+    }
+    const ownerId = actor?.id || userId;
+    const creator: TrustedPaperCreator | null = actor
+      && actor.id === ownerId
+      && isTrustedPaperCreatorRole(actor.role)
+      ? { id: actor.id, role: actor.role }
+      : null;
     const paper: GeneratedPaper = {
-      id: `paper-${Date.now()}`,
+      id: `paper-${randomUUID()}`,
       title: `${year} 年 408 真题`,
       paperType: '模拟卷',
       questionCount: questions.length,
       knowledgePointIds: [...new Set(questions.flatMap((question) => question.knowledgePointIds))],
-      questions,
+      questions: releasedQuestions,
       estimatedMinutes: Math.max(10, Math.round(questions.reduce((sum, question) => sum + question.expectedTimeSec, 0) / 60)),
-      createdBy: userId,
+      createdBy: ownerId,
       createdAt: new Date().toISOString(),
     };
+    await this.paperRepository.save(paper, creator);
     this.papers.push(paper);
-    await this.paperRepository.save(paper);
     return {
       ...paper,
       questions: toStudentQuestions(paper.questions),
@@ -2072,6 +2404,7 @@ export class StudyService implements OnModuleInit {
 
   async submitPaper(paperId: string, input: {
     userId?: string;
+    actor?: PaperActor;
     answers?: Array<{
       questionId: string;
       selectedAnswer: string;
@@ -2080,17 +2413,37 @@ export class StudyService implements OnModuleInit {
       maxScore?: number;
     }>;
   }) {
+    const runWithLock = (this as unknown as {
+      runWithPaperPublicationLock?: <T>(id: string | undefined, operation: () => Promise<T>) => Promise<T>;
+    }).runWithPaperPublicationLock;
+    const execute = async () => {
     const paper = this.papers.find((item) => item.id === paperId);
     if (!paper) {
-      throw new BadRequestException(`Paper ${paperId} was not found`);
+      const persistedPaper = await this.findPaperById(paperId);
+      if (!persistedPaper) throw new NotFoundException(`Paper ${paperId} was not found`);
+      this.papers.push(persistedPaper);
     }
+    const resolvedPaper = this.papers.find((item) => item.id === paperId)!;
 
-    const userId = input.userId ?? this.student.id;
+    const userId = input.actor?.id ?? input.userId ?? this.student.id;
+    const actor = this.normalizePaperActor(input.actor ?? { id: userId, role: 'student' }, userId);
+    actor.id = userId;
+    await this.assertPaperAccess(resolvedPaper, actor);
     const answers = input.answers ?? [];
     if (answers.length === 0) {
       throw new BadRequestException('Paper answers are required');
     }
-
+    if (new Set(answers.map((answer) => answer.questionId)).size !== answers.length) {
+      throw new BadRequestException('A question can only be submitted once');
+    }
+    const paperQuestionIds = new Set(resolvedPaper.questions.map((question) => question.id));
+    const foreignAnswer = answers.find((answer) => !paperQuestionIds.has(answer.questionId));
+    if (foreignAnswer) {
+      throw new BadRequestException(`Question ${foreignAnswer.questionId} does not belong to this paper`);
+    }
+    // Release/current-version validation completes for every submitted member
+    // before the first PracticeRecord or history write.
+    await this.assertQuestionsCurrentlyReleased(answers.map((answer) => answer.questionId));
     // P1.5: sequential on purpose — concurrent createPracticeRecord
     // transactions race on the same UserKnowledgeMastery row when several
     // questions resolve to one node, exhausting the OCC retry budget and
@@ -2113,7 +2466,7 @@ export class StudyService implements OnModuleInit {
     const reviewItems = records
       .filter((record) => !record.correct || record.mistakeReason !== null)
       .map((record) => {
-        const question = this.questions.find((item) => item.id === record.questionId);
+        const question = resolvedPaper.questions.find((item) => item.id === record.questionId);
         const point = this.knowledgePoints.find((item) => item.id === record.knowledgePointId);
         const subject = point?.subject ?? '未分类';
         const current = subjectStats.get(subject) ?? { total: 0, correct: 0 };
@@ -2153,7 +2506,7 @@ export class StudyService implements OnModuleInit {
     }));
     const weakKnowledgePoints = [...new Set(reviewItems.map((item) => item.knowledgePointTitle))].slice(0, 4);
     const answeredCount = answers.length;
-    const timeLimitSec = Math.max(1, paper.estimatedMinutes * 60);
+    const timeLimitSec = Math.max(1, resolvedPaper.estimatedMinutes * 60);
     const elapsedSec = answers.reduce((sum, answer) => sum + Math.max(0, answer.timeSpentSec), 0);
 
     const result = {
@@ -2171,12 +2524,12 @@ export class StudyService implements OnModuleInit {
       syncedPracticeRecordCount: records.length,
       examSession: {
         answeredCount,
-        unansweredCount: Math.max(0, paper.questionCount - answeredCount),
-        totalQuestions: paper.questionCount,
+        unansweredCount: Math.max(0, resolvedPaper.questionCount - answeredCount),
+        totalQuestions: resolvedPaper.questionCount,
         elapsedSec,
         timeLimitSec,
         overtime: elapsedSec > timeLimitSec,
-        progressRate: paper.questionCount ? Math.round((answeredCount / paper.questionCount) * 100) : 0,
+        progressRate: resolvedPaper.questionCount ? Math.round((answeredCount / resolvedPaper.questionCount) * 100) : 0,
       },
       nextActions: [
         accuracyRate >= 80 ? '本套卷表现较好，建议进入限时真题训练。' : '先复盘本套卷错题，再按薄弱知识点补一组专项题。',
@@ -2189,7 +2542,7 @@ export class StudyService implements OnModuleInit {
       id: `assessment-history-${Date.now()}`,
       paperId,
       userId,
-      title: paper.title,
+      title: resolvedPaper.title,
       submittedAt: result.submittedAt,
       score: result.score,
       totalScore: 100,
@@ -2211,6 +2564,11 @@ export class StudyService implements OnModuleInit {
     });
 
     return result;
+    };
+    if (typeof runWithLock === 'function') {
+      return await runWithLock.call(this, paperId, execute);
+    }
+    return await execute();
   }
 
   async updateSystemConfig(input: {
@@ -2836,9 +3194,9 @@ export class StudyService implements OnModuleInit {
     // LE-V10 F1 M2：mode=exam_aligned 时由 ExamAlignmentService 附加只读真题对齐投影（排序投影不改引擎选题）。
     let base;
     if (!process.env.DATABASE_URL) {
-      base = this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
+      base = await this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
     } else if (!this.recommendation) {
-      base = this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
+      base = await this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
     } else {
       base = await this.getRecommendedPracticeSetFromState(userId, minutesBudget);
     }
@@ -2857,9 +3215,10 @@ export class StudyService implements OnModuleInit {
       }));
   }
 
-  private getRecommendedPracticeSetLegacy(userId = this.student.id, minutesBudget?: number | null) {
+  private async getRecommendedPracticeSetLegacy(userId = this.student.id, minutesBudget?: number | null) {
 
     this.ensureNodeMasteryFresh();
+    const availableQuestions = await this.releaseAuthorizedQuestions();
     const report = this.getOverviewReport(userId);
     const stage = this.getStudent(userId).stage ?? '强化';
     const weakPointIds = report.weakPoints.map((point) => point.knowledgePointId);
@@ -2870,7 +3229,7 @@ export class StudyService implements OnModuleInit {
       const nodeQuestionIds = new Set(
         weakPointIds.flatMap((nodeId) => this.nodeQuestionIdsByNode.get(nodeId) ?? []),
       );
-      matchingQuestions = this.questions.filter((question) => nodeQuestionIds.has(question.id));
+      matchingQuestions = availableQuestions.filter((question) => nodeQuestionIds.has(question.id));
     }
     if (matchingQuestions.length === 0) {
       const sourceIds = weakPointIds.length ? weakPointIds : fallbackPointIds;
@@ -2879,16 +3238,16 @@ export class StudyService implements OnModuleInit {
         const nodeQuestionIds = new Set(
           knowledgePointIds.flatMap((nodeId) => this.nodeQuestionIdsByNode.get(nodeId) ?? []),
         );
-        matchingQuestions = this.questions.filter((question) => nodeQuestionIds.has(question.id));
+        matchingQuestions = availableQuestions.filter((question) => nodeQuestionIds.has(question.id));
       } else {
-        matchingQuestions = this.questions.filter((question) =>
+        matchingQuestions = availableQuestions.filter((question) =>
           question.knowledgePointIds.some((id) => knowledgePointIds.includes(id)),
         );
       }
     }
     if (matchingQuestions.length === 0) {
-      knowledgePointIds.push(...this.questions.flatMap((question) => question.knowledgePointIds).slice(0, 2));
-      matchingQuestions = this.questions.filter((question) =>
+      knowledgePointIds.push(...availableQuestions.flatMap((question) => question.knowledgePointIds).slice(0, 2));
+      matchingQuestions = availableQuestions.filter((question) =>
         question.knowledgePointIds.some((id) => knowledgePointIds.includes(id)),
       );
     }
@@ -2923,9 +3282,10 @@ export class StudyService implements OnModuleInit {
 
   private async getRecommendedPracticeSetFromState(userId: string, minutesBudget?: number | null) {
     if (!this.recommendation) {
-      return this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
+      return await this.getRecommendedPracticeSetLegacy(userId, minutesBudget);
     }
     this.ensureNodeMasteryFresh();
+    const availableQuestions = await this.releaseAuthorizedQuestions();
     // The engine's capacity hint only accepts the four standard tiers; a
     // smaller budget snaps UP for capacity while the question count shrinks.
     const engineMinutes: 30 | 60 | 120 | 180 = !minutesBudget
@@ -2947,22 +3307,22 @@ export class StudyService implements OnModuleInit {
     const knowledgePointIds = identity.knowledgePointIds;
     let matchingQuestions: Question[] = [];
     const nodeQuestionIds = new Set(knowledgeNodeIds.flatMap((nodeId) => this.nodeQuestionIdsByNode.get(nodeId) ?? []));
-    matchingQuestions = this.questions.filter((question) => nodeQuestionIds.has(question.id));
+    matchingQuestions = availableQuestions.filter((question) => nodeQuestionIds.has(question.id));
     if (matchingQuestions.length === 0) {
       const sourceNodeIds = weakNodeIds.length ? weakNodeIds : fallbackNodeIds.slice(0, 4);
       const fallbackNodeQuestionIds = new Set(sourceNodeIds.flatMap((nodeId) => this.nodeQuestionIdsByNode.get(nodeId) ?? []));
-      matchingQuestions = this.questions.filter((question) => fallbackNodeQuestionIds.has(question.id));
+      matchingQuestions = availableQuestions.filter((question) => fallbackNodeQuestionIds.has(question.id));
       if (matchingQuestions.length === 0) {
-        matchingQuestions = this.questions.filter((question) =>
+        matchingQuestions = availableQuestions.filter((question) =>
           question.knowledgePointIds.some((id) => knowledgePointIds.includes(id)),
         );
       }
     }
     if (matchingQuestions.length === 0) {
-      for (const pointId of this.questions.flatMap((question) => question.knowledgePointIds).slice(0, 2)) {
+      for (const pointId of availableQuestions.flatMap((question) => question.knowledgePointIds).slice(0, 2)) {
         if (!knowledgePointIds.includes(pointId)) knowledgePointIds.push(pointId);
       }
-      matchingQuestions = this.questions.filter((question) =>
+      matchingQuestions = availableQuestions.filter((question) =>
         question.knowledgePointIds.some((id) => knowledgePointIds.includes(id)),
       );
     }
@@ -4724,46 +5084,70 @@ export class StudyService implements OnModuleInit {
     type: 'practice_set' | 'stage_assessment' | 'paper';
     questionIds: string[];
     resourceId?: string;
-  }) {
-    const questionIds = [...new Set(input.questionIds)];
-    if (questionIds.length === 0 || questionIds.length !== input.questionIds.length) {
-      throw new BadRequestException('A session requires a non-empty list of unique questions');
-    }
-    const snapshot = await Promise.all(questionIds.map(async (questionId) => this.questionsService.findQuestionById(questionId)));
-    const unknownQuestionIndex = snapshot.findIndex((question) => !question);
-    if (unknownQuestionIndex !== -1) throw new BadRequestException(`Question ${questionIds[unknownQuestionIndex]} was not found`);
+  }, actor?: PaperActor) {
+    const effectiveActor = this.normalizePaperActor(actor, userId);
+    effectiveActor.id = userId;
+    const execute = async () => {
+      const questionIds = [...new Set(input.questionIds)];
+      if (questionIds.length === 0 || questionIds.length !== input.questionIds.length) {
+        throw new BadRequestException('A session requires a non-empty list of unique questions');
+      }
 
-    const existing = [...this.practiceSessions.values()].find((session) =>
-      session.userId === userId
-      && !session.completed
-      && session.type === input.type
-      && session.resourceId === input.resourceId
-      && sameStringArray(session.questionIds, questionIds),
-    );
-    if (existing) return this.sessionView(existing);
+      // A real Paper binding is determined by the persisted/loaded Paper row,
+      // regardless of the client-declared session type. A `paper-*` id that
+      // does not exist cannot silently fall back to an independent session.
+      if (input.resourceId) {
+        const boundPaper = await this.findPaperById(input.resourceId);
+        if (boundPaper) {
+          await this.assertPaperAccess(boundPaper, effectiveActor);
+          const paperQuestionIds = new Set(boundPaper.questions.map((question) => question.id));
+          const foreignQuestionId = questionIds.find((questionId) => !paperQuestionIds.has(questionId));
+          if (foreignQuestionId) {
+            throw new BadRequestException(`Question ${foreignQuestionId} does not belong to this paper`);
+          }
+        } else if (input.resourceId.startsWith('paper-')) {
+          throw new NotFoundException(`Paper ${input.resourceId} was not found`);
+        }
+      }
 
-    const id = `session-${randomUUID()}`;
-    const now = Date.now();
-    const session: PracticeSession = {
-      id,
-      userId,
-      type: input.type,
-      resourceId: input.resourceId,
-      questionIds,
-      questionSnapshot: snapshot.map((question) => ({ ...question! })),
-      answers: {},
-      markedQuestions: [],
-      currentIndex: 0,
-      revision: 0,
-      startedAt: new Date(now).toISOString(),
-      lastActiveAt: new Date(now).toISOString(),
-      totalActiveMs: 0,
-      lastResumeAt: now,
-      completed: false,
+      const snapshot = await this.findReleaseAuthorizedQuestionsByIds(questionIds);
+      const unknownQuestionIndex = snapshot.findIndex((question) => !question);
+      if (unknownQuestionIndex !== -1) throw new BadRequestException(`Question ${questionIds[unknownQuestionIndex]} was not found`);
+
+      const existing = [...this.practiceSessions.values()].find((session) =>
+        session.userId === userId
+        && !session.completed
+        && session.type === input.type
+        && session.resourceId === input.resourceId
+        && sameStringArray(session.questionIds, questionIds),
+      );
+      if (existing) return await this.sessionView(existing);
+
+      const id = `session-${randomUUID()}`;
+      const now = Date.now();
+      const session: PracticeSession = {
+        id,
+        userId,
+        type: input.type,
+        resourceId: input.resourceId,
+        questionIds,
+        questionSnapshot: snapshot.map((question) => ({ ...question! })),
+        answers: {},
+        markedQuestions: [],
+        currentIndex: 0,
+        revision: 0,
+        startedAt: new Date(now).toISOString(),
+        lastActiveAt: new Date(now).toISOString(),
+        totalActiveMs: 0,
+        lastResumeAt: now,
+        completed: false,
+      };
+      this.practiceSessions.set(id, session);
+      await this.learningSessionRepository.save(session);
+      return await this.sessionView(session);
     };
-    this.practiceSessions.set(id, session);
-    await this.learningSessionRepository.save(session);
-    return this.sessionView(session);
+    if (!input.resourceId) return execute();
+    return this.runWithPaperPublicationLock(input.resourceId, execute);
   }
 
   async savePracticeProgress(sessionId: string, userId: string, input: {
@@ -4772,47 +5156,102 @@ export class StudyService implements OnModuleInit {
     currentIndex?: number;
     markedQuestions?: string[];
     totalActiveMs?: number;
-  }) {
-    const session = this.getOwnSession(sessionId, userId);
-    if (session.completed) throw new BadRequestException('Completed sessions cannot be changed');
-    if (input.revision <= session.revision) return this.sessionView(session);
+  }, actor?: PaperActor) {
+    const probe = this.practiceSessions?.get?.(sessionId);
+    const execute = async () => {
+      const normalizeActor = (this as unknown as {
+        normalizePaperActor?: (value: PaperActor | undefined, fallbackId?: string) => { id: string; role: string };
+      }).normalizePaperActor;
+      const effectiveActor = typeof normalizeActor === 'function'
+        ? normalizeActor.call(this, actor, userId)
+        : { id: userId, role: actor?.role ?? 'student' };
+      effectiveActor.id = userId;
+      const resolve = (this as unknown as {
+        getOwnSessionForActor?: (id: string, actorValue: { id: string; role: string }, valueUserId: string) => Promise<PracticeSession>;
+      }).getOwnSessionForActor;
+      const loadSession = async () => (typeof resolve === 'function'
+        ? resolve.call(this, sessionId, effectiveActor, userId)
+        : this.getOwnSession(sessionId, userId));
+      const session = await loadSession();
+      if (session.completed) throw new BadRequestException('Completed sessions cannot be changed');
+      if (input.revision <= session.revision) return await this.sessionView(session);
 
-    const nextSession: PracticeSession = {
-      ...session,
-      answers: { ...session.answers },
-      markedQuestions: [...session.markedQuestions],
-      revision: input.revision,
+      const nextSession: PracticeSession = {
+        ...session,
+        answers: { ...session.answers },
+        markedQuestions: [...session.markedQuestions],
+        revision: input.revision,
+      };
+      this.applySessionProgress(nextSession, input);
+      const persisted = await this.learningSessionRepository.saveProgress(nextSession);
+      if (persisted) {
+        const current = this.practiceSessions.get(sessionId);
+        if (!current || current.revision < nextSession.revision) this.practiceSessions.set(sessionId, nextSession);
+      } else {
+        const stored = await this.learningSessionRepository.loadOne(sessionId, userId);
+        if (stored && stored.revision > session.revision) this.practiceSessions.set(sessionId, stored);
+      }
+      return await this.sessionView(await loadSession());
     };
-    this.applySessionProgress(nextSession, input);
-    const persisted = await this.learningSessionRepository.saveProgress(nextSession);
-    if (persisted) {
-      const current = this.practiceSessions.get(sessionId);
-      if (!current || current.revision < nextSession.revision) this.practiceSessions.set(sessionId, nextSession);
-    } else {
-      const stored = await this.learningSessionRepository.loadOne(sessionId, userId);
-      if (stored && stored.revision > session.revision) this.practiceSessions.set(sessionId, stored);
+    if (!probe?.resourceId) return execute();
+    return this.runWithPaperPublicationLock(probe.resourceId, execute);
+  }
+
+  async getPracticeSession(sessionId: string, userId: string, actor?: PaperActor) {
+    const effectiveActor = this.normalizePaperActor(actor, userId);
+    effectiveActor.id = userId;
+    const resolve = (this as unknown as {
+      getOwnSessionForActor?: (id: string, actorValue: { id: string; role: string }, valueUserId: string) => Promise<PracticeSession>;
+    }).getOwnSessionForActor;
+    const session = typeof resolve === 'function'
+      ? await resolve.call(this, sessionId, effectiveActor, userId)
+      : this.getOwnSession(sessionId, userId);
+    return this.sessionView(session);
+  }
+
+  async listActiveSessions(userId: string, actor?: PaperActor) {
+    const effectiveActor = this.normalizePaperActor(actor, userId);
+    effectiveActor.id = userId;
+    const candidateSessions = [...this.practiceSessions.values()]
+      .filter((session) => session.userId === userId && !session.completed);
+    const views = [];
+    for (const session of candidateSessions) {
+      try {
+        const resolve = (this as unknown as {
+          getOwnSessionForActor?: (id: string, actorValue: { id: string; role: string }, valueUserId: string) => Promise<PracticeSession>;
+        }).getOwnSessionForActor;
+        const accessible = typeof resolve === 'function'
+          ? await resolve.call(this, session.id, effectiveActor, userId)
+          : session;
+        views.push(await this.sessionView(accessible));
+      } catch {
+        // Revoked/missing bound publication sessions are omitted from active
+        // lists and remain inaccessible by direct id as well.
+      }
     }
-    return this.sessionView(this.getOwnSession(sessionId, userId));
-  }
-
-  getPracticeSession(sessionId: string, userId: string) {
-    return this.sessionView(this.getOwnSession(sessionId, userId));
-  }
-
-  listActiveSessions(userId: string) {
-    const sessions = [...this.practiceSessions.values()]
-      .filter((s) => s.userId === userId && !s.completed)
-      .map((s) => this.sessionView(s))
-      .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
-
+    const sessions = views.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
     return { sessions, count: sessions.length };
   }
 
   async submitPracticeSession(sessionId: string, userId: string, input: {
     answers: Array<{ questionId: string; selectedAnswer: string; timeSpentSec: number; selfScore?: number; maxScore?: number; confidence?: '确定' | '不确定' | '完全不会'; usedHint?: boolean; answerModified?: boolean; gradingMode?: string }>;
     totalActiveMs?: number;
-  }) {
-    const session = this.getOwnSession(sessionId, userId);
+  }, actor?: PaperActor) {
+    const probe = this.practiceSessions?.get?.(sessionId);
+    const execute = async () => {
+    const normalizeActor = (this as unknown as {
+      normalizePaperActor?: (value: PaperActor | undefined, fallbackId?: string) => { id: string; role: string };
+    }).normalizePaperActor;
+    const effectiveActor = typeof normalizeActor === 'function'
+      ? normalizeActor.call(this, actor, userId)
+      : { id: userId, role: actor?.role ?? 'student' };
+    effectiveActor.id = userId;
+    const resolve = (this as unknown as {
+      getOwnSessionForActor?: (id: string, actorValue: { id: string; role: string }, valueUserId: string) => Promise<PracticeSession>;
+    }).getOwnSessionForActor;
+    const session = typeof resolve === 'function'
+      ? await resolve.call(this, sessionId, effectiveActor, userId)
+      : this.getOwnSession(sessionId, userId);
     if (session.completed || this.submittingSessionIds.has(sessionId)) {
       throw new BadRequestException('Session has already been submitted');
     }
@@ -4824,6 +5263,21 @@ export class StudyService implements OnModuleInit {
       throw new BadRequestException('A question can only be submitted once');
     }
     for (const answer of input.answers) this.validateSessionAnswer(answer.questionId, answer);
+    // Re-check fresh review evidence before any learning write: a question
+    // revoked/replaced after the session started must not generate a new
+    // PracticeRecord / mastery attempt.
+    const filterSnapshot = (this as unknown as {
+      filterReleasedSnapshot?: (questions: Question[]) => Promise<Question[]>;
+    }).filterReleasedSnapshot;
+    if (typeof filterSnapshot === 'function') {
+      const releasedSnapshotIds = new Set(
+        (await filterSnapshot.call(this, session.questionSnapshot)).map((question) => question.id),
+      );
+      const revokedQuestion = session.questionIds.find((questionId) => !releasedSnapshotIds.has(questionId));
+      if (revokedQuestion) {
+        throw new BadRequestException(`Question ${revokedQuestion} is no longer available for submission`);
+      }
+    }
 
     this.submittingSessionIds.add(sessionId);
 
@@ -4987,6 +5441,9 @@ export class StudyService implements OnModuleInit {
     } finally {
       this.submittingSessionIds.delete(sessionId);
     }
+    };
+    if (!probe?.resourceId) return execute();
+    return this.runWithPaperPublicationLock(probe.resourceId, execute);
   }
 
   private async recordPaperAssessmentHistory(
@@ -5149,6 +5606,38 @@ export class StudyService implements OnModuleInit {
    * exists; this only fills the in-process session map. */
   registerExternalSession(session: PracticeSession): void {
     this.practiceSessions.set(session.id, session);
+  }
+
+  /**
+   * P0-02 Batch C: authenticated session access. Legacy independent sessions
+   * keep their existing 403 behavior for other users; sessions bound to a real
+   * Paper use uniform 404 and re-check the latest paper access/publication on
+   * every non-completed session read/save/submit. Completed own sessions stay
+   * readable as historical data even after publication revocation.
+   */
+  private async getOwnSessionForActor(
+    sessionId: string,
+    actor: { id: string; role: string },
+    userId: string,
+  ): Promise<PracticeSession> {
+    const session = this.practiceSessions.get(sessionId);
+    if (!session) throw new NotFoundException(`Session ${sessionId} was not found`);
+    if (session.userId !== userId) {
+      const boundPaper = session.resourceId ? await this.findPaperById(session.resourceId) : null;
+      if (boundPaper || session.resourceId?.startsWith('paper-')) {
+        throw new NotFoundException(`Session ${sessionId} was not found`);
+      }
+      throw new ForbiddenException('You can only access your own sessions');
+    }
+    if (session.completed) return session;
+    if (!session.resourceId) return session;
+    const boundPaper = await this.findPaperById(session.resourceId);
+    if (boundPaper) {
+      await this.assertPaperAccess(boundPaper, actor);
+    } else if (session.resourceId.startsWith('paper-')) {
+      throw new NotFoundException(`Paper ${session.resourceId} was not found`);
+    }
+    return session;
   }
 
   private getOwnSession(sessionId: string, userId: string): PracticeSession {
@@ -5430,31 +5919,45 @@ export class StudyService implements OnModuleInit {
     };
   }
 
-  private sessionView(s: PracticeSession) {
-    const answeredCount = s.questionIds.filter((questionId) => isAnswered(s.answers[questionId])).length;
+  private async sessionView(s: PracticeSession) {
+    // Completed sessions keep their historical snapshot (scores/reports stay
+    // unchanged). An in-progress session, however, is new practice delivery:
+    // filter out questions whose approval was revoked/recheck-needed since the
+    // session started, using fresh persisted review evidence.
+    let visibleQuestionIds = s.questionIds;
+    if (!s.completed) {
+      const releasedIds = new Set((await this.filterReleasedSnapshot(s.questionSnapshot)).map((question) => question.id));
+      visibleQuestionIds = s.questionIds.filter((questionId) => releasedIds.has(questionId));
+    }
+    const visibleIdSet = new Set(visibleQuestionIds);
+    const visibleAnswers = Object.fromEntries(
+      Object.entries(s.answers).filter(([questionId]) => visibleIdSet.has(questionId)),
+    );
+    const visibleMarkedQuestions = s.markedQuestions.filter((questionId) => visibleIdSet.has(questionId));
+    const answeredCount = visibleQuestionIds.filter((questionId) => isAnswered(visibleAnswers[questionId])).length;
     const questionsById = new Map(s.questionSnapshot.map((question) => [question.id, question]));
     return {
       id: s.id,
       type: s.type,
       resourceId: s.resourceId,
       actionId: s.actionId ?? null,
-      questionIds: s.questionIds,
-      questions: s.questionIds.flatMap((questionId) => {
+      questionIds: visibleQuestionIds,
+      questions: visibleQuestionIds.flatMap((questionId) => {
         const question = questionsById.get(questionId);
         return question ? [toStudentQuestion(question)] : [];
       }),
-      answers: s.answers,
-      markedQuestions: s.markedQuestions,
+      answers: visibleAnswers,
+      markedQuestions: visibleMarkedQuestions,
       currentIndex: s.currentIndex,
       revision: s.revision,
-      totalQuestions: s.questionIds.length,
+      totalQuestions: visibleQuestionIds.length,
       answeredCount,
       startedAt: s.startedAt,
       lastActiveAt: s.lastActiveAt,
       totalActiveMs: s.totalActiveMs,
       completed: s.completed,
-      progressRate: s.questionIds.length > 0
-        ? Math.round((answeredCount / s.questionIds.length) * 100)
+      progressRate: visibleQuestionIds.length > 0
+        ? Math.round((answeredCount / visibleQuestionIds.length) * 100)
         : 0,
     };
   }
@@ -5600,6 +6103,11 @@ function comparePracticeRecordOrder(left: PracticeRecord, right: PracticeRecord)
 }
 
 export type PaperType = '模拟卷' | '阶段卷' | '专项卷';
+
+export interface PaperActor {
+  id: string;
+  role?: string;
+}
 
 export interface GeneratedPaper {
   id: string;

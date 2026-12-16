@@ -1,5 +1,13 @@
 # Current Sprint
 
+## P0-01/P0-02 Final Integration Closure（2026-12-16，Owner 已确认工程验收通过并关闭）
+
+- Owner 已正式确认 P0-01/P0-02 工程验收通过并关闭；本次关闭仅指 P0-01/P0-02，不代表整个 P0 完成，408 上线审计整改第一批仍为 PARTIAL，双端新版本复验仍为 UNVERIFIED。
+- Owner 已批准七脚本最小夹具适配；仅修改 `scripts/integration-clean-account-loop.mjs`、`scripts/integration-error-diagnosis.mjs`、`scripts/integration-large-question-chain.mjs`、`scripts/integration-mock-loss-trend.mjs`、`scripts/integration-question-scoring.mjs`、`scripts/integration-score-loss.mjs`、`scripts/integration-score-recovery.mjs`。业务源码、Schema、迁移、Shared、评分/掌握度、计划保护及其他测试未改；本轮为验收后本地提交基线，未部署。
+- 夹具：隔离测试库中原子创建 Paper + 可信 draft RuntimeState；真实管理员登录调用 `POST /papers/:paperId/publish`（`scope=all_students`）；两处版本化 PATCH 脚本在真实审批后将 fixture paper 快照同步到新 current ID；cleanup 仅删除本脚本精确 publication key。原有断言/题量/失败路径保持不变。
+- 门禁（一手）：七脚本 `node --check` PASS，真实 PostgreSQL + HTTP 全部 exit 0；A-01 8/8、文件 23/23；Batch C 29/29；专项回归 316/316；Gate 2C-1 81/81；`test:integration:postgres`、fresh-DB `test:integration:real-exam-import`、`batch-submit-concurrency`、`ai-estimate` exit 0；`npm test` 3082 tests / 3080 pass / 0 fail / 2 skipped（原有两项 skipped 不变）exit 0；API `tsc --noEmit`、`build:api`、`build:web` exit 0。
+- 冻结资产哈希与本轮前一致；测试环境已清理。遗留真实风险：既有 `submitPaper` 多步写入非单一 SQL 事务的中途故障部分写入技术债（本轮未重构）；`integration-real-exam-import` 需在无兄弟套件残留的 fresh test DB 运行（非产品缺陷）。
+
 ## 408 上线审计整改（2026-12-14）
 
 - Owner 已批准按批实施 P0/P1，历史题保留明确审批，其余待核暂缓发布。当前 PARTIAL，未部署。公开环境按审核记录过滤题目，缺审批可能导致无题。不得以测试审批代替内容授权。

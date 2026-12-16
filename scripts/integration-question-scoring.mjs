@@ -126,11 +126,25 @@ async function seedBeforeBoot() {
     { id: qComprehensive, stem: 'P0-1 算法大题（legacy 自评通道）', type: '综合题', options: ['作答区', '作答区'], answer: '', analysis: '逐步更新。' },
     { id: qCorrect, stem: 'P0-1 已定价答对题', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
   ];
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: 'P0-1 定价集成卷', paperType: '模拟卷', questionCount: 4,
-      knowledgePointIds: [ids.pointOs], questions: paperQuestions, estimatedMinutes: 20, createdBy: ids.admin,
-    },
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: 'P0-1 定价集成卷', paperType: '模拟卷', questionCount: 4,
+        knowledgePointIds: [ids.pointOs], questions: paperQuestions, estimatedMinutes: 20,
+        createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -265,11 +279,16 @@ async function verifyAfterBoot() {
   // 2. PATCH path (versioned) prices the seeded questions. The seeded rows
   //    started NULL/NULL — the historical version PROVES nothing is backfilled.
   // ---------------------------------------------------------------
+  const seededPricedId = qPriced;
+  const seededComprehensiveId = qComprehensive;
+  const seededCorrectId = qCorrect;
   const patched = await patchJson(`${apiUrl}/questions/${qPriced}`, {
     questionSubtype: 'OS PV 题', maxScore: 2, // label input → normalized to the frozen code
   }, adminHeaders);
   assert.equal(patched.questionSubtype, 'OS_PV', 'label input normalizes to the frozen code');
   qPriced = patched.id; // update creates a NEW version id
+  const approvedPriced = await postJson(`${apiUrl}/admin/review-queue/review-question-${qPriced}/approve`, {}, adminHeaders);
+  assert.equal(approvedPriced.status, 'approved', 'new priced version must be explicitly approved before distribution');
   const versions = await prisma.question.findMany({
     where: { familyId: (await prisma.question.findUnique({ where: { id: qPriced }, select: { familyId: true } })).familyId },
     select: { id: true, isCurrent: true, questionSubtype: true, maxScore: true },
@@ -288,6 +307,8 @@ async function verifyAfterBoot() {
     questionSubtype: '算法大题', maxScore: 10, // Chinese label input
   }, adminHeaders);
   qComprehensive = patchedComprehensive.id; // versioned update → new id
+  const approvedComprehensive = await postJson(`${apiUrl}/admin/review-queue/review-question-${qComprehensive}/approve`, {}, adminHeaders);
+  assert.equal(approvedComprehensive.status, 'approved', 'new comprehensive version must be explicitly approved before distribution');
   const comprehensiveRow = await prisma.question.findUnique({
     where: { id: qComprehensive }, select: { questionSubtype: true, maxScore: true },
   });
@@ -298,6 +319,8 @@ async function verifyAfterBoot() {
     questionSubtype: 'SINGLE_CHOICE', maxScore: 2,
   }, adminHeaders);
   qCorrect = patchedCorrect.id;
+  const approvedCorrect = await postJson(`${apiUrl}/admin/review-queue/review-question-${qCorrect}/approve`, {}, adminHeaders);
+  assert.equal(approvedCorrect.status, 'approved', 'new correctly priced version must be explicitly approved before distribution');
   // qUnpriced is deliberately NEVER patched — it must stay unknown/unpriced.
   const unpricedRow = await prisma.question.findFirst({
     where: { id: { startsWith: 'qs-unpriced-' } }, orderBy: { versionNumber: 'desc' },
@@ -305,6 +328,23 @@ async function verifyAfterBoot() {
   });
   assert.equal(unpricedRow.maxScore, null, 'untouched question stays unpriced (NULL, never 0)');
   assert.equal(unpricedRow.questionSubtype, null);
+  // Keep the fixture paper snapshot consistent with the newly approved current
+  // versions before publishing it through the real admin endpoint.
+  const fixturePaper = await prisma.paper.findUniqueOrThrow({ where: { id: ids.paper }, select: { questions: true } });
+  const rawQuestions = Array.isArray(fixturePaper.questions) ? fixturePaper.questions : [];
+  const syncedQuestions = rawQuestions.map((question) => {
+    if (!question || typeof question !== 'object') return question;
+    if (question.id === seededPricedId) return { ...question, id: qPriced };
+    if (question.id === seededComprehensiveId) return { ...question, id: qComprehensive };
+    if (question.id === seededCorrectId) return { ...question, id: qCorrect };
+    return question;
+  });
+  assert.equal(syncedQuestions.filter((question, index) => question?.id !== rawQuestions[index]?.id).length, 3,
+    'fixture paper snapshot must replace all three PATCHed old ids with their current ids');
+  await prisma.paper.update({ where: { id: ids.paper }, data: { questions: syncedQuestions } });
+  const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, adminHeaders);
+  assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+  record('publication', 'fixture paper snapshot synced to current versions and published via real admin endpoint');
   record('price', 'qPriced/qComprehensive/qCorrect priced via PATCH; qUnpriced stays unpriced');
 
   // ---------------------------------------------------------------
@@ -401,6 +441,7 @@ async function runCleanup() {
         await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { in: [qPriced, qUnpriced, qComprehensive, qCorrect, ids.createdQuestion].filter(Boolean) } } }).catch(() => {});
+        await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
         await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
         await prisma.knowledgePoint.deleteMany({ where: { id: ids.pointOs } }).catch(() => {});
         await prisma.knowledgeNode.deleteMany({ where: { id: ids.nodeOs } }).catch(() => {});

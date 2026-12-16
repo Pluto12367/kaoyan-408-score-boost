@@ -11,6 +11,7 @@
 
 import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { isQuestionReleasedByEvidence, type ReviewItem } from '../questions/questions.service';
 
 export type BoardSlotStatus = 'correct' | 'wrong' | 'unanswered';
 
@@ -436,7 +437,18 @@ export class RealExamBoardService {
     const ranking = deriveHardQuestionRanking(
       [...stats.entries()].map(([questionId, entry]) => ({ questionId, attempts: entry.attempts, wrong: entry.wrong })),
     );
-    const questionIds = ranking.map((row) => row.questionId);
+    // The hard-question board returns a real stem preview, so it is content
+    // distribution (unlike the statistical panels above). Read the review
+    // facts fresh and only expose currently released actual versions.
+    let reviewItems: ReviewItem[] = [];
+    if (typeof this.prisma!.runtimeState?.findUnique === 'function') {
+      const reviewState = await this.prisma!.runtimeState.findUnique({ where: { key: 'questionReviewItems' } });
+      reviewItems = Array.isArray(reviewState?.value) ? reviewState.value as unknown as ReviewItem[] : [];
+    }
+    const releasedRanking = ranking.filter((row) =>
+      isQuestionReleasedByEvidence(reviewItems, row.questionId),
+    );
+    const questionIds = releasedRanking.map((row) => row.questionId);
     const questionRows = questionIds.length
       ? await this.prisma!.question.findMany({
           where: { id: { in: questionIds } },
@@ -452,8 +464,8 @@ export class RealExamBoardService {
     return {
       storeAvailable: true,
       minAttempts: HARD_QUESTION_MIN_ATTEMPTS,
-      total: ranking.length,
-      rows: ranking.map((row) => {
+      total: releasedRanking.length,
+      rows: releasedRanking.map((row) => {
         const meta = metaByQuestion.get(row.questionId);
         return {
           questionId: row.questionId,
