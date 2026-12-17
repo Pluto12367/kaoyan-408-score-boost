@@ -2,7 +2,7 @@
 
 > 验证日期：2026-09-01
 >
-> 线上地址：http://43.128.30.191/
+> 线上地址：http://YOUR_APP_HOST/
 >
 > 修复提交：`ac81e26 fix(web): resolve mistake detail hook mismatch`
 >

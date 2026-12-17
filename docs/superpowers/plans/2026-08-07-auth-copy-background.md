@@ -315,4 +315,4 @@ git push origin codex/deployment-ready
 - [ ] **Step 4: 云端部署与验证**
 
 服务器执行：`git pull origin codex/deployment-ready && ./deploy/tencent-ip/deploy.sh`
-Expected: 部署成功；无头浏览器打开 `http://43.128.30.191/` 验证新文案与背景，截图确认
+Expected: 部署成功；无头浏览器打开 `http://YOUR_APP_HOST/` 验证新文案与背景，截图确认

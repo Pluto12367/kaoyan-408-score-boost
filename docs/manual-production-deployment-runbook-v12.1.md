@@ -118,7 +118,7 @@ git remote show origin | grep 'HEAD branch'
 | 项 | 说明 |
 |---|---|
 | 服务器 SSH 访问 | **UNVERIFIED**（仓库无凭据；`docs/v12-final-release-report.md` 记录"无 SSH 凭据"是当时 Agent 的处境） |
-| 生产 IP | 仓库引用过 `43.128.30.191`（`docs/archive/legacy-push-docs/DEPLOYMENT_STEPS.md`、`scripts/verify-deployed.mjs` 默认值），**须现场确认** |
+| 生产 IP | 仓库引用过 `YOUR_APP_HOST`（`docs/archive/legacy-push-docs/DEPLOYMENT_STEPS.md`、`scripts/verify-deployed.mjs` 默认值），**须现场确认** |
 | 仓库在服务器上的路径 | **UNVERIFIED** —— 必须在 §3 用 `pwd` 确认，不要照抄任何文档里的路径 |
 | 测试账号 | 需要一个**真实的学生测试账号**（邮箱 + 密码）。生产**禁用 demo 登录**（见 §1.3），没有测试账号则 §12 无法执行 |
 | 一个教师/管理员测试账号 | §10 的 `teacher/admin` 端点与 §12 的 `review-mastery-shadow` 需要 |
@@ -1525,7 +1525,7 @@ P1 事件:                          无 / ____________________
 
 1. **服务器仓库路径**（文档冲突：`~/kaoyan-408-score-boost` vs `/srv/kaoyan408`，且都自注"以实际为准"）→ §2 现场确认。
 2. **当前生产 commit（回滚点）**（文档冲突且 V12 部署状态为 DEFERRED）→ §3a 现场记录。
-3. **生产 IP / SSH 凭据**（仓库仅有历史归档文档与脚本默认值引用 `43.128.30.191`）→ §1.2 现场确认。
+3. **生产 IP / SSH 凭据**（仓库仅有历史归档文档与脚本默认值引用 `YOUR_APP_HOST`）→ §1.2 现场确认。
 4. **服务器是否已装 Docker / Compose 插件版本**（`deploy.sh` 只检查存在性）→ §1 现场确认。
 5. **`docker compose run --rm --entrypoint sh app` 手工迁移路径**（未经仓库脚本验证）→ §5.5 标注。
 6. **`npm test` 在生产服务器上的可行性**（2C2G 资源约束，仓库将其定为构建机 `predeploy`）→ §7.2 标注。

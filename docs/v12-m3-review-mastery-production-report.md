@@ -392,7 +392,7 @@ cohort：   authoritative mastery changed on 15/15 reviewed nodes   （修复前
 
 ### 16.9 生产部署与复验记录（V12.1，2026-09-11）
 
-服务器：腾讯云轻量 `43.128.30.191`，仓库目录 `~/kaoyan-408-score-boost`，运行于 Docker Compose（`postgres` / `app` / `gateway`）。
+服务器：腾讯云轻量 `YOUR_APP_HOST`，仓库目录 `~/kaoyan-408-score-boost`，运行于 Docker Compose（`postgres` / `app` / `gateway`）。
 
 **部署过程的关键事实（含一处环境陷阱）**
 

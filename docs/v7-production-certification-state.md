@@ -19,7 +19,7 @@ V7 Production Certification
 - V6 Learning Effectiveness
 
 ## Production Environment
-- URL: http://43.128.30.191/
+- URL: http://YOUR_APP_HOST/
 - Database: PostgreSQL 16 (Docker, same CVM)
 - AI Provider: DeepSeek deepseek-v4-flash (REAL PASS, billing resolved)
 - Embedding: Jina AI jina-embeddings-v3 (REAL PASS)

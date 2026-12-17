@@ -1,13 +1,13 @@
 # V7 Production Baseline Audit & Certification Report
 
-> 日期：2026-09-06。生产 URL：http://43.128.30.191/
+> 日期：2026-09-06。生产 URL：http://YOUR_APP_HOST/
 > 分级：Contract PASS / Integration PASS / Real Provider PASS / Production Certification（见 §12）
 
 ## 1. Production Environment
 
 | 项 | 值 |
 |---|---|
-| URL | http://43.128.30.191/ |
+| URL | http://YOUR_APP_HOST/ |
 | Commit (deployed) | 310f71e |
 | Server | Tencent Cloud CVM 2C2G / 40GB |
 | Database | PostgreSQL 16 (Docker) |
