@@ -15,6 +15,7 @@ import { useAdminWorkspaceActions } from './features/admin/useAdminWorkspaceActi
 import { AccountPanel } from './features/auth/AccountPanel';
 import { AuthExperience } from './features/auth/AuthExperience';
 import { OnboardingFlow } from './features/onboarding/OnboardingFlow';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { StudentSections } from './features/student/StudentSections';
 import { StudentLoopGuide } from './features/student/StudentLoopGuide';
 import { SpriteWidget } from './features/sprite/SpriteWidget';
@@ -96,6 +97,27 @@ import {
 import { isStudentOverviewReady, resolveSessionQuestions, shouldHydrateSessionFromOverview } from './studentSessionPolicy';
 import type { StudentActionCommandDescriptor } from './features/student/actions/studentActionCommand';
 
+const pageTitles: Record<RoleSection, string> = {
+  dashboard: '学习首页',
+  plan: '学习计划',
+  'score-center': '成绩中心',
+  'knowledge-catalog': '知识目录',
+  question: '专项训练',
+  'real-exam': '真题训练',
+  'mock-exam': '模拟考试',
+  'memory-card': '遗忘复习',
+  'card-admin': '记忆卡管理',
+  'wrong-book': '错题复盘',
+  report: '学习分析',
+  test: '阶段测评',
+  ai: 'AI 助教',
+  admin: '数据看板',
+  review: '内容审核',
+  config: '系统配置',
+  teacher: '用户与授权',
+  'question-import': '题库文档导入',
+};
+
 // Phase 3.3: route/section-level code splitting — heavy workspaces load on demand.
 // Student section workspaces live in features/student/StudentSections (Phase 3.4).
 const ExamSession = lazy(() => import('./components/ExamSession').then((m) => ({ default: m.ExamSession })));
@@ -153,6 +175,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [lastSyncAt, setLastSyncAt] = useState<string | undefined>();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [activationDismissed, setActivationDismissed] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [todayPlan, setTodayPlan] = useState<TodayPlanType | null>(null);
   const [todayPlanLoading, setTodayPlanLoading] = useState(false);
   const [todayPlanError, setTodayPlanError] = useState('');
@@ -1179,6 +1202,17 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
       ? roleWorkspace.adminMetrics.data?.source
       : dashboardOverview.overview.data?.source;
   const hasAuthenticatedSession = Boolean(authSession?.refreshToken || authSession?.accessToken || authSession?.token || sessionUser);
+  const studentOnboardingPending = (sessionUser?.role ?? 'student') === 'student' && studentDataEnabled && !onboardingChecked;
+  const onboardingPendingNotice = (
+    <section className="panel" role="status">
+      <p className="task-status">{todayPlanError || '正在检查入学状态…'}</p>
+      {todayPlanError ? (
+        <button type="button" className="secondary-action" onClick={() => setOnboardingRetry((attempt) => attempt + 1)}>
+          重试
+        </button>
+      ) : null}
+    </section>
+  );
   const shouldShowAuthGate = !hasAuthenticatedSession || Boolean(sessionUser?.mustChangePassword);
   const shouldShowRegistrationActivation = lastAuthAction === 'registered' && sessionUser?.role === 'student' && !activationDismissed;
 
@@ -1212,26 +1246,26 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
     <main className="app-shell">
       <aside className={(sessionUser?.role ?? 'student') === 'student' ? 'sidebar sidebar-student' : 'sidebar'}>
         <div className="sidebar-brand">
-          <p className="eyebrow">408 Score Boost</p>
-          <h1>计算机考研 408 提分系统</h1>
+          <p className="sidebar-mark">408</p>
+          <p className="sidebar-name">计算机考研提分系统</p>
         </div>
         <RoleNavigation role={sessionUser?.role} activeSection={activeSection} onNavigate={setActiveSection} />
+        <div className="sidebar-footer">
+          <button type="button" className="sidebar-account" onClick={() => setAccountOpen(true)}>
+            账号与设置
+          </button>
+        </div>
       </aside>
       <StudentBottomNav role={sessionUser?.role} activeSection={activeSection} onNavigate={setActiveSection} />
 
       <section className="workspace">
         <header className="topbar">
           <div>
-            <p className="eyebrow">{roleLabel[sessionUser?.role ?? 'student']}工作区</p>
-            <h2>
-              {sessionUser?.role === 'student' || !sessionUser
-                ? studentOverviewReady
-                  ? `${student.name}，当前处于${student.stage}阶段`
-                  : sessionUser
-                    ? `${sessionUser.name}，学习数据待同步`
-                    : '登录后载入个人学习数据'
-                : `${sessionUser.name}，欢迎回来`}
-            </h2>
+            <p className="topbar-meta">
+              {roleLabel[sessionUser?.role ?? 'student']}工作区
+              {sessionUser?.role === 'student' && !studentOverviewReady ? ' · 数据待同步' : ''}
+            </p>
+            <h1>{pageTitles[visibleSection] ?? '学习首页'}</h1>
           </div>
           <div className="topbar-actions">
             {(sessionUser?.role ?? 'student') === 'student' ? (
@@ -1243,14 +1277,6 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 AI 助教
               </button>
             ) : null}
-            <ThemeToggle />
-            <span className="role-pill">{roleLabel[sessionUser?.role ?? 'student']}</span>
-            <ApiStateIndicator
-              state={apiState}
-              lastSyncAt={lastSyncAt}
-              source={activeDataSource}
-              onRetry={handleRetryActiveWorkspace}
-            />
           </div>
         </header>
         {apiState === 'mock' ? (
@@ -1263,7 +1289,9 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
           <StudentLoopGuide activeSection={visibleSection} onNavigate={handleStudentNavigate} />
         ) : null}
 
+        {visibleSection === 'knowledge-catalog' ? null : (
         <StudentLayout role={sessionUser?.role}>
+          {studentOnboardingPending ? onboardingPendingNotice : (
           <StudentSections
             visibleSection={visibleSection}
             studentOverviewReady={studentOverviewReady}
@@ -1409,22 +1437,9 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
             onAskTutor={handleAskTutor}
             onAskFollowUp={handleAskFollowUp}
           />
+          )}
         </StudentLayout>
-
-        <AccountPanel
-          user={sessionUser}
-          fallbackName={studentOverviewReady ? student.name : undefined}
-          hasRefreshToken={Boolean(authSession?.refreshToken)}
-          authMode={authMode}
-          status={authStatus}
-          staticDemoMode={isStaticDemoMode()}
-          showDemoRoles={isStaticDemoMode() || import.meta.env.DEV}
-          onSubmit={handleAccountSubmit}
-          onPasswordChangeSubmit={handlePasswordChangeSubmit}
-          onToggleMode={() => setAuthMode((current) => current === 'login' ? 'register' : 'login')}
-          onLogout={() => void onLogout()}
-          onRoleSwitch={(role) => void onRoleSwitch(role)}
-        />
+        )}
 
         <AdminLayout role={sessionUser?.role}>
           <Suspense fallback={sectionFallback('管理端')}>
@@ -1460,20 +1475,24 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
         <StudentLayout role={sessionUser?.role}>
         {visibleSection === 'knowledge-catalog' ? (
-          <Suspense fallback={sectionFallback('408知识图谱')}>
-            <KnowledgeCatalog
-              onNavigate={setActiveSection}
-              onReviewNodeCards={handleReviewNodeCards}
-              onPracticeQuestion={handlePracticeQuestionFromCatalog}
-              onStartQuest={handleStartQuestFromCatalog}
-              onCompleteQuest={() => void handleCompleteQuest()}
-              questContext={questContext !== null}
-              questState={questState}
-              questError={questError}
-              questVersion={questVersion}
-              focusNodeId={catalogFocusNodeId}
-            />
-          </Suspense>
+          studentOnboardingPending ? onboardingPendingNotice : showOnboarding ? (
+            <OnboardingWizard onComplete={handleOnboardingComplete} />
+          ) : (
+            <Suspense fallback={sectionFallback('408知识图谱')}>
+              <KnowledgeCatalog
+                onNavigate={setActiveSection}
+                onReviewNodeCards={handleReviewNodeCards}
+                onPracticeQuestion={handlePracticeQuestionFromCatalog}
+                onStartQuest={handleStartQuestFromCatalog}
+                onCompleteQuest={() => void handleCompleteQuest()}
+                questContext={questContext !== null}
+                questState={questState}
+                questError={questError}
+                questVersion={questVersion}
+                focusNodeId={catalogFocusNodeId}
+              />
+            </Suspense>
+          )
         ) : null}
         </StudentLayout>
 
@@ -1489,7 +1508,43 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </TeacherLayout>
 
       </section>
-      {(sessionUser?.role ?? 'student') === 'student' && !learningSessionType ? (
+      {accountOpen ? (
+        <OverlayDialog label="账号与设置" onClose={() => setAccountOpen(false)}>
+          <div className="account-drawer">
+            <div className="account-drawer-head">
+              <h2>账号与设置</h2>
+              <button type="button" className="secondary-action" onClick={() => setAccountOpen(false)}>
+                关闭
+              </button>
+            </div>
+            <AccountPanel
+              user={sessionUser}
+              fallbackName={studentOverviewReady ? student.name : undefined}
+              hasRefreshToken={Boolean(authSession?.refreshToken)}
+              authMode={authMode}
+              status={authStatus}
+              staticDemoMode={isStaticDemoMode()}
+              showDemoRoles={isStaticDemoMode() || import.meta.env.DEV}
+              onSubmit={handleAccountSubmit}
+              onPasswordChangeSubmit={handlePasswordChangeSubmit}
+              onToggleMode={() => setAuthMode((current) => current === 'login' ? 'register' : 'login')}
+              onLogout={() => void onLogout()}
+              onRoleSwitch={(role) => void onRoleSwitch(role)}
+            />
+            <div className="account-system">
+              <p className="account-system-label">界面与连接</p>
+              <ThemeToggle />
+              <ApiStateIndicator
+                state={apiState}
+                lastSyncAt={lastSyncAt}
+                source={activeDataSource}
+                onRetry={handleRetryActiveWorkspace}
+              />
+            </div>
+          </div>
+        </OverlayDialog>
+      ) : null}
+      {(sessionUser?.role ?? 'student') === 'student' && !learningSessionType && !showOnboarding ? (
         <SpriteWidget accountKey={sessionUser?.id ?? null} />
       ) : null}
       {learningSessionType ? (
@@ -1584,6 +1639,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
         <ErrorReasonSelector
           key={reasonPrompt.questionId}
           questionId={reasonPrompt.questionId}
+          questionStem={questions.find((question) => question.id === reasonPrompt.questionId)?.stem}
           correct={reasonPrompt.correct}
           timeSpentSec={reasonPrompt.timeSpentSec}
           isReview={reasonPrompt.isReview}

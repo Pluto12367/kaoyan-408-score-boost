@@ -101,6 +101,7 @@ async function loadStudentSections(capturedHomeProps) {
     react,
     'react/jsx-runtime': jsxRuntime,
     '../../components/ModuleResourceState': { ModuleUnavailable: noOpComponent },
+    '../../components/OnboardingWizard': { OnboardingWizard: noOpComponent },
     '../../components/TodayPlan': { TodayPlan: noOpComponent },
     '../../layouts/RoleNavigation': { studentCenterTabsFor: () => [] },
     '../../components/ContextualCoach': { ContextualCoach: noOpComponent },

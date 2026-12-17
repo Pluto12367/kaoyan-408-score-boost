@@ -67,7 +67,7 @@ test('auth gate uses the dedicated AI learning product experience', async () => 
   const styles = await source('apps/web/src/features/auth/auth-experience.css');
 
   assert.match(app, /AuthExperience/);
-  assert.match(hero, /AI 驱动的 408 学习操作系统/);
+  assert.match(hero, /计算机考研 408 提分系统/);
   assert.match(styles, /auth-experience-layout/);
   assert.match(styles, /auth-login-card/);
 });

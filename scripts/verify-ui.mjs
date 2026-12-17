@@ -41,8 +41,8 @@ try {
   await stat(mobileScreenshot);
 
   const requiredText = [
-    'AI 驱动的 408 学习操作系统',
-    '欢迎回来，Explorer',
+    '计算机考研 408 提分系统',
+    '欢迎回来',
     '继续你的 408 学习旅程',
     '邮箱',
     '密码',

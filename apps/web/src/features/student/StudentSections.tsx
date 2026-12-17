@@ -32,6 +32,7 @@ import type {
   WrongQuestionSummary,
 } from '../../api';
 import { ModuleUnavailable } from '../../components/ModuleResourceState';
+import { OnboardingWizard } from '../../components/OnboardingWizard';
 import { TodayPlan } from '../../components/TodayPlan';
 import { ContextualCoach } from '../../components/ContextualCoach';
 import { sectionFallback } from '../../components/sectionFallback';
@@ -319,6 +320,15 @@ export function StudentSections(props: StudentSectionsProps) {
     }
   };
 
+  if (props.showOnboarding) {
+    if (props.visibleSection === 'knowledge-catalog') return null;
+    return (
+      <div className="student-workspace-sections">
+        <OnboardingWizard onComplete={props.onOnboardingComplete} />
+      </div>
+    );
+  }
+
   return (
     <div className="student-workspace-sections">
       {centerTabs.length > 0 ? (
@@ -515,7 +525,7 @@ export function StudentSections(props: StudentSectionsProps) {
                       ? { selectedAnswer: props.practiceAnswerResult.selectedAnswer }
                       : {}),
                   }}
-                  title="题目 Contextual AI Coach"
+                  title="题目 AI 教练"
                   prompt="请解释当前题目的考点、易错原因和下一步学习建议。"
                 />
               ) : null}

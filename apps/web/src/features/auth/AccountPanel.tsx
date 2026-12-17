@@ -25,17 +25,17 @@ export function AccountPanel(props: AccountPanelProps) {
     ? '设置你的新密码'
     : props.authMode === 'register'
       ? '创建学习空间'
-      : '欢迎回来，Explorer 👋';
+      : '欢迎回来';
   const subtitle = props.user?.mustChangePassword
     ? '完成密码更新后继续你的 408 学习旅程'
     : props.authMode === 'register'
-      ? '加入 408 OS，建立你的长期学习档案'
+      ? '加入 408 提分系统，建立你的长期学习档案'
       : '继续你的 408 学习旅程';
   return (
     <section className={isLoginCard ? 'auth-login-card' : 'panel role-panel'}>
       <div className="panel-heading auth-panel-heading">
         <div>
-          <p className="eyebrow">{isLoginCard ? 'PERSONAL LEARNING SPACE' : '账号与角色权限'}</p>
+          <p className="eyebrow">{isLoginCard ? '个人学习空间' : '账号与角色权限'}</p>
           <h3>{isLoginCard ? title : props.user?.name ?? props.fallbackName ?? '开始学习'}</h3>
           <p className="auth-panel-subtitle">{isLoginCard ? subtitle : '登录后同步学习进度，继续提分之旅'}</p>
         </div>

@@ -67,7 +67,7 @@ export function EffectivenessPanel() {
     return (
       <section className="panel effectiveness-panel">
         <div className="panel-heading">
-          <div><p className="eyebrow">Learning Effectiveness</p><h3>努力与效果</h3></div>
+          <div><p className="eyebrow">努力与效果</p><h3>努力与效果</h3></div>
         </div>
         <p className="empty-state">演示模式不展示学习效果；登录后系统会用你的真实练习记录按周评估。</p>
       </section>
@@ -82,7 +82,7 @@ export function EffectivenessPanel() {
   return (
     <section className="panel effectiveness-panel">
       <div className="panel-heading">
-        <div><p className="eyebrow">Learning Effectiveness</p><h3>努力与效果</h3></div>
+        <div><p className="eyebrow">努力与效果</p><h3>努力与效果</h3></div>
         {summary ? <span>近 {summary.windowDays} 天 · 证据门槛评估</span> : null}
       </div>
       {error ? (

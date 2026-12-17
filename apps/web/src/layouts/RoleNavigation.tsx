@@ -58,7 +58,7 @@ const teacherItems: NavigationItem[] = [
 ];
 
 const studentPrimaryItems: NavigationItem[] = [
-  { id: 'home', label: '首页', icon: Home, defaultSection: 'dashboard', sections: ['dashboard', 'score-center'] },
+  { id: 'home', label: '首页', icon: Home, defaultSection: 'dashboard', sections: ['dashboard'] },
   { id: 'learn', label: '学习', icon: BookOpenCheck, defaultSection: 'knowledge-catalog', sections: ['knowledge-catalog', 'plan'] },
   { id: 'practice', label: '训练', icon: ClipboardCheck, defaultSection: 'question', sections: ['question', 'real-exam', 'test', 'mock-exam'] },
   { id: 'review', label: '复习', icon: ShieldCheck, defaultSection: 'wrong-book', sections: ['wrong-book', 'memory-card'] },
@@ -96,6 +96,8 @@ export function normalizeRoleSection(section: RoleSection): RoleSection {
 }
 
 const sectionLabels: Partial<Record<RoleSection, string>> = {
+  dashboard: '学习概览',
+  'score-center': '成绩中心',
   'knowledge-catalog': '知识目录',
   plan: '学习计划',
   question: '题库训练',
@@ -131,12 +133,18 @@ function isItemActive(item: NavigationItem, activeSection: RoleSection) {
   return item.sections.includes(activeSection);
 }
 
+const roleNames: Record<UserRole, string> = {
+  student: '学生',
+  teacher: '教师',
+  admin: '管理员',
+};
+
 export function RoleNavigation({ role = 'student', activeSection, onNavigate }: RoleNavigationProps) {
   const resolvedRole = role ?? 'student';
   const items = navigationItemsForRole(resolvedRole);
 
   return (
-    <nav className="role-navigation" aria-label={`${resolvedRole}功能`}>
+    <nav className="role-navigation" aria-label={`${roleNames[resolvedRole] ?? '学生'}功能导航`}>
       {items.map((item) => {
         const Icon = item.icon;
         const active = isItemActive(item, activeSection);

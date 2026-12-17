@@ -107,7 +107,7 @@ export function TodayMission({ model, loading, error, onLaunch, onRefresh, onNav
   }), [model.tasks, model.reviewDueCount, hasCompleted]);
 
   return <section className="dashboard-section dashboard-mission-section" aria-label="今日学习任务">
-    <div className="dashboard-section-heading"><div><span className="dashboard-kicker">Daily Mission</span><h3>今日学习计划</h3></div><button type="button" className="dashboard-text-button" onClick={onRefresh}>刷新</button></div>
+    <div className="dashboard-section-heading"><div><span className="dashboard-kicker">今日计划</span><h3>今日学习计划</h3></div><button type="button" className="dashboard-text-button" onClick={onRefresh}>刷新</button></div>
     {loading ? <p className="dashboard-muted">正在同步今日任务...</p> : error ? <p className="dashboard-inline-error">{error}</p> : model.tasks.length ? <>
       <div className="dashboard-mission-progress"><span>今日完成 {completionCount}</span><strong>{completionRate ?? '--'}</strong><div><i style={{ width: `${model.completionRate ?? 0}%` }} /></div></div>
       <div className="dashboard-task-list">{model.tasks.map((task) => {

@@ -40,7 +40,7 @@ const TABS: { id: ReportTab; label: string }[] = [
   { id: 'overview', label: '总览' },
   { id: 'effectiveness', label: '努力与效果' },
   { id: 'mastery', label: '四科掌握度' },
-  { id: 'history', label: '测评历史' },
+  { id: 'history', label: '模拟考历史' },
   { id: 'actions', label: '今日行动' },
   { id: 'resources', label: '资源与反馈' },
 ];
@@ -122,25 +122,33 @@ export function ReportWorkspace(props: ReportWorkspaceProps) {
         <ProgressStoryCard />
         <TaskEvidencePanel />
         <LearningEvidenceLedger />
-        <TransferProbeCard />
-        <ScoreAnchorPanel />
-        <ExamDateCard />
-        <StudentProgressOverview
-          trialProgress={props.trialProgress}
-          studyReminders={props.studyReminders}
-          sprintPlan={props.sprintPlan}
-          masteryMap={props.masteryMapResource}
-          student={props.student}
-          report={props.report}
-          canonicalOverview={props.canonicalOverview}
-          sections={['metrics']}
-          onRetryTrial={props.onRetryTrial}
-          onRetryReminders={props.onRetryReminders}
-          onRetrySprint={props.onRetrySprint}
-          onRetryMastery={props.onRetryMastery}
-          onNavigate={props.onNavigate}
-        />
-        <LearningProfilePanel profile={props.learningProfile} onRetry={props.onRetryLearningProfile} />
+        <details className="report-evidence">
+          <summary>
+            <span>更多证据与明细</span>
+            <span className="report-evidence-hint">迁移观察、分值锚点、考试日期、指标与学习档案</span>
+          </summary>
+          <div className="report-evidence-body">
+            <TransferProbeCard />
+            <ScoreAnchorPanel />
+            <ExamDateCard />
+            <StudentProgressOverview
+              trialProgress={props.trialProgress}
+              studyReminders={props.studyReminders}
+              sprintPlan={props.sprintPlan}
+              masteryMap={props.masteryMapResource}
+              student={props.student}
+              report={props.report}
+              canonicalOverview={props.canonicalOverview}
+              sections={['metrics']}
+              onRetryTrial={props.onRetryTrial}
+              onRetryReminders={props.onRetryReminders}
+              onRetrySprint={props.onRetrySprint}
+              onRetryMastery={props.onRetryMastery}
+              onNavigate={props.onNavigate}
+            />
+            <LearningProfilePanel profile={props.learningProfile} onRetry={props.onRetryLearningProfile} />
+          </div>
+        </details>
       </div>
 
       <div

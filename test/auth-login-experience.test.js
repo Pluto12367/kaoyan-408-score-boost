@@ -12,12 +12,12 @@ test('App delegates the signed-out experience without changing auth handlers', a
   assert.match(app, /onToggleMode=\{\(\) => setAuthMode/);
 });
 
-test('login hero positions 408 OS as an AI learning operating system', async () => {
+test('login hero positions the product as the study system', async () => {
   const hero = await source('apps/web/src/features/auth/LoginHero.tsx');
-  assert.match(hero, /408 OS/);
-  assert.match(hero, /AI 驱动的 408 学习操作系统/);
-  assert.match(hero, /Student State/);
-  assert.match(hero, /AI 推荐引擎/);
+  assert.match(hero, /计算机考研提分系统/);
+  assert.match(hero, /计算机考研 408 提分系统/);
+  assert.match(hero, /诊断、计划、练习到复盘/);
+  assert.match(hero, /真实学习记录/);
   assert.doesNotMatch(hero, /<StatsCard value="152" label="距离考研"/);
   assert.doesNotMatch(hero, /<StatsCard value="87%" label="知识掌握"/);
   assert.doesNotMatch(hero, /<StatsCard value="3240" label="累计训练题"/);
@@ -38,7 +38,7 @@ test('login card keeps account flows and presents the new product copy', async (
   const card = await source('apps/web/src/features/auth/LoginCard.tsx');
   const panel = await source('apps/web/src/features/auth/AccountPanel.tsx');
   assert.match(card, /variant="login-card"/);
-  assert.match(panel, /欢迎回来，Explorer/);
+  assert.match(panel, /欢迎回来/);
   assert.match(panel, /继续你的 408 学习旅程/);
   assert.match(panel, /没有账号？/);
   assert.match(panel, /立即注册/);

@@ -24,22 +24,22 @@ const TEXT = {
 const guideItems: Array<{
   target: RoleSection;
   label: string;
+  short: string;
   detail: string;
 }> = [
-  { target: 'dashboard', label: TEXT.dashboard, detail: TEXT.dashboardDetail },
-  { target: 'question', label: TEXT.practice, detail: TEXT.practiceDetail },
-  { target: 'wrong-book', label: TEXT.wrongBook, detail: TEXT.wrongBookDetail },
-  { target: 'report', label: TEXT.report, detail: TEXT.reportDetail },
+  { target: 'dashboard', label: TEXT.dashboard, short: '今日任务', detail: TEXT.dashboardDetail },
+  { target: 'question', label: TEXT.practice, short: '题库训练', detail: TEXT.practiceDetail },
+  { target: 'wrong-book', label: TEXT.wrongBook, short: '错题复盘', detail: TEXT.wrongBookDetail },
+  { target: 'report', label: TEXT.report, short: '学习报告', detail: TEXT.reportDetail },
 ];
 
 export function StudentLoopGuide({ activeSection, onNavigate }: StudentLoopGuideProps) {
   return (
     <section className="student-loop-guide" aria-label={TEXT.ariaLabel}>
-      <div>
-        <p className="eyebrow">{TEXT.eyebrow}</p>
-        <h3>{TEXT.title}</h3>
+      <p className="loop-guide-label">
+        <strong>{TEXT.eyebrow}</strong>
         <span>{TEXT.hint}</span>
-      </div>
+      </p>
       <div className="student-loop-guide-steps">
         {guideItems.map((item, index) => {
           const active = activeSection === item.target || (item.target === 'dashboard' && activeSection === 'plan');
@@ -49,10 +49,11 @@ export function StudentLoopGuide({ activeSection, onNavigate }: StudentLoopGuide
               type="button"
               className={active ? 'active' : ''}
               aria-current={active ? 'step' : undefined}
+              title={item.label}
               onClick={() => onNavigate(item.target)}
             >
               <small>{index + 1}</small>
-              <strong>{item.label}</strong>
+              <strong>{item.short}</strong>
               <span>{active ? TEXT.current : item.detail}</span>
             </button>
           );

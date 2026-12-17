@@ -43,6 +43,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
   );
   const assessmentId = assessmentReviewAction?.context.assessmentId ?? result?.id ?? null;
   const assessmentActionByType = new Map(assessmentActions.map((action) => [action.type, action]));
+  const hasQuestions = assessment.questions.length > 0;
 
   return (
     <section id="assessment" className="panel assessment-panel">
@@ -56,14 +57,26 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
         <article><strong>测评说明</strong><p>{assessment.description}</p></article>
         <article><strong>提交后产出</strong><p>系统会同步练习记录、错题本和薄弱点报告，并给出下一步复习建议。</p></article>
       </div>
-      <div className="assessment-actions">
-        {onGenerate ? (
-          <button type="button" className="secondary-action" onClick={onGenerate}>
-            <RefreshCw size={18} /> 生成阶段测评
+      {!result ? (
+        <div className="assessment-actions">
+          {onGenerate ? (
+            <button type="button" className="secondary-action" onClick={onGenerate}>
+              <RefreshCw size={18} /> {hasQuestions ? '重新生成阶段测评' : '生成阶段测评'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={hasQuestions ? 'primary-action' : 'secondary-action'}
+            disabled={!hasQuestions}
+            onClick={onSubmit}
+          >
+            <ClipboardCheck size={18} /> 开始阶段测评
           </button>
-        ) : null}
-        <button type="button" onClick={onSubmit}><ClipboardCheck size={18} /> 开始阶段测评</button>
-      </div>
+        </div>
+      ) : null}
+      {!result && !hasQuestions ? (
+        <p className="task-status">先生成阶段测评，再开始作答。</p>
+      ) : null}
       {result ? (
         <div
           className="assessment-result"
@@ -81,7 +94,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
               <p>本次答对 {result.correctCount}/{result.totalQuestions} 题，需复盘 {result.reviewItems.length} 项。先把测评暴露的问题转成练习、复盘和报告证据。</p>
             </article>
             <div className="assessment-action-grid">
-              {resultActions.map((action) => {
+              {resultActions.map((action, index) => {
                 const mappedAction = action.studentActionType
                   ? assessmentActionByType.get(action.studentActionType)
                   : undefined;
@@ -89,7 +102,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
                   <button
                     key={action.target}
                     type="button"
-                    className="secondary-action assessment-action-button"
+                    className={`${index === 0 ? 'primary-action' : 'secondary-action'} assessment-action-button`}
                     data-action-type={mappedAction?.type}
                     data-action-id={mappedAction?.id}
                     onClick={() => onNavigate?.(action.target, mappedAction ? toCommandDescriptor(mappedAction) ?? undefined : undefined)}

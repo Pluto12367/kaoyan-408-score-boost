@@ -141,7 +141,7 @@ export function ReportSummaryPanel({ student, report, stageReport, masteryMap, l
       ? `还有 ${pendingWrongCount} 道错题尚未标记解决`
       : `还有 ${pendingWrongCount} 道错题待复盘`);
   }
-  if (risks.length === 0) risks.push('当前无明显风险，保持现有节奏即可');
+  if (risks.length === 0) risks.push('暂未识别到需要立即处理的错题或薄弱点；样本较少，以最近一次测评与错题本为准');
 
   const topMasteryWeakPoint = stageReport?.mastery.weakestPoints[0] ?? null;
   const canonicalNodeWeakness = canonicalOverview?.weaknesses.nodeWeaknesses[0] ?? null;
@@ -188,15 +188,22 @@ export function ReportSummaryPanel({ student, report, stageReport, masteryMap, l
   const practiceActionTarget = toRoleSection(practiceAction?.destination ?? 'practice');
 
   const longTermWeakPoints = useMemo(() => {
-    if (canonicalOverview) {
-      return canonicalOverview.weaknesses.nodeWeaknesses.slice(0, 3).map((point) => ({ title: point.title, rate: `掌握 ${formatRatePercent(point.masteryRate)}` }));
-    }
+    const canonicalWeak = (canonicalOverview?.weaknesses.nodeWeaknesses ?? [])
+      .slice(0, 3)
+      .map((point) => ({ title: point.title, rate: `掌握 ${formatRatePercent(point.masteryRate)}` }));
+    if (canonicalWeak.length > 0) return canonicalWeak;
     const weak = (masteryMap?.subjects ?? []).flatMap((subject) =>
       subject.points
         .filter((point) => point.status === 'weak')
         .map((point) => ({ title: point.title, rate: `掌握 ${formatRatePercent(point.masteryRate)}` })),
     );
     if (weak.length > 0) return weak.slice(0, 3);
+    const review = (masteryMap?.subjects ?? []).flatMap((subject) =>
+      subject.points
+        .filter((point) => point.status === 'review')
+        .map((point) => ({ title: point.title, rate: `待补强，掌握 ${formatRatePercent(point.masteryRate)}` })),
+    );
+    if (review.length > 0) return review.slice(0, 3);
     return report.weakPoints.slice(0, 3).map((point) => ({ title: point.title, rate: `正确率 ${point.accuracyRate}%` }));
   }, [canonicalOverview, masteryMap, report.weakPoints]);
 

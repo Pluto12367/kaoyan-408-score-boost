@@ -10,7 +10,7 @@ export function TrainingHero({ model }: TrainingHeroProps) {
   return (
     <GlassCard className="training-room-hero" tone="accent" data-testid="training-room-hero">
       <div className="training-room-hero-copy">
-        <p className="eyebrow">Training Room</p>
+        <p className="eyebrow">专项训练</p>
         <h2>{model.title}</h2>
         <p>保持专注，完成这一轮训练，把当前知识点练得更稳。</p>
       </div>

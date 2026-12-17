@@ -77,7 +77,9 @@ export function StageReportPanel({ report, onRetry }: { report: StageReport | nu
           <p>待复盘 {report.wrong.pendingCount} · 已复盘 {report.wrong.reviewedCount} · 已解决 {report.wrong.resolvedCount}</p>
           {report.wrong.resolvedRate !== null
             ? <small>复盘解决率 {report.wrong.resolvedRate}%</small>
-            : <small>暂无错题数据</small>}
+            : report.wrong.pendingCount + report.wrong.reviewedCount > 0
+              ? <small>复盘解决率 --（样本不足）</small>
+              : <small>暂无错题数据</small>}
           <small>连续学习 {report.streakDays} 天</small>
         </article>
       </div>

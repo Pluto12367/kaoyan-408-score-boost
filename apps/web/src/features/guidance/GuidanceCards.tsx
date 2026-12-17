@@ -153,12 +153,23 @@ export function PrimaryLearningActionCard({
   contract, onNavigate, onStart, onDismiss, progressText, evidenceSlot,
 }: PrimaryLearningActionCardProps) {
   const task = contract.what;
+  const onboardingGate = !task
+    && contract.readiness?.state === 'NO_BASELINE'
+    && contract.readiness.evidenceRefs.includes('onboardingOutstanding');
+  const next = onboardingGate
+    ? {
+        ...contract.next,
+        label: '完成入学诊断',
+        section: 'test' as const,
+        reason: '完成诊断后，系统才能按你的实际水平安排计划与复习。',
+      }
+    : contract.next;
   return (
     <section className="gd-primary panel" aria-label="今天的主行动" data-testid="primary-learning-action">
       <div className="gd-primary-head">
         <div>
           <p className="eyebrow">今天的主行动</p>
-          <h3>{task ? task.title : '今天还没有可执行的任务'}</h3>
+          <h3>{task ? task.title : onboardingGate ? '先完成入学诊断' : '今天还没有可执行的任务'}</h3>
         </div>
         <div className="gd-primary-head-right">
           <span className="gd-today">{contract.today}</span>
@@ -203,16 +214,13 @@ export function PrimaryLearningActionCard({
               className="gd-readiness-state"
               data-testid={`readiness-state-${contract.readiness.state}`}
             >
-              <small>
-                当前状态：{READINESS_STATE_LABEL[contract.readiness.state]}
-                {' · 依据字段：'}{contract.readiness.evidenceRefs.join('、')}
-              </small>
+              <small>当前状态：{READINESS_STATE_LABEL[contract.readiness.state]}</small>
             </p>
           ) : null}
         </div>
       )}
 
-      <NextButton next={contract.next} reason={contract.nextReason} onNavigate={onNavigate} />
+      <NextButton next={next} reason={contract.nextReason} onNavigate={onNavigate} />
       {evidenceSlot}
       <p className="gd-boundary">{contract.boundary}</p>
     </section>

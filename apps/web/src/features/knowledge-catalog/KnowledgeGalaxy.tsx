@@ -104,13 +104,13 @@ export function KnowledgeGalaxy({
       <GlassCard className="knowledge-galaxy-card" data-testid="knowledge-galaxy">
         <div className="knowledge-galaxy-heading">
           <div>
-            <p className="eyebrow">Knowledge Galaxy</p>
+            <p className="eyebrow">图谱视图</p>
             <h3>{subject.name} · 当前视图</h3>
           </div>
         </div>
         <EmptyState
           title="没有可显示的知识节点"
-          description="调整搜索或筛选条件后，Galaxy 会展示当前聚焦的知识点。"
+          description="调整搜索或筛选条件后，图谱会展示当前聚焦的知识点；目录视图始终可用。"
         />
       </GlassCard>
     );
@@ -120,9 +120,9 @@ export function KnowledgeGalaxy({
     <GlassCard className="knowledge-galaxy-card" data-testid="knowledge-galaxy">
       <div className="knowledge-galaxy-heading">
         <div>
-          <p className="eyebrow">Knowledge Galaxy</p>
+          <p className="eyebrow">图谱视图</p>
           <h3>{subject.name} · 当前知识焦点</h3>
-          <p>优先展示当前筛选范围内的重点节点，完整目录仍保留在下方。</p>
+          <p>辅助视图：优先展示筛选范围内的重点节点；关系较稀疏时以目录为准。</p>
         </div>
         <div className="knowledge-galaxy-heading-meta">
           <span>{points.length} 个聚焦节点</span>
@@ -133,15 +133,15 @@ export function KnowledgeGalaxy({
         </div>
       </div>
 
-      <div className="knowledge-galaxy-viewport-tools" aria-label="知识宇宙视图控制">
-        <button type="button" className="knowledge-galaxy-icon-button" aria-label="缩小知识宇宙" title="缩小" onClick={() => changeScale(-0.12)}>
+      <div className="knowledge-galaxy-viewport-tools" aria-label="图谱视图控制">
+        <button type="button" className="knowledge-galaxy-icon-button" aria-label="缩小图谱" title="缩小" onClick={() => changeScale(-0.12)}>
           <Minus size={16} aria-hidden="true" />
         </button>
         <span aria-live="polite">{Math.round(viewport.scale * 100)}%</span>
-        <button type="button" className="knowledge-galaxy-icon-button" aria-label="放大知识宇宙" title="放大" onClick={() => changeScale(0.12)}>
+        <button type="button" className="knowledge-galaxy-icon-button" aria-label="放大图谱" title="放大" onClick={() => changeScale(0.12)}>
           <Plus size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="knowledge-galaxy-icon-button" aria-label="重置知识宇宙视图" title="重置视图" onClick={resetViewport}>
+        <button type="button" className="knowledge-galaxy-icon-button" aria-label="重置图谱视图" title="重置视图" onClick={resetViewport}>
           <RotateCcw size={16} aria-hidden="true" />
         </button>
       </div>
@@ -158,7 +158,7 @@ export function KnowledgeGalaxy({
           className="knowledge-galaxy-svg"
           viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           role="img"
-          aria-label={`${subject.name}知识宇宙`}
+          aria-label={`${subject.name}知识图谱`}
           style={{ transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.scale})` }}
         >
           <defs>

@@ -12,15 +12,15 @@ test('auth gate delegates to the focused product experience', async () => {
 
 test('auth hero omits invented metrics and the AI learning visual', async () => {
   const hero = await source('apps/web/src/features/auth/LoginHero.tsx');
-  assert.match(hero, /408 OS/);
+  assert.match(hero, /计算机考研提分系统/);
   assert.doesNotMatch(hero, /StatsCard|87%|3240/);
   assert.match(hero, /AIVisual/);
 });
 
 test('auth hero positions the product as an AI learning operating system', async () => {
   const hero = await source('apps/web/src/features/auth/LoginHero.tsx');
-  assert.match(hero, /AI 驱动的 408 学习操作系统/);
-  assert.match(hero, /基于 Student State 与 AI 推荐引擎/);
+  assert.match(hero, /计算机考研 408 提分系统/);
+  assert.match(hero, /从诊断、计划、练习到复盘/);
 });
 
 test('styles define tagline and trust copy', async () => {

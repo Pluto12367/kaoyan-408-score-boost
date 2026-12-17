@@ -58,7 +58,7 @@ export function DailyBriefCard() {
 
   return (
     <section className="dashboard-section daily-brief-section" aria-label="今日教练简报">
-      <div className="dashboard-section-heading"><div><span className="dashboard-kicker">Daily Coach</span><h3>今日教练简报</h3></div><span>{brief?.dateKey ?? ''}</span></div>
+      <div className="dashboard-section-heading"><div><span className="dashboard-kicker">今日教练</span><h3>今日教练简报</h3></div><span>{brief?.dateKey ?? ''}</span></div>
       {error ? (
         <p className="dashboard-inline-error" role="status">今日简报加载失败：{error}</p>
       ) : !brief ? (

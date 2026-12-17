@@ -21,7 +21,7 @@ export function TrainingProgress({ model }: TrainingProgressProps) {
     <SurfaceCard className="training-room-progress" data-testid="training-room-progress">
       <div className="training-room-progress-heading">
         <div>
-          <p className="eyebrow">Training Progress</p>
+          <p className="eyebrow">训练进度</p>
           <h3>当前进度</h3>
         </div>
         <strong>题库推进 {model.progress.current} / {model.progress.total}</strong>

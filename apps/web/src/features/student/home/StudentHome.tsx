@@ -194,9 +194,6 @@ export function StudentHome({
       {studentContext?.state === 'error' && !studentContext.data && studentContext.error ? <p className="dashboard-muted" role="status">学生状态摘要暂不可用，当前保留兼容视图：{studentContext.error}</p> : null}
       {canonicalOverviewError && !studentContext?.data ? <p className="dashboard-muted" role="status">新版总览暂不可用，当前保留兼容视图：{canonicalOverviewError}</p> : null}
 
-      <GuidanceLayer facts={facts} onNavigate={onNavigate} surface="home" />
-
-      {/* ---- PRIMARY: exactly one learning action ---- */}
       <PrimaryLearningActionCard
         contract={contract}
         onNavigate={onNavigate}
@@ -206,6 +203,8 @@ export function StudentHome({
           : null}
         evidenceSlot={evidenceSlot}
       />
+
+      <GuidanceLayer facts={facts} onNavigate={onNavigate} surface="home" />
 
       {/* ---- SECONDARY: supports the primary action ---- */}
       <section className="dashboard-secondary-level" aria-label="今日支持信息">

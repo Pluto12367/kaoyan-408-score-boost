@@ -100,7 +100,7 @@ export function TestSection(props: TestSectionProps) {
         {props.stageResult ? (
           <ContextualCoach
             request={{ contextType: 'assessment', assessmentId: assessmentAction?.context.assessmentId ?? props.stageResult.id }}
-            title="测评结果 Contextual AI Coach"
+            title="测评结果 AI 教练"
             prompt="请结合这次测评的薄弱项和错题方向，给出下一步学习建议。"
           />
         ) : null}
