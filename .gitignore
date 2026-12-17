@@ -26,3 +26,6 @@ CLAUDE.local.md
 # 第三方 AI 工具本地状态（不入库）
 .workbuddy/
 .zcode/
+
+.tmp-audit-profile-*/
+.qoder-credits/

@@ -1,0 +1,543 @@
+{
+  "generatedAt": "2026-12-17T02:16:22.250Z",
+  "web": "http://localhost:5173",
+  "login": {
+    "id": "dev-student",
+    "name": "目检学生",
+    "role": "student",
+    "accountStatus": "active",
+    "mustChangePassword": false
+  },
+  "pages": [
+    {
+      "id": "auth",
+      "note": "登录页",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/auth-desktop.png",
+      "metrics": {
+        "buttons": 5,
+        "unnamed": 0,
+        "inputs": 2,
+        "unlabeled": 0,
+        "h1": [
+          "AI 驱动的 408\n学习操作系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "firstContentTop": null,
+        "textLength": 321
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico",
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "home",
+      "note": "学生首页",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/home-desktop.png",
+      "metrics": {
+        "buttons": 48,
+        "unnamed": 16,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1750,
+        "firstContentTop": 354,
+        "textLength": 1024
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-knowledge",
+      "note": "学习-知识目录",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/knowledge-catalog",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/learn-knowledge-desktop.png",
+      "metrics": {
+        "buttons": 52,
+        "unnamed": 0,
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2519,
+        "firstContentTop": null,
+        "textLength": 1630
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-plan",
+      "note": "学习-计划",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/plan",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/learn-plan-desktop.png",
+      "metrics": {
+        "buttons": 27,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1467,
+        "firstContentTop": 354,
+        "textLength": 882
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-bank",
+      "note": "训练-题库",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/question",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-bank-desktop.png",
+      "metrics": {
+        "buttons": 40,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2707,
+        "firstContentTop": 337,
+        "textLength": 1888
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-real-exam",
+      "note": "训练-真题",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/real-exam",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-real-exam-desktop.png",
+      "metrics": {
+        "buttons": 36,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2505,
+        "firstContentTop": 354,
+        "textLength": 1637
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-test",
+      "note": "训练-阶段测评",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/test",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-test-desktop.png",
+      "metrics": {
+        "buttons": 30,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1218,
+        "firstContentTop": 354,
+        "textLength": 531
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-wrong",
+      "note": "复习-错题",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/wrong-book",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/review-wrong-desktop.png",
+      "metrics": {
+        "buttons": 96,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 6337,
+        "firstContentTop": 354,
+        "textLength": 3990
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-memory",
+      "note": "复习-记忆卡",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/memory-card",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/review-memory-desktop.png",
+      "metrics": {
+        "buttons": 27,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1029,
+        "firstContentTop": 354,
+        "textLength": 502
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "analytics",
+      "note": "分析-学情",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/report",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/analytics-desktop.png",
+      "metrics": {
+        "buttons": 64,
+        "unnamed": 0,
+        "inputs": 9,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 11042,
+        "firstContentTop": 424,
+        "textLength": 6110
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "ai",
+      "note": "AI 助教",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/ai",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/ai-desktop.png",
+      "metrics": {
+        "buttons": 31,
+        "unnamed": 0,
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1322,
+        "firstContentTop": null,
+        "textLength": 688
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "auth",
+      "note": "登录页",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/auth-mobile.png",
+      "metrics": {
+        "buttons": 5,
+        "unnamed": 0,
+        "inputs": 2,
+        "unlabeled": 0,
+        "h1": [
+          "AI 驱动的 408\n学习操作系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 958,
+        "firstContentTop": null,
+        "textLength": 261
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "home",
+      "note": "学生首页",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/home-mobile.png",
+      "metrics": {
+        "buttons": 46,
+        "unnamed": 16,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2642,
+        "firstContentTop": 902,
+        "textLength": 948
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-knowledge",
+      "note": "学习-知识目录",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/knowledge-catalog",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/learn-knowledge-mobile.png",
+      "metrics": {
+        "buttons": 52,
+        "unnamed": 0,
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 4858,
+        "firstContentTop": null,
+        "textLength": 1592
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-plan",
+      "note": "学习-计划",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/plan",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/learn-plan-mobile.png",
+      "metrics": {
+        "buttons": 27,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2857,
+        "firstContentTop": 902,
+        "textLength": 844
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-bank",
+      "note": "训练-题库",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/question",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-bank-mobile.png",
+      "metrics": {
+        "buttons": 40,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 4672,
+        "firstContentTop": 902,
+        "textLength": 1850
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-real-exam",
+      "note": "训练-真题",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/real-exam",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-real-exam-mobile.png",
+      "metrics": {
+        "buttons": 36,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 4558,
+        "firstContentTop": 902,
+        "textLength": 1599
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-test",
+      "note": "训练-阶段测评",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/test",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/practice-test-mobile.png",
+      "metrics": {
+        "buttons": 30,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2213,
+        "firstContentTop": 902,
+        "textLength": 493
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-wrong",
+      "note": "复习-错题",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/wrong-book",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/review-wrong-mobile.png",
+      "metrics": {
+        "buttons": 96,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 13226,
+        "firstContentTop": 902,
+        "textLength": 3952
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-memory",
+      "note": "复习-记忆卡",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/memory-card",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/review-memory-mobile.png",
+      "metrics": {
+        "buttons": 27,
+        "unnamed": 0,
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 1806,
+        "firstContentTop": 902,
+        "textLength": 464
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "analytics",
+      "note": "分析-学情",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/report",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/analytics-mobile.png",
+      "metrics": {
+        "buttons": 64,
+        "unnamed": 0,
+        "inputs": 9,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 21758,
+        "firstContentTop": 1019,
+        "textLength": 6072
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "ai",
+      "note": "AI 助教",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/ai",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-audit/ai-mobile.png",
+      "metrics": {
+        "buttons": 31,
+        "unnamed": 0,
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408 提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2518,
+        "firstContentTop": null,
+        "textLength": 650
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    }
+  ],
+  "findings": []
+}

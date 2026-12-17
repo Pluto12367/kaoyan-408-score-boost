@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>方向 B · 现代科技 — 408 提分系统原型</title>
+<style>
+  :root {
+    --bg: #060a12;
+    --bg-2: #0a1020;
+    --panel: #0d1526;
+    --panel-2: #101a30;
+    --line: rgba(148, 163, 184, .14);
+    --line-2: rgba(148, 163, 184, .24);
+    --text: #e7eefb;
+    --text-2: #b7c4da;
+    --muted: #7f8ea8;
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, .12);
+    --violet: #8b5cf6;
+    --violet-soft: rgba(139, 92, 246, .14);
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --mono: "Cascadia Code", "SF Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; }
+  body {
+    margin: 0; background:
+      radial-gradient(1000px 600px at 75% -10%, rgba(34,211,238,.09), transparent 60%),
+      radial-gradient(800px 500px at 10% 0%, rgba(139,92,246,.10), transparent 55%),
+      var(--bg);
+    color: var(--text); font: 14px/1.6 var(--sans); font-variant-numeric: tabular-nums;
+    min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: 78px minmax(0, 1fr); min-height: calc(100vh - 38px); }
+
+  /* rail */
+  .rail {
+    border-right: 1px solid var(--line); background: rgba(10, 16, 32, .6);
+    display: flex; flex-direction: column; align-items: center; padding: 18px 0; gap: 6px;
+    position: sticky; top: 0; height: calc(100vh - 38px);
+  }
+  .rail .logo {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--cyan), var(--violet)); color: #041018;
+    font: 700 12px/1 var(--mono); margin-bottom: 18px;
+  }
+  .rail button {
+    width: 48px; height: 48px; border: 0; background: transparent; border-radius: 12px;
+    display: grid; place-items: center; color: var(--muted); position: relative;
+  }
+  .rail button:hover { color: var(--text); background: rgba(148,163,184,.08); }
+  .rail button[aria-current="page"] { color: var(--cyan); background: var(--cyan-soft); }
+  .rail button[aria-current="page"]::before {
+    content: ""; position: absolute; left: -15px; top: 12px; bottom: 12px; width: 2px;
+    background: var(--cyan); border-radius: 2px;
+  }
+  .rail .gap { flex: 1; }
+  .rail svg { width: 20px; height: 20px; }
+  .rail .tip {
+    position: absolute; left: 58px; top: 50%; transform: translateY(-50%);
+    background: #111b2e; border: 1px solid var(--line-2); padding: 5px 10px; border-radius: 6px;
+    font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s;
+    z-index: 5;
+  }
+  .rail button:hover .tip, .rail button:focus-visible .tip { opacity: 1; }
+
+  .main { min-width: 0; display: flex; flex-direction: column; }
+
+  /* topbar */
+  .top {
+    height: 62px; display: flex; align-items: center; gap: 20px; padding: 0 28px;
+    border-bottom: 1px solid var(--line); background: rgba(6, 10, 18, .72);
+    backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 10;
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .crumbs b { color: var(--text-2); font-weight: 500; }
+  .cmd {
+    margin-left: auto; display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--line); background: rgba(148,163,184,.05); color: var(--muted);
+    padding: 7px 12px; border-radius: 8px; font-size: 12.5px; min-width: 220px;
+  }
+  .cmd kbd { margin-left: auto; font: 500 10.5px/1 var(--mono); border: 1px solid var(--line-2); padding: 3px 5px; border-radius: 4px; color: var(--muted); }
+  .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+  .status-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, #1f2b45, #0f1729); border: 1px solid var(--line-2);
+    font-size: 11px; color: var(--text-2);
+  }
+
+  .view { display: none; padding: 26px 28px 90px; max-width: 1440px; width: 100%; }
+  .view.active { display: block; }
+  h1.page { font-size: 24px; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; margin: 4px 0 4px; }
+  .sub { color: var(--muted); margin: 0; font-size: 13px; }
+
+  .card {
+    background: linear-gradient(160deg, rgba(16, 26, 48, .9), rgba(10, 16, 32, .86));
+    border: 1px solid var(--line); border-radius: 14px;
+  }
+  .eyebrow { font: 600 10.5px/1 var(--mono); letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+
+  /* hero grid */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-top: 22px; }
+  @media (max-width: 1050px) { .hero { grid-template-columns: 1fr; } }
+
+  .focus { position: relative; padding: 24px; overflow: hidden; }
+  .focus::before {
+    content: ""; position: absolute; inset: 0; border-radius: 14px; padding: 1px;
+    background: linear-gradient(120deg, rgba(34,211,238,.65), rgba(139,92,246,.55) 45%, transparent 75%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  .focus .glow { position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(34,211,238,.16), transparent 65%); }
+  .focus h2 { font-size: 22px; line-height: 1.35; font-weight: 650; margin: 12px 0 6px; letter-spacing: -.01em; }
+  .focus p { color: var(--text-2); font-size: 13.5px; margin: 0; max-width: 52ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip {
+    font-size: 11.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2);
+    color: var(--text-2); background: rgba(148,163,184,.06);
+  }
+  .chip.cyan { color: var(--cyan); border-color: rgba(34,211,238,.35); background: var(--cyan-soft); }
+  .chips + .cta-row { margin-top: 22px; display: flex; align-items: center; gap: 12px; }
+  .btn {
+    border: 1px solid var(--line-2); background: rgba(148,163,184,.08); color: var(--text);
+    padding: 10px 18px; border-radius: 9px; font-size: 13.5px;
+  }
+  .btn:hover { background: rgba(148,163,184,.14); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--cyan), #0ea5b7); border: 0; color: #04141a; font-weight: 650;
+    box-shadow: 0 8px 24px rgba(34,211,238,.22);
+  }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.ghost { background: transparent; }
+  .minor { font-size: 12.5px; color: var(--muted); text-decoration: none; border-bottom: 1px dashed var(--line-2); }
+
+  .ring-panel { padding: 22px 24px; display: flex; gap: 26px; align-items: center; }
+  .ring {
+    --v: 58; width: 132px; height: 132px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--cyan) calc(var(--v) * 1%), rgba(148,163,184,.14) 0);
+    display: grid; place-items: center; position: relative;
+  }
+  .ring::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #0b1322; }
+  .ring .num { position: relative; text-align: center; }
+  .ring .num b { display: block; font: 650 30px/1 var(--mono); letter-spacing: -.03em; }
+  .ring .num span { font-size: 10.5px; color: var(--muted); letter-spacing: .1em; }
+  .ring-legend { flex: 1; display: grid; gap: 11px; }
+  .rl { display: grid; grid-template-columns: 74px 1fr 34px; gap: 10px; align-items: center; font-size: 12px; color: var(--text-2); }
+  .rl .track { height: 4px; border-radius: 4px; background: rgba(148,163,184,.12); overflow: hidden; }
+  .rl .track i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--violet), var(--cyan)); }
+  .rl b { font: 500 11.5px/1 var(--mono); text-align: right; color: var(--text); }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  @media (max-width: 1050px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .panel { padding: 20px 22px; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .panel-head h3 { font-size: 14px; font-weight: 600; margin: 0; }
+
+  /* heatmap */
+  .heat { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+  .heat i { aspect-ratio: 1; border-radius: 3px; background: rgba(148,163,184,.08); }
+  .heat i.l1 { background: rgba(34,211,238,.18); }
+  .heat i.l2 { background: rgba(34,211,238,.35); }
+  .heat i.l3 { background: rgba(34,211,238,.6); }
+  .heat i.l4 { background: rgba(34,211,238,.9); box-shadow: 0 0 10px rgba(34,211,238,.35); }
+  .heat-foot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 11px; color: var(--muted); }
+
+  /* AI panel */
+  .ai { display: flex; flex-direction: column; gap: 10px; }
+  .ai .msg {
+    border-left: 2px solid var(--violet); background: var(--violet-soft);
+    padding: 12px 14px; border-radius: 0 10px 10px 0; font-size: 13px; color: var(--text-2);
+  }
+  .ai .msg b { color: var(--text); font-weight: 600; }
+  .ai .meta { font: 10.5px/1 var(--mono); color: var(--muted); letter-spacing: .08em; }
+  .ai .ask {
+    margin-top: auto; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+    border-radius: 9px; padding: 9px 12px; color: var(--muted); font-size: 12.5px;
+  }
+  .ai .ask kbd { margin-left: auto; font: 500 10px/1 var(--mono); border: 1px solid var(--line-2); padding: 2px 5px; border-radius: 4px; }
+
+  /* stats row */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { padding: 16px 18px; }
+  .stat .k { font-size: 11.5px; color: var(--muted); }
+  .stat .v { font: 650 24px/1.2 var(--mono); margin-top: 6px; letter-spacing: -.02em; }
+  .stat .v small { font-size: 11px; color: var(--muted); font-family: var(--sans); margin-left: 6px; font-weight: 400; }
+  .stat .d { font-size: 11.5px; margin-top: 4px; color: var(--green); }
+  .stat .d.warn { color: var(--amber); }
+
+  /* ---------- practice ---------- */
+  .practice-head { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
+  .progress-stream { display: flex; gap: 4px; flex: 1; }
+  .progress-stream i { height: 5px; flex: 1; border-radius: 3px; background: rgba(148,163,184,.12); }
+  .progress-stream i.ok { background: var(--green); }
+  .progress-stream i.cur { background: var(--cyan); box-shadow: 0 0 10px rgba(34,211,238,.5); }
+  .practice-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .practice-grid { grid-template-columns: 1fr; } }
+  .q-card { padding: 26px 30px; }
+  .q-meta { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--muted); }
+  .q-meta .n { font-family: var(--mono); color: var(--cyan); }
+  .stem { font-size: 17px; line-height: 1.9; margin: 18px 0 22px; color: var(--text); }
+  .stem strong { color: var(--cyan); font-weight: 600; }
+  .opts { display: grid; gap: 10px; }
+  .opt {
+    display: grid; grid-template-columns: 30px 1fr auto; gap: 14px; align-items: center;
+    border: 1px solid var(--line); background: rgba(148,163,184,.04); border-radius: 10px;
+    padding: 14px 16px; text-align: left; transition: border-color .12s, background .12s;
+  }
+  .opt:hover { border-color: var(--line-2); background: rgba(148,163,184,.08); }
+  .opt .l {
+    width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+    border: 1px solid var(--line-2); font: 600 11.5px/1 var(--mono); color: var(--text-2);
+  }
+  .opt .t { font-size: 14px; }
+  .opt .s { font-size: 11.5px; color: var(--muted); }
+  .opt.sel { border-color: var(--cyan); background: var(--cyan-soft); }
+  .opt.sel .l { background: var(--cyan); border-color: var(--cyan); color: #04141a; }
+  .opt.right { border-color: rgba(52,211,153,.6); background: rgba(52,211,153,.08); }
+  .opt.right .l { background: var(--green); border-color: var(--green); color: #04141a; }
+  .opt.wrong { border-color: rgba(248,113,113,.6); background: rgba(248,113,113,.08); }
+  .opt.wrong .l { background: var(--red); border-color: var(--red); color: #04141a; }
+  .q-actions { display: flex; gap: 10px; margin-top: 22px; }
+  .q-actions .right { margin-left: auto; }
+  .explain { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px; display: none; }
+  .explain.show { display: block; }
+  .explain h4 { margin: 0 0 6px; font-size: 14px; color: var(--green); }
+  .explain h4.bad { color: var(--red); }
+  .explain p { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.8; }
+  .explain .row { display: flex; gap: 10px; margin-top: 14px; }
+
+  .side { display: grid; gap: 12px; }
+  .timer-card { padding: 20px; display: flex; align-items: center; gap: 16px; }
+  .timer-ring {
+    --v: 30; width: 84px; height: 84px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--violet) calc(var(--v) * 1%), rgba(148,163,184,.14) 0);
+    display: grid; place-items: center; position: relative;
+  }
+  .timer-ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #0b1322; }
+  .timer-ring b { position: relative; font: 600 16px/1 var(--mono); }
+  .timer-card .k { font-size: 11.5px; color: var(--muted); }
+  .timer-card .v { font-size: 13px; margin-top: 4px; color: var(--text-2); }
+  .kp { padding: 18px 20px; }
+  .kp ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+  .kp li { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
+  .kp li b { font-family: var(--mono); font-weight: 500; color: var(--text); }
+  .hint { padding: 18px 20px; border-color: rgba(139,92,246,.35); background: linear-gradient(160deg, rgba(139,92,246,.10), rgba(10,16,32,.86)); }
+  .hint p { margin: 8px 0 0; font-size: 12.5px; color: var(--text-2); line-height: 1.7; }
+
+  /* ---------- review ---------- */
+  .review-top { display: flex; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+  .pill-stat {
+    display: flex; align-items: baseline; gap: 10px; padding: 14px 18px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(148,163,184,.05);
+  }
+  .pill-stat b { font: 650 22px/1 var(--mono); }
+  .pill-stat span { font-size: 12px; color: var(--muted); }
+  .pill-stat.hot b { color: var(--amber); }
+  .pill-stat.cool b { color: var(--cyan); }
+  .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 1050px) { .review-grid { grid-template-columns: 1fr; } }
+  .queue { display: grid; gap: 10px; }
+  .qitem {
+    padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(13,21,38,.72); display: grid; grid-template-columns: 4px minmax(0,1fr) auto; gap: 16px;
+  }
+  .qitem .sev { border-radius: 4px; background: var(--line-2); }
+  .qitem.over .sev { background: var(--amber); box-shadow: 0 0 10px rgba(251,191,36,.35); }
+  .qitem.concept .sev { background: var(--violet); }
+  .qitem.calc .sev { background: var(--cyan); }
+  .qitem h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+  .qitem .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .qitem .side-act { text-align: right; display: grid; gap: 8px; justify-items: end; align-content: center; }
+  .qitem .delta { font: 500 11.5px/1 var(--mono); color: var(--red); }
+  .mini-btn {
+    border: 1px solid var(--line-2); background: transparent; border-radius: 7px;
+    padding: 6px 12px; font-size: 12px; color: var(--text-2);
+  }
+  .mini-btn.primary { border-color: rgba(34,211,238,.5); color: var(--cyan); background: var(--cyan-soft); }
+  .mini-btn:hover { background: rgba(148,163,184,.1); }
+  .curve { padding: 18px 20px; }
+  .curve svg { width: 100%; height: 96px; display: block; margin-top: 10px; }
+  .curve .legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+  .plan { padding: 20px; display: grid; gap: 12px; }
+  .plan .line { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
+  .plan .line b { font-family: var(--mono); font-weight: 500; color: var(--text); }
+  .plan .bar { height: 4px; border-radius: 4px; background: rgba(148,163,184,.12); overflow: hidden; }
+  .plan .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), var(--cyan)); }
+  .disclaimer { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 6px; }
+
+  /* switcher */
+  .switcher {
+    display: flex; align-items: center; gap: 4px; min-height: 38px;
+    background: #0a1020; border-bottom: 1px solid var(--line); color: var(--text);
+    padding: 0 18px; font-size: 12px;
+  }
+  .switcher .tag { color: var(--muted); letter-spacing: .06em; margin-right: 10px; white-space: nowrap; }
+  .switcher button { border: 0; background: transparent; color: var(--text-2); padding: 5px 12px; border-radius: 999px; font-size: 12px; }
+  .switcher button[aria-selected="true"] { background: var(--cyan); color: #04141a; font-weight: 650; }
+  .switcher a { color: var(--muted); text-decoration: none; padding: 5px 6px 5px 12px; border-left: 1px solid var(--line-2); margin-left: 6px; font-size: 12px; }
+  @media (max-width: 640px) { .switcher { padding: 0 10px; } .switcher .tag { display: none; } }
+
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    .rail {
+      position: fixed; bottom: 0; top: auto; height: 62px; width: 100%; flex-direction: row;
+      justify-content: space-around; padding: 0 8px; z-index: 40; border-right: 0; border-top: 1px solid var(--line);
+      background: rgba(6,10,18,.95); backdrop-filter: blur(12px);
+    }
+    .rail .logo { display: none; }
+    .rail .gap { display: none; }
+    .rail button[aria-current="page"]::before { left: 10px; right: 10px; top: auto; bottom: 4px; width: auto; height: 2px; }
+    .main { padding-bottom: 62px; }
+    .view { padding: 18px 16px 90px; }
+    .top { padding: 0 16px; }
+    .cmd { min-width: 0; }
+    .cmd span { display: none; }
+    .hero { margin-top: 14px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .qitem { grid-template-columns: 4px 1fr; }
+    .qitem .side-act { grid-column: 2; justify-items: start; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<nav class="switcher" role="tablist" aria-label="原型页面切换">
+  <span class="tag">原型 · 方向 B · 现代科技</span>
+  <button role="tab" aria-selected="true" data-goto="home">学习首页</button>
+  <button role="tab" aria-selected="false" data-goto="practice">训练室</button>
+  <button role="tab" aria-selected="false" data-goto="review">错题复盘</button>
+  <a href="index.html">返回对比</a>
+</nav>
+<div class="app">
+  <aside class="rail" aria-label="主导航">
+    <div class="logo" aria-hidden="true">408</div>
+    <button data-goto="home" data-nav="home" aria-current="page" aria-label="首页">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span class="tip">首页</span>
+    </button>
+    <button data-goto="home" data-nav="learn" aria-label="学习">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5h16"/></svg><span class="tip">学习</span>
+    </button>
+    <button data-goto="practice" data-nav="practice" aria-label="训练">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg><span class="tip">训练</span>
+    </button>
+    <button data-goto="review" data-nav="review" aria-label="复习">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg><span class="tip">复习</span>
+    </button>
+    <button data-goto="home" data-nav="report" aria-label="分析">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="tip">分析</span>
+    </button>
+    <div class="gap"></div>
+    <button data-goto="home" data-nav="ai" aria-label="AI 助教">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4"/><circle cx="12" cy="12" r="3.2"/></svg><span class="tip">AI 助教</span>
+    </button>
+    <div class="avatar" aria-label="林知远">林</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumbs"><b>408 OS</b><span>/</span><span id="crumb">学习总览</span></div>
+      <div class="status-dot"><i></i>已同步 · 10:16</div>
+      <button class="cmd" aria-label="搜索题目或知识点">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>搜索题目 / 知识点</span><kbd>Ctrl K</kbd>
+      </button>
+    </header>
+
+    <main>
+      <!-- ============ 学习总览 ============ -->
+      <section class="view active" id="view-home" aria-labelledby="h-home">
+        <p class="eyebrow" style="margin:18px 0 6px">2026-12-17 · 星期三</p>
+        <h1 class="page" id="h-home">学习总览</h1>
+        <p class="sub">距离考试 3 天 · 今日计划 70 分钟 · 连续学习 12 天</p>
+
+        <div class="hero">
+          <div class="card focus">
+            <div class="glow" aria-hidden="true"></div>
+            <p class="eyebrow" style="color:var(--cyan)">下一步 · 最高收益</p>
+            <h2>树的遍历专项 · 20 题</h2>
+            <p>由前序与中序还原二叉树是你近 7 天失分最集中的考点。完成本组后，同考点的 3 项错题将自动进入复盘队列。</p>
+            <div class="chips">
+              <span class="chip cyan">数据结构</span>
+              <span class="chip">约 35 分钟</span>
+              <span class="chip">正确率 71%</span>
+              <span class="chip">20 题</span>
+            </div>
+            <div class="cta-row">
+              <button class="btn primary" data-goto="practice">开始训练</button>
+              <a class="minor" href="#review" data-goto="review">先处理 3 项逾期错题</a>
+            </div>
+          </div>
+
+          <div class="card ring-panel">
+            <div class="ring" style="--v:58" role="img" aria-label="总掌握度 58%">
+              <div class="num"><b>58</b><span>总掌握度 %</span></div>
+            </div>
+            <div class="ring-legend">
+              <div class="rl"><span>数据结构</span><div class="track"><i style="width:68%"></i></div><b>68%</b></div>
+              <div class="rl"><span>组成原理</span><div class="track"><i style="width:54%"></i></div><b>54%</b></div>
+              <div class="rl"><span>操作系统</span><div class="track"><i style="width:61%"></i></div><b>61%</b></div>
+              <div class="rl"><span>计算机网络</span><div class="track"><i style="width:47%"></i></div><b>47%</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="card stat"><div class="k">本周答题</div><div class="v">126<small>题</small></div><div class="d">较上周 +18%</div></div>
+          <div class="card stat"><div class="k">到期复习</div><div class="v">8<small>项</small></div><div class="d warn">3 项已逾期</div></div>
+          <div class="card stat"><div class="k">错题总数</div><div class="v">47<small>项</small></div><div class="d">本周新增 5</div></div>
+          <div class="card stat"><div class="k">平均用时</div><div class="v">1:48<small>每题</small></div><div class="d">较上周 −12s</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card panel">
+            <div class="panel-head"><h3>学习节律 · 最近 14 天</h3><span class="eyebrow">Units / day</span></div>
+            <div class="heat" role="img" aria-label="最近 14 天学习活跃度">
+              <i class="l2"></i><i class="l3"></i><i class="l3"></i><i class="l4"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+              <i class="l3"></i><i class="l4"></i><i class="l3"></i><i class="l2"></i><i class="l3"></i><i class="l1"></i><i></i>
+            </div>
+            <div class="heat-foot"><span>12 月 4 日</span><span>连续 12 天</span><span>今天</span></div>
+            <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+              <div class="rl" style="grid-template-columns:96px 1fr 44px"><span>今日目标</span><div class="track"><i style="width:0%"></i></div><b>0 / 3</b></div>
+            </div>
+          </div>
+
+          <div class="card panel ai">
+            <div class="panel-head"><h3>AI 学习教练</h3><span class="eyebrow" style="color:var(--violet)">在线</span></div>
+            <p class="meta">10:12 · 基于近 7 天答题记录</p>
+            <div class="msg">
+              你在<b>树的遍历</b>上连续 2 次把「前序 + 中序」与「后序 + 中序」的还原方向搞混。建议先做 20 题专项，再回到 3 项逾期错题——顺序反过来会强化错误路径。
+            </div>
+            <div class="msg" style="border-color:var(--cyan);background:var(--cyan-soft)">
+              <b>计算机网络</b>掌握度本周下降 4%，主要来自 TCP 拥塞窗口计算。完成今日计划后可安排 12 张记忆卡。
+            </div>
+            <button class="ask" aria-label="向 AI 提问">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg>
+              问一问今天的安排
+              <kbd>Enter</kbd>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 训练室 ============ -->
+      <section class="view" id="view-practice" aria-labelledby="h-practice">
+        <p class="eyebrow" style="margin:18px 0 6px">训练 · 数据结构 / 树的遍历</p>
+        <div class="practice-head">
+          <h1 class="page" id="h-practice" style="margin:0">训练室</h1>
+          <div class="progress-stream" role="img" aria-label="本组进度 3 / 20">
+            <i class="ok"></i><i class="ok"></i><i class="cur"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span class="eyebrow" style="white-space:nowrap">03 / 20</span>
+        </div>
+
+        <div class="practice-grid">
+          <div class="card q-card">
+            <div class="q-meta"><span class="n">Q03</span><span>·</span><span>线性表</span><span>·</span><span>难度 中</span><span>·</span><span>预计 2 分钟</span></div>
+            <p class="stem">
+              在长度为 <i>n</i> 的顺序表中（存储空间充足），下列哪些操作<strong>必然</strong>导致元素移动次数与 <i>n</i> 同阶？<br />
+              I. 表头插入一个元素　II. 表尾插入一个元素　III. 表头删除一个元素　IV. 表尾删除一个元素
+            </p>
+            <div class="opts" role="radiogroup" aria-label="选项">
+              <button class="opt" role="radio" aria-checked="false"><span class="l">A</span><span class="t">I、II</span><span class="s"></span></button>
+              <button class="opt" role="radio" aria-checked="false"><span class="l">B</span><span class="t">I、III</span><span class="s"></span></button>
+              <button class="opt" role="radio" aria-checked="false"><span class="l">C</span><span class="t">II、IV</span><span class="s"></span></button>
+              <button class="opt" role="radio" aria-checked="false"><span class="l">D</span><span class="t">仅 I</span><span class="s"></span></button>
+            </div>
+            <div class="q-actions">
+              <button class="btn primary" id="submit">提交答案</button>
+              <button class="btn ghost">标记待查</button>
+              <button class="btn ghost right">跳过</button>
+            </div>
+            <div class="explain" id="explain" role="status" aria-live="polite"></div>
+          </div>
+
+          <aside class="side">
+            <div class="card timer-card">
+              <div class="timer-ring" style="--v:30" role="timer" aria-label="剩余时间 24 分 18 秒"><b id="timer">24:18</b></div>
+              <div>
+                <div class="k">本组已用时</div>
+                <div class="v">5:42 · 预计还剩 29 分钟</div>
+              </div>
+            </div>
+            <div class="card kp">
+              <p class="eyebrow">本题考点</p>
+              <ul>
+                <li><span>顺序表插入</span><b>O(n)</b></li>
+                <li><span>顺序表删除</span><b>O(n)</b></li>
+                <li><span>表尾操作</span><b>O(1)</b></li>
+                <li><span>移动次数</span><b>n / n−1</b></li>
+              </ul>
+            </div>
+            <div class="card hint">
+              <p class="eyebrow" style="color:var(--violet)">AI 提示 · 不直接给答案</p>
+              <p>先分别画一个长度 4 的顺序表，把 I–IV 各操作一遍，记下每次移动了几个元素，再判断哪一个是"必然"。</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============ 恢复中心 ============ -->
+      <section class="view" id="view-review" aria-labelledby="h-review">
+        <p class="eyebrow" style="margin:18px 0 6px">复习 · 恢复中心</p>
+        <h1 class="page" id="h-review">恢复中心</h1>
+        <p class="sub">按遗忘曲线排序，先恢复即将遗忘的内容，再处理新增错题。</p>
+
+        <div class="review-top">
+          <div class="pill-stat hot"><b>8</b><span>待复盘</span></div>
+          <div class="pill-stat"><b>3</b><span>已逾期</span></div>
+          <div class="pill-stat cool"><b>25</b><span>预计分钟</span></div>
+          <div class="pill-stat"><b>+6%</b><span>预计掌握度恢复</span></div>
+        </div>
+
+        <div class="review-grid">
+          <div>
+            <div class="card panel" style="padding:16px 18px;margin-bottom:12px;display:flex;align-items:center;gap:14px">
+              <span class="eyebrow" style="color:var(--amber)">恢复窗口 19:00 – 19:40</span>
+              <div class="progress-stream" style="max-width:320px"><i class="ok"></i><i></i><i></i><i></i><i></i></div>
+              <span style="margin-left:auto;font-size:11.5px;color:var(--muted)">逾期越久，恢复成本越高</span>
+            </div>
+
+            <div class="queue" role="list">
+              <article class="qitem over" role="listitem">
+                <span class="sev" aria-hidden="true"></span>
+                <div>
+                  <h4>由前序与中序序列还原二叉树，并写出后序序列</h4>
+                  <div class="meta"><span>数据结构 · 树的遍历</span><span>错过 2 次</span><span>上次 12-14</span><span style="color:var(--amber)">逾期 3 天</span></div>
+                </div>
+                <div class="side-act"><span class="delta">掌握度 −3%</span><button class="mini-btn primary">重做原题</button></div>
+              </article>
+
+              <article class="qitem over" role="listitem">
+                <span class="sev" aria-hidden="true"></span>
+                <div>
+                  <h4>两级页表下，访问一个虚地址的平均访问时间</h4>
+                  <div class="meta"><span>计算机组成原理 · 存储系统</span><span>错过 1 次</span><span>上次 12-12</span><span style="color:var(--amber)">逾期 5 天</span></div>
+                </div>
+                <div class="side-act"><span class="delta">掌握度 −2%</span><button class="mini-btn primary">重做原题</button></div>
+              </article>
+
+              <article class="qitem concept" role="listitem">
+                <span class="sev" aria-hidden="true"></span>
+                <div>
+                  <h4>快速排序最坏时间复杂度及其退化条件</h4>
+                  <div class="meta"><span>数据结构 · 排序</span><span>错过 3 次</span><span>上次 12-10</span><span>概念混淆</span></div>
+                </div>
+                <div class="side-act"><span class="delta">掌握度 −4%</span><button class="mini-btn">看变式</button></div>
+              </article>
+
+              <article class="qitem calc" role="listitem">
+                <span class="sev" aria-hidden="true"></span>
+                <div>
+                  <h4>TCP 慢开始与拥塞避免的窗口变化过程</h4>
+                  <div class="meta"><span>计算机网络 · 传输层</span><span>错过 1 次</span><span>上次 12-15</span><span>计算失误</span></div>
+                </div>
+                <div class="side-act"><span class="delta">掌握度 −1%</span><button class="mini-btn">记忆卡</button></div>
+              </article>
+            </div>
+            <p class="disclaimer">列表只展示本轮 4 项；其余 4 项在本轮完成后按遗忘曲线出现。预计掌握度恢复为模型估算（PROXY），不是已验证提分。</p>
+          </div>
+
+          <aside class="side">
+            <div class="card curve">
+              <p class="eyebrow">遗忘曲线 · 未来 7 天</p>
+              <svg viewBox="0 0 260 96" role="img" aria-label="未来 7 天遗忘与恢复曲线">
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#22d3ee" stop-opacity=".35"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 22 C 30 26, 50 40, 80 46 S 130 58, 160 60 S 220 64, 260 66 L260 96 L0 96 Z" fill="url(#g1)"/>
+                <path d="M0 22 C 30 26, 50 40, 80 46 S 130 58, 160 60 S 220 64, 260 66" fill="none" stroke="#22d3ee" stroke-width="1.6"/>
+                <path d="M0 46 C 30 38, 50 30, 80 26 S 140 22, 180 20 S 230 19, 260 18" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-dasharray="4 4"/>
+                <circle cx="80" cy="46" r="2.6" fill="#22d3ee"/>
+                <circle cx="80" cy="26" r="2.6" fill="#8b5cf6"/>
+              </svg>
+              <div class="legend"><span>不复习</span><span>今日复盘后</span><span>7 天后</span></div>
+            </div>
+            <div class="card plan">
+              <p class="eyebrow">本轮计划</p>
+              <div class="line"><span>恢复 4 项逾期错题</span><b>约 18 分钟</b></div>
+              <div class="bar"><i style="width:22%"></i></div>
+              <div class="line"><span>新增 2 组同考点变式</span><b>约 7 分钟</b></div>
+              <div class="bar"><i style="width:0%"></i></div>
+              <button class="btn primary" style="margin-top:6px">开始复盘</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  const views = { home: '学习总览', practice: '训练室', review: '恢复中心' };
+  const goto = (view) => {
+    if (!views[view]) return;
+    document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === 'view-' + view));
+    document.querySelectorAll('.switcher [data-goto]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.goto === view)));
+    document.querySelectorAll('.rail button').forEach((b) => {
+      if (b.dataset.nav === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.getElementById('crumb').textContent = views[view];
+    window.scrollTo({ top: 0 });
+    location.hash = view;
+  };
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-goto]');
+    if (!el) return;
+    e.preventDefault();
+    goto(el.dataset.goto);
+  });
+  if (location.hash.slice(1) in views) goto(location.hash.slice(1));
+
+  const opts = [...document.querySelectorAll('.opt')];
+  let chosen = null;
+  opts.forEach((opt) => opt.addEventListener('click', () => {
+    opts.forEach((o) => { o.classList.remove('sel'); o.setAttribute('aria-checked', 'false'); });
+    opt.classList.add('sel'); opt.setAttribute('aria-checked', 'true');
+    chosen = opt.querySelector('.l').textContent;
+  }));
+  const explain = document.getElementById('explain');
+  document.getElementById('submit').addEventListener('click', () => {
+    if (!chosen) { explain.className = 'explain show'; explain.innerHTML = '<p style="color:var(--amber)">请先选择一个答案。</p>'; return; }
+    const correct = 'D';
+    opts.forEach((o) => {
+      const l = o.querySelector('.l').textContent;
+      if (l === correct) o.classList.add('right');
+      if (l === chosen && l !== correct) o.classList.add('wrong');
+      o.querySelector('.s').textContent = l === correct ? '正确' : (l === chosen ? '你的选择' : '');
+    });
+    const ok = chosen === correct;
+    explain.className = 'explain show';
+    explain.innerHTML =
+      '<h4 class="' + (ok ? '' : 'bad') + '">' + (ok ? '回答正确 · 用时 1 分 42 秒' : '正确答案 D · 你的选择 ' + chosen) + '</h4>' +
+      '<p>表头插入需要后移 n 个元素，表头删除需要前移 n−1 个元素，均为 O(n)。表尾插入在容量足够时无需移动，表尾删除同样为 O(1)。所以只有 I 必然与 n 同阶。</p>' +
+      '<div class="row"><button class="btn primary">下一题</button><button class="btn ghost">看同考点变式</button></div>';
+    document.getElementById('submit').disabled = true;
+  });
+
+  let t = 24 * 60 + 18;
+  setInterval(() => {
+    if (t <= 0) return; t -= 1;
+    document.getElementById('timer').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }, 1000);
+</script>
+</body>
+</html>

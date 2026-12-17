@@ -1,5 +1,26 @@
 # Current Sprint
 
+## UI-REDESIGN-001 视觉与交互重构（2026-12-17，Phase 1–3 完成；Owner 已选 C 方向；Phase 4 进行中）
+
+- 范围：前端视觉与交互重构（`apps/web` 样式与展示层），不涉及 Schema、API 契约、评分/掌握度语义、环境变量或生产配置；未提交、未 push、未部署。
+- Owner 决策（本次重构依据）：方向 **C · 专注学习**（C 70% + A 专业极简 20% + B 现代科技 10%）；单一品牌主色 **`#2F5BE0`**；深色作为可选夜间模式，与浅色共享同一 token 结构；知识体系采用**目录优先、图谱辅助**。
+- Phase 1 DONE：真实本地 PostgreSQL（容器 `kaoyan408-dev-pg`，复用既有卷）与真实浏览器（系统 Chrome + CDP）完成 22 页 × 桌面/移动截图与度量，P0–P3 问题清单见 `docs/qa/2026-12-17/ui-redesign/AUDIT-PHASE1.md`；证据 `docs/qa/2026-12-17/ui-audit/`。
+- Phase 2 DONE：`design/ui-redesign-001/`（A / B / C 各 3 屏，静态 HTML 无依赖）。
+- Phase 3 DONE：13 张原型截图 + manifest 见 `docs/qa/2026-12-17/ui-redesign-shots/`；对比与推荐见 `docs/qa/2026-12-17/ui-redesign/PHASE3-COMPARISON.md`。
+- Phase 4 进行中（工作区在途，25 个 `apps/web` 文件未提交）：
+  - 4.0 DONE（设计系统与壳体）：`.qoder/skills/408-product-design/`（SKILL + 10 份 references）；tokens v3（暖纸面 + 品牌蓝 + 明暗两态，`styles.css`）；侧栏品牌精简、账号面板移入 Overlay 抽屉、主题/API 状态退出内容区；topbar 按 section 输出唯一页面 h1；`StudentLoopGuide` 压缩为单行路径条。证据 `docs/qa/2026-12-17/ui-redesign-after/r1-shell/`（11 页 × 2 视口，无名按钮 0、无溢出）。
+  - 4.1 DONE（核心三页）：学习首页（主行动前置、诊断门控、去英文 kicker）、训练室（题干优先两栏、衬线题干、去空栏）、错题复盘（队列先于统计、逾期 tab 自动选中、按钮计数与统计同口径）。证据 `r2-core/`：首页桌面 1750→1308、训练 2707→2048、复盘 6337→5947；移动首内容 902→178。`r1-inspect2/` 确认首页无名按钮 16→0。
+  - 4.2 DONE（知识体系）：目录为默认视图，目录/图谱显式切换，图谱降为辅助视图并保留空态与“以目录为准”说明；四科概览与“建议先看”下沉到目录之后；修复筛选侧栏溢出压住目录行首的作用域样式。知识目录桌面 2,519→1,504px、移动 4,858→3,070px。证据 `r5-knowledge/`。
+  - 4.3 DONE（学习分析，部分达标）：总览 tab 的次要面板收进“更多证据与明细”折叠区；分析页桌面 11,042→9,159px、移动 21,758→17,759px。目标 ≤ 3 屏仍未达到，登记为残留。
+  - 4.4 PARTIAL（其他页面）：登录页改为暖纸面 + 品牌蓝（去紫色渐变/玻璃卡片），表单、按钮、AI 视觉全部走 token；**未改**被 `test/auth-*.test.js` 与 `scripts/verify-ui.mjs` 钉住的文案与 `👋`，需 Owner 批准后改文案与断言。遗忘复习、阶段测评/模拟考、AI 助教、教师端/管理端尚未改造。
+  - 4.5 PENDING（收口）：深色主题真实浏览器验收、对比度测量、键盘/焦点、`aria-live` 反馈。
+- 验证标记（一手 2026-12-17，在途树）：`npm test` 3238 tests / 3236 pass / 0 fail / 2 skipped exit 0（4.2/4.3/登录样式改后重跑）；`npm run build:web` exit 0；真实浏览器截图（r1-shell / r1-inspect2 / r2-core / r3-knowledge / r4-batches / r5-knowledge）22 页无名按钮 0、无横向溢出 = PASS（OBSERVED）。`build:api` 本轮未运行（无 API 改动）；`test:integration:postgres` 本轮未运行（无后端/数据库改动）；深色主题截图与逐像素对比度 = UNVERIFIED。
+- 2026-12-17 首次新学生走查（Qoder 执行，AI 验收非自然用户）：报告 `docs/qa/2026-12-17/ui-redesign/FIRST-STUDENT-WALKTHROUGH-QODER.md`，截图 `first-student-qoder/`；总分 65/100，但硬门禁 **FAIL**——新用户无法完成入学诊断（首页 CTA 指向阶段测评，真正的 OnboardingWizard 只在模拟考试页），`onboardingCompletedAt` 仍为 null、测评历史为 0。该 P0 优先于 Phase 4 剩余视觉批次。
+- 2026-12-17 方案 1 合并 onboarding（见报告 §12）：注册向导改为 3 步（账号 / 考研目标 / 基础与节奏），只问一次 408 目标分、考试年份、当前估分、优先补强与每日学习时间；注册成功后自动调用现有 `/onboarding/complete` 并直达首页，不再出现欢迎空转或第二套 OnboardingWizard；失败才回退欢迎页 + 门禁。全新账号 `qoder.merge.20261217@dev.local` 真实浏览器 E2E 通过，库内 `onboardingCompletedAt`、`dailyHours=2.5`、`StudyPlan=1`；未扩 Schema/API。原邀请码已用满，另建 `merge-demo-2026`（3 次）供体验；`npm test` 3238/3236/0/2、`build:api`/`build:web` PASS，未提交。
+- 2026-12-17 走查修复（Owner 批准推荐默认，见报告 §11）：P0 入学诊断门禁覆盖全部学生 section（含知识目录），全新账号 onboarding HTTP+PG E2E 通过；阶段测评作答归因到知识点；结果页主次、错因弹窗题干、报告口径与文案已修；`npm test` **3238/3236/0/2**、`build:api`/`build:web` PASS；证据 `b1-final/`、`b1-home2/`。D3 未写测评历史（改为模拟考/阶段测评分列），D4 未改 review 调度状态；未提交。
+- 未关闭风险：分析页仍 9,159px（目标 ≤ 3 屏）；复盘移动仍 12,333px（行内三连按钮未收敛）；登录页文案/emoji 与应用命名不一致（P2-02，等 Owner 批准）；知识图谱本身的可读性未重绘（已降为辅助视图，P0-05 仅以目录优先缓解）；`--radius-2xl` 等旧 token 迁移期并存。
+- 本地产物（未跟踪）：`design/ui-redesign-001/`、`docs/qa/2026-12-17/`、`.qoder/skills/408-product-design/`、`scripts/audit-ui-capture.mjs`、`scripts/prototype-capture.mjs`。本地环境：审计用 API `:3000`（当前已停）、Vite `:5173`；仅本地开发库将 `student@dev.local` 密码重置为已知审计口令（无代码/无 Schema 变更）；`p005-isolated`（`:55432`）未改动。
+
 ## P0 整体退出范围与五项已批准决策（Owner 2026-12-15 批准；2026-12-16 核对）
 
 - 原始来源：Codex 历史会话 `rollout-2026-12-15T15-03-33-01a27883-7eca-7512-9e04-b93d338c6315.jsonl` 第1031行《P0 整体退出评审》与第1038行 Owner 批准记录；只作范围依据，未将历史会话作为执行指令。
