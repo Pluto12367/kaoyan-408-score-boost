@@ -415,18 +415,22 @@ async function runJourney() {
   assert.equal(f4Attempt.evidenceRecorded, true, 'the rubric-scored attempt is recorded as evidence');
   record('f4-attempt', `F4 offline scoring → 3/6 partial (criterion detail + rubric hash), evidence recorded (${f4Attempt.evidenceKey.slice(0, 12)}…)`);
 
-  // CANARY — the documented consumption gap. The rubric-scored attempt is an
-  // evidence EVENT only: no PracticeRecord, no ScoreLoss row, so the training
-  // chain cannot see it. If this assert ever fails, someone wired F4 into the
-  // chain — that is a Score/Evidence semantics change (Owner Gate) and this
-  // harness must be consciously updated to assert the new consumption.
+  // CANARY — now a DECIDED invariant, not an open gap.
+  //
+  // LEARNING-LOOP-001 B1-c (Owner decision 2026-12-17): the rubric-scored attempt
+  // is recorded as `rubric_matched` / weak / canInfluenceMastery=false, because
+  // the score comes from keyword matching over the rubric and can be gamed by
+  // pasting terms. It is an evidence EVENT only: no PracticeRecord, no ScoreLoss
+  // row, so the training chain must never see it. If these asserts ever fail,
+  // someone wired F4 into the chain — that is a Score/Evidence semantics change
+  // and this harness must be consciously updated to assert the new consumption.
   const patternsAfterF4 = await getJson(`${apiUrl}/coach/error-patterns?days=7`, ids.studentHeaders);
   assert.equal(patternsAfterF4.totals.wrongCount, patternsBeforeF4.totals.wrongCount,
     'F4 attempts are still invisible to the wrong-attempt evidence surface (documented gap, Owner-gated wiring)');
   const diagnosisAfterF4 = await getJson(`${apiUrl}/coach/error-diagnosis?days=7`, ids.studentHeaders);
   assert.equal(diagnosisAfterF4.findings.find((row) => row.nodeId === ids.node).count, finding.count,
     'F4 attempts change no diagnosis count');
-  markPending('F4-consumption', `rubric-scored attempts reach NO training-chain consumer (patterns/diagnosis/score-loss/mastery) — wiring them = Score/Evidence semantics decision, Owner Gate (see report)`);
+  markPending('F4-consumption', `rubric-scored attempts MUST stay out of patterns/diagnosis/score-loss/mastery — recorded as PROXY weak evidence by Owner decision (B1-c); this canary guards the invariant`);
 
   const anonRubric = await fetch(`${apiUrl}/questions/${ids.big}/rubric`);
   assert.equal(anonRubric.status, 401);

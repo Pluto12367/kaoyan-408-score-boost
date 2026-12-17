@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect } from 'react';
 import { Target, Clock, AlertTriangle, TrendingUp, BookOpen } from 'lucide-react';
 import { fetchExamReport, generatePostExamReviewTasks, fetchScoreHistory, type ExamReport as ReportType, type PostExamReviewTasks, type ScoreHistory } from '../api/endpoints/exam';
+import { AssessmentHistoryImportForm } from '../features/diagnostic/AssessmentHistoryImportForm';
 
 interface Props {
   sessionId: string;
@@ -240,6 +241,15 @@ export function ExamReportView({ sessionId, onClose }: Props) {
       {historyError === null && scoreHistory === null ? (
         <div className="report-section"><p className="task-status">正在加载历史练习正确率...</p></div>
       ) : null}
+      {/* LEARNING-LOOP-001 B1-b：考完正是录入真实成绩的时机。此前该入口只在
+          「分析 → 资源与反馈」三级深处，等于把 PRIMARY 校准层唯一的低成本来源
+          藏了起来。系统内模考不会被自动记为真实成绩。 */}
+      <div className="report-section" data-testid="exam-real-score-entry">
+        <AssessmentHistoryImportForm
+          heading="这次是真实考试吗？"
+          hint="如果这是考场真实成绩或机构模考的真实分数，录入后系统才能把它作为你水平的真实参照。本次系统内模考不会自动记为真实成绩。"
+        />
+      </div>
     </div>
   );
 }

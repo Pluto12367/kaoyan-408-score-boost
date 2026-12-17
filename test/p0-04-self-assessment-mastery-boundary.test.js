@@ -430,12 +430,11 @@ test('P0-04-R1: score history copy and teacher/home displays no longer package o
   assert.match(launchpad, /客观题正确率/);
   assert.doesNotMatch(launchpad, /本次模拟：\$\{examResult\.score\} 分/);
 
+  // LEARNING-LOOP-001 B3：教师端只剩只读学情报告，不再展示试卷结果 ——
+  // 「不得显示客观题得分」由「根本不展示试卷结果」满足（约束不放松）。
+  // 原 `useTeacherActions.ts` 的断言随该文件删除：它零 importer，其提交文案
+  // 从未可达，原本测的是死代码。
   const teacherWorkspace = await read('apps/web/src/features/teacher/TeacherWorkspace.tsx');
-  assert.match(teacherWorkspace, /客观题正确率/);
   assert.doesNotMatch(teacherWorkspace, /客观题得分/);
-
-  const teacherActions = await read('apps/web/src/features/teacher/useTeacherActions.ts');
-  assert.match(teacherActions, /客观题正确率 \$\{result\.accuracyRate\}%/);
-  assert.doesNotMatch(teacherActions, /\$\{result\.score\} 分/);
-  assert.doesNotMatch(teacherActions, /\$\{mockResult\.score\} 分/);
+  assert.doesNotMatch(teacherWorkspace, /paper-result-panel/, '教师端不再渲染试卷结果面板');
 });

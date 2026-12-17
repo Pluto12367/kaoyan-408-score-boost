@@ -117,12 +117,30 @@ function NextButton({ next, reason, onNavigate, onAccept, testId }: {
 
 // ------------------------------------------------------------- G1.2 TODAY
 
+/** LEARNING-LOOP-001 B2-c：学习就绪状态的中文标签（纯展示，判定在 shared）。 */
+const READINESS_STATE_LABEL: Record<string, string> = {
+  STUCK: '当前这道题卡住了',
+  NO_BASELINE: '系统还不认识你',
+  NO_PLAN_TODAY: '今天还没有计划',
+  REVIEW_DUE: '有到期复习',
+  NEAR_EXAM: '临近考试',
+  PRESCRIPTION: '有可执行的训练阶梯',
+  HAS_TASK: '有待办任务',
+  ALL_DONE: '今天够了',
+};
+
 export interface PrimaryLearningActionCardProps {
   contract: TodayMissionContract;
   onNavigate: (section: RoleSection) => void;
   onStart?: () => void;
   onDismiss?: () => void;
   progressText?: string | null;
+  /**
+   * LEARNING-LOOP-001 B1-a：主行动的「依据层」插槽。渲染在 CTA 与 NEXT 之后，
+   * 由调用方以原生 <details> 承载（渐进披露，零 JS 状态）。它解释主行动，
+   * 不与主行动竞争按钮层级——因此插槽内不得出现 primary-action。
+   */
+  evidenceSlot?: ReactNode;
 }
 
 /**
@@ -132,7 +150,7 @@ export interface PrimaryLearningActionCardProps {
  * Context by StudentHome.
  */
 export function PrimaryLearningActionCard({
-  contract, onNavigate, onStart, onDismiss, progressText,
+  contract, onNavigate, onStart, onDismiss, progressText, evidenceSlot,
 }: PrimaryLearningActionCardProps) {
   const task = contract.what;
   return (
@@ -174,10 +192,28 @@ export function PrimaryLearningActionCard({
           ) : null}
         </>
       ) : (
-        <p className="gd-primary-meta">系统不会为了填满页面而给你安排一个任务。</p>
+        <div className="gd-primary-empty">
+          {/* LEARNING-LOOP-001 B2-c：今天没有可执行任务时，用状态机判定给出
+              正面指引，而不是一片空白。零作答的新学生此前正是看到空白主行动位。 */}
+          <p className="gd-primary-meta">
+            {contract.readiness ? contract.readiness.reason : '系统不会为了填满页面而给你安排一个任务。'}
+          </p>
+          {contract.readiness ? (
+            <p
+              className="gd-readiness-state"
+              data-testid={`readiness-state-${contract.readiness.state}`}
+            >
+              <small>
+                当前状态：{READINESS_STATE_LABEL[contract.readiness.state]}
+                {' · 依据字段：'}{contract.readiness.evidenceRefs.join('、')}
+              </small>
+            </p>
+          ) : null}
+        </div>
       )}
 
       <NextButton next={contract.next} reason={contract.nextReason} onNavigate={onNavigate} />
+      {evidenceSlot}
       <p className="gd-boundary">{contract.boundary}</p>
     </section>
   );

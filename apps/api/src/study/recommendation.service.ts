@@ -1,8 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type { PriorityReasonCode, RecommendationInput } from '@kaoyan408/shared';
+import type { PrescriptionTaskEnrichment, PriorityReasonCode, RecommendationInput } from '@kaoyan408/shared';
 import {
   calculatePriority,
+  enrichTaskDraftWithPrescription,
   filterEvidencedReasonCodes,
   INSUFFICIENT_REASON_NOTE,
   REASON_LABELS,
@@ -23,6 +24,7 @@ import {
 import { toLegacyStudyTaskIdentity } from './practice-set-recommendation.adapter';
 import { RecommendationActionAdapterService } from './recommendation-action-adapter.service';
 import { StudyPlanRepository } from './study-plan.repository';
+import { TrainingPrescriptionService } from './training-prescription.service';
 import {
   PLAN_ACTIVE_STATUS,
   PlanWriteGuardError,
@@ -135,7 +137,40 @@ export class RecommendationService {
     private readonly prisma: PrismaService,
     @Optional() private readonly actionAdapter?: RecommendationActionAdapterService,
     @Optional() private readonly studyPlanRepository?: StudyPlanRepository,
+    /**
+     * LEARNING-LOOP-001 B2-b：处方富化来源。**追加在末尾且 @Optional** —— 大量测试
+     * 用位置参数构造本服务，中部插参会整体错位（AGENTS.md 构造器注入规则）。
+     */
+    @Optional() private readonly trainingPrescription?: TrainingPrescriptionService,
   ) {}
+
+  /**
+   * LEARNING-LOOP-001 B2-b — 把处方转成富化事实。
+   *
+   * 处方不可用 / 未启用 / 没有目标节点 → 返回 null（不富化）。这里**不做任何替代
+   * 计算**：题量与用时只能来自处方自身，缺失即不富化（RULE-06）。
+   */
+  private async resolvePrescriptionEnrichment(
+    userId: string,
+  ): Promise<PrescriptionTaskEnrichment | null> {
+    if (!this.trainingPrescription?.enabled) return null;
+    try {
+      const prescription = await this.trainingPrescription.getTrainingPrescription(userId);
+      if (!prescription.storeAvailable || !prescription.target) return null;
+      return {
+        targetNodeId: prescription.target.nodeId,
+        steps: prescription.ladder.map((step) => ({
+          stage: step.stage,
+          status: step.status,
+          questionCount: step.questionCount,
+          minutes: step.minutes,
+        })),
+      };
+    } catch {
+      // 处方是**富化**而非必需输入：读取失败时保持计划生成可用，不因副作用失败。
+      return null;
+    }
+  }
 
   /**
    * 组装契约输入并运行引擎（不持久化）。Sprint 3.3/3.4 的复用入口。
@@ -149,7 +184,8 @@ export class RecommendationService {
     nodeById: Map<string, { id: string; name: string; subject: string; importance: number; difficulty: number }>;
     breakdownByNode: Map<string, Record<string, number>>;
     accuracyRateByNode: Record<string, number>;
-    overallAccuracyRate: number;
+    /** 百分比 0..100；`null` = 尚无客观作答证据（RULE-06，不得折算成 55 或 0）。 */
+    overallAccuracyRate: number | null;
     user: UserGoalFacts | null;
     daysToExam: number;
   }> {
@@ -266,7 +302,9 @@ export class RecommendationService {
     }
     const totalAttempts = nodeStates.reduce((sum, nodeState) => sum + nodeState.attempts, 0);
     const totalCorrect = nodeStates.reduce((sum, nodeState) => sum + nodeState.correctCount, 0);
-    const overallAccuracyRate = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 55;
+    // RULE-06：无客观作答证据时是 null（未知）。此前这里伪造 55%，而 shared 引擎
+    // 同期伪造 0%，adapter 又自带一份 `< 55` —— 同一事实三种说法。
+    const overallAccuracyRate = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : null;
     return { result, nodeById, breakdownByNode, accuracyRateByNode, overallAccuracyRate, user: user ? {
       targetScore: user.targetScore,
       currentScore: user.currentScore,
@@ -307,7 +345,13 @@ export class RecommendationService {
     // as "unknown" rather than as a date.
     const canonicalExamDate = user?.examDate ?? null;
 
-    const taskDrafts = result.items.filter((item) => item.kind === 'TASK_DRAFT');
+    // LEARNING-LOOP-001 B2-b（Owner 决策 A：只富化不新增）：处方目标节点**若已是**
+    // 本次推荐候选，则用其阶梯中第一个可执行步修正题量与用时。不新增节点、不产生
+    // 分数或理由码、不新增写入路径 —— 因此 `actionDrafts` 与任务的 1:1 绑定不变。
+    const prescriptionEnrichment = await this.resolvePrescriptionEnrichment(userId);
+    const taskDrafts = result.items
+      .filter((item) => item.kind === 'TASK_DRAFT')
+      .map((draft) => enrichTaskDraftWithPrescription(draft, prescriptionEnrichment));
     const enrichedTasks = taskDrafts.map((draft, index) => {
       const node = nodeById.get(draft.knowledgeNodeId);
       const canonicalIdentity = { knowledgeNodeId: draft.knowledgeNodeId };
@@ -318,7 +362,8 @@ export class RecommendationService {
         title: node?.name ?? draft.knowledgeNodeId,
         mode: ACTION_LABELS[draft.action] ?? draft.action,
         minutes: draft.estimatedMinutes,
-        questionCount: draft.action === 'MOCK' ? 30 : 8,
+        // 处方给出了阶梯题量就用它；否则退回按题型的既有默认值。
+        questionCount: draft.questionCount ?? (draft.action === 'MOCK' ? 30 : 8),
         scheduledDate,
         priority: priorityLabel(draft.score),
         reason: studentReasonText(draft.reasonCodes),

@@ -35,8 +35,11 @@ function harness(options = {}) {
   };
   const evidenceCalls = [];
   const learningEvidence = {
-    recordObservedPerformance: async (userId, input) => {
-      evidenceCalls.push({ userId, input });
+    // LEARNING-LOOP-001 B1-c（Owner 决定）：rubric 关键词匹配记作 PROXY 弱证据，
+    // 走 recordRubricMatchedAttempt；强证据路径 recordObservedPerformance 不再被调用
+    // （这里故意不提供，若回退到强路径会直接抛错）。
+    recordRubricMatchedAttempt: async (userId, input) => {
+      evidenceCalls.push({ method: 'recordRubricMatchedAttempt', userId, input });
       return { id: `ev-${evidenceCalls.length}` };
     },
   };
@@ -85,6 +88,8 @@ test('submitAttempt scores offline and records the rubric revision with the evid
   assert.ok(result.evidenceKey);
 
   assert.equal(evidenceCalls.length, 1);
+  assert.equal(evidenceCalls[0].method, 'recordRubricMatchedAttempt',
+    'B1-c：rubric 匹配必须走 PROXY 弱证据路径，不得记为 observed performance');
   const detail = evidenceCalls[0].input.detail;
   assert.equal(detail.kind, 'rubric_scored_attempt');
   assert.equal(detail.rubricVersion, 1, 'the evidence carries the rubric revision');

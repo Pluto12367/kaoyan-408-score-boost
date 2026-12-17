@@ -363,6 +363,57 @@
   margin: 0 8px;
 }
 
+/* LEARNING-LOOP-001 B1-c — 综合题采分点结构（只读，确认交卷时展示）。 */
+.subjective-rubric {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface-sunken, rgba(0, 0, 0, 0.03));
+  border-radius: 0 6px 6px 0;
+}
+
+.rubric-headline {
+  display: block;
+  color: var(--muted, #666);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.rubric-criteria {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rubric-criteria li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-faint);
+}
+
+.rubric-criteria li:first-child { border-top: none; }
+
+.rubric-criterion-description { flex: 1 1 240px; }
+
+.rubric-required {
+  color: var(--muted, #666);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.rubric-evidence-hint {
+  flex: 1 1 100%;
+  color: var(--muted, #666);
+  font-size: 12px;
+}
+
+.rubric-points { white-space: nowrap; }
+
+.rubric-failed { color: var(--danger, #b42318); }
+
 .exam-session {
   width: min(1380px, 100%);
   min-height: calc(100vh - 40px);
@@ -8197,6 +8248,20 @@ html[data-theme="b"] .role-pill {
 
 .today-action-reason {
   color: var(--muted, #666);
+}
+
+/* LEARNING-LOOP-001 B1-a：处方无可启动题目时的诚实提示。
+   空题单必须禁用启动入口，绝不静默启动一次 0 题的练习。 */
+.today-action-unavailable {
+  color: var(--muted, #666);
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.today-action-card button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 /* V14 ① 提分账本（D-V 批准）——OBSERVED/PROXY 分列展示。 */

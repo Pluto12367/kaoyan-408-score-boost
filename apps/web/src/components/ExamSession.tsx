@@ -7,6 +7,7 @@ import { useOverlayDialog } from '../hooks/useOverlayDialog';
 import type { SessionView, SessionSubmitResult } from '../api/endpoints/sessions';
 import type { PracticeAnswerResult } from '../api/endpoints/practice';
 import { requestAiEstimate, type AiEstimateResult } from '../api/endpoints/aiEstimate';
+import { fetchRubric, submitSubjectiveAttempt, type RubricView } from '../api/endpoints/largeQuestion';
 import { isStaticDemoMode } from '../api/client';
 
 interface Props {
@@ -89,6 +90,8 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
   const questionTimeCarryMsRef = useRef(0);
   const sessionRootRef = useRef<HTMLDivElement>(null);
   const confirmOverlayRef = useRef<HTMLDivElement>(null);
+  /** LEARNING-LOOP-001 B1-c：已留痕的综合题 id（每题只发一次）。 */
+  const rubricAttemptSentRef = useRef<Set<string>>(new Set());
   const totalTimeSec = timeLimitMin * 60;
   const isLearningMode = Boolean(learningMode);
   const isPaperMode = sessionType === 'paper';
@@ -287,6 +290,24 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
     const previous = session.answers[questionId];
     const clamped = Math.min(Math.max(0, score), selfScoreScale(question));
     updateAnswer(questionId, previous?.selectedAnswer ?? '', previous?.timeSpentSec ?? 1, clamped, selfScoreScale(question));
+  }
+
+  /**
+   * LEARNING-LOOP-001 B1-c（Owner 决定：PROXY 弱证据）— 学生给出自评分后留痕。
+   *
+   * 每道题只发一次（失焦触发，失败则允许下次重试）。留痕失败**不阻塞交卷**：
+   * 它只是审计与复习线索，不是评分本身。服务端记为 `rubric_matched` / weak /
+   * 不影响掌握度。
+   */
+  function recordSubjectiveAttempt(questionId: string) {
+    if (isStaticDemoMode()) return;
+    if (rubricAttemptSentRef.current.has(questionId)) return;
+    const answerText = session?.answers[questionId]?.selectedAnswer ?? '';
+    if (!answerText.trim()) return;
+    rubricAttemptSentRef.current.add(questionId);
+    void submitSubjectiveAttempt(questionId, answerText).catch(() => {
+      rubricAttemptSentRef.current.delete(questionId);
+    });
   }
 
   /** V14 ②（D-A 批准）：采用 AI 建议后标注 ai_assisted_self（提交后账本落 PROXY）。 */
@@ -610,6 +631,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
                     <small>{question.analysis ?? question.answer ?? '请依据标准评分点核对关键步骤。'}</small>
                     {isAnswered(question.id) ? (
                       <>
+                        <SubjectiveRubric questionId={question.id} />
                         <label>
                           自评分
                           <input
@@ -618,6 +640,7 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
                             max={selfScoreScale(question)}
                             value={session.answers[question.id]?.selfScore ?? ''}
                             onChange={(event) => handleSelfScore(question.id, Number(event.target.value))}
+                            onBlur={() => recordSubjectiveAttempt(question.id)}
                           />
                           / {selfScoreScale(question)}
                         </label>
@@ -650,6 +673,69 @@ export function ExamSession({ sessionType = 'paper', questionIds, questions, tim
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * LEARNING-LOOP-001 B1-c — 综合题采分点结构（只读）。
+ *
+ * 兑现本文件早已写下的承诺：「评分点将在确认交卷时展示，由你自行核对评分」。
+ * 此前 `GET /questions/:id/rubric` 自建成起无前端消费方，只有集成脚本调用。
+ *
+ * 硬边界：
+ *   • 只在「确认交卷」对话框内、且该题已作答时挂载。对话框有「返回检查」，
+ *     若对未作答题目展示采分点，等于让学生先看评分点再作答。
+ *   • 纯读：不写评分、不写证据、不写掌握度。评分仍由学生自行给出
+ *     （self_assessed，按 P0-04 冻结语义永不进入正式掌握度与客观正确率）。
+ *   • hasRubric=false 时显式说明「无评分标准」，不渲染空表（null ≠ 0）。
+ *   • 机读匹配关键词已在 endpoint 层剥离，此处无从渲染。
+ */
+function SubjectiveRubric({ questionId }: { questionId: string }) {
+  const [view, setView] = useState<RubricView | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRubric(questionId)
+      .then((result) => { if (!cancelled) setView(result); })
+      .catch((cause: unknown) => {
+        if (!cancelled) setFailed(cause instanceof Error ? cause.message : '评分点加载失败');
+      });
+    return () => { cancelled = true; };
+  }, [questionId]);
+
+  if (failed) return <p className="task-status rubric-failed" role="alert">评分点加载失败：{failed}</p>;
+  if (!view) return <p className="task-status">正在加载评分点…</p>;
+  if (!view.hasRubric || !view.rubric) {
+    return <p className="task-status">该题无评分标准，请依据标准解析自行核对关键步骤。</p>;
+  }
+
+  return (
+    <div className="subjective-rubric">
+      <small className="rubric-headline">
+        评分点结构 · 共 {view.rubric.totalPoints} 分 · 版本 v{view.rubric.version}
+        ——供你自行核对，不代表系统给你的分数。
+      </small>
+      <ul className="rubric-criteria">
+        {view.rubric.criteria.map((criterion) => (
+          <li key={criterion.id}>
+            <span className="rubric-criterion-description">
+              {criterion.description}
+              {criterion.required ? <em className="rubric-required">（必答点）</em> : null}
+            </span>
+            {criterion.evidenceHint ? (
+              <small className="rubric-evidence-hint">{criterion.evidenceHint}</small>
+            ) : null}
+            <strong className="rubric-points">{criterion.points} 分</strong>
+          </li>
+        ))}
+      </ul>
+      {view.validation.valid ? null : (
+        <small className="task-status">
+          该评分标准未通过校验（{view.validation.errors.join('；') || '原因未知'}），仅供参考。
+        </small>
+      )}
     </div>
   );
 }

@@ -209,6 +209,45 @@ export class LearningEvidenceService {
   }
 
   /**
+   * LEARNING-LOOP-001 B1-c — rubric 关键词匹配得到的作答结果。
+   *
+   * 与 `recordObservedPerformance` 的唯一区别，也是最关键的一处：`rubricMatched: true`
+   * 让分类器产出 `rubric_matched` / `weak` / `canInfluenceMastery: false`。
+   * 因为该分数由规则按评分点关键词匹配作答文本得出，学生把术语堆进作答框即可命中，
+   * 不是已判分的客观表现 —— 它可以展示、可作为复习线索，但永不参与能力推断。
+   *
+   * 证据键、rubric 版本与 hash 等留痕字段与强证据路径一致，便于日后审计。
+   */
+  async recordRubricMatchedAttempt(
+    userId: string,
+    input: {
+      sourceId: string;
+      observedCorrectCount: 0 | 1;
+      recordedAt: string;
+      scope?: string;
+      detail?: Readonly<Record<string, unknown>> | null;
+    },
+  ): Promise<LearningEvidenceRecord> {
+    const scope = input.scope ?? input.recordedAt.slice(0, 10);
+    const result = await this.record(
+      {
+        userId,
+        action: 'practice.answered',
+        sourceId: input.sourceId,
+        actionId: null,
+        recordedAt: input.recordedAt,
+        scope,
+        observedAttempts: 1,
+        observedCorrectCount: input.observedCorrectCount,
+        rubricMatched: true,
+        detail: input.detail ?? null,
+      },
+      scope,
+    );
+    return result.record;
+  }
+
+  /**
    * EB-1 — a completed task now yields evidence, in two honest parts:
    *
    *  1. the completion marker plus whatever the student reported (never strong);

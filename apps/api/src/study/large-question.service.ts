@@ -178,10 +178,11 @@ export class LargeQuestionService {
 
     let evidenceKey: string | null = null;
     if (this.learningEvidence) {
-      const record = await this.learningEvidence.recordObservedPerformance(userId, {
-        action: 'practice.answered',
+      // LEARNING-LOOP-001 B1-c（Owner 决定：PROXY 弱证据）：该分数来自规则对
+      // rubric 评分点的关键词匹配，学生把术语堆进作答框即可命中 —— 因此记作
+      // `rubric_matched` / weak / 不影响掌握度，而**不是** observed performance。
+      const record = await this.learningEvidence.recordRubricMatchedAttempt(userId, {
         sourceId: questionId,
-        observedAttempts: 1,
         observedCorrectCount: score.criticalMiss ? 0 : 1,
         recordedAt: new Date().toISOString(),
         scope: `${score.rubricHash}`,

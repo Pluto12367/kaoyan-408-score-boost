@@ -44,8 +44,16 @@ const adminItems: NavigationItem[] = [
   { id: 'question-import', label: '题库文档导入', icon: Upload, defaultSection: 'question-import', sections: ['question-import'] },
 ];
 
+/**
+ * LEARNING-LOOP-001 B3（Owner 决策 B2C「删入口，不删角色」）：
+ * 教师的**内容作者入口**（原「题库与班级」）已移除 —— 录题在实现上一直是硬编码
+ * demo payload，从未真正可用；内容审核/录题统一由管理员「内容审核 / 题库文档导入」
+ * 承担。保留只读的学情报告，因为它是教师唯一无害且真实可用的能力。
+ *
+ * 注意：`teacher` 角色值、TeacherStudentAuthorization 表、teacher_graded 等
+ * 字符串**全部保留**（零 Schema 变更）。此处只移除入口。
+ */
 const teacherItems: NavigationItem[] = [
-  { id: 'teacher', label: '题库与班级', icon: ClipboardList, defaultSection: 'teacher', sections: ['teacher'] },
   { id: 'report', label: '学情报告', icon: Target, defaultSection: 'report', sections: ['report'] },
 ];
 
@@ -76,7 +84,9 @@ const studentCompatSections: RoleSection[] = [
 
 export function defaultRoleSection(role: UserRole = 'student'): RoleSection {
   if (role === 'admin') return 'admin';
-  if (role === 'teacher') return 'teacher';
+  // B3：教师落地到只读的学情报告。旧深链 #/teacher 会被
+  // useRoleSectionNavigation 的 isSectionAllowedForRole 回退到这里。
+  if (role === 'teacher') return 'report';
   return 'dashboard';
 }
 

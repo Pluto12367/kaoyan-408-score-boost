@@ -98,16 +98,22 @@ test('zero observed attempts never yields strong evidence even when asked for pr
   assert.equal(verdict.canInfluenceMastery, false);
 });
 
-test('taxonomy table is exported and marks exactly the activity-only actions', () => {
-  const activityOnly = LEARNING_ACTION_TAXONOMY.filter((row) => !row.canInfluenceMastery).map(
-    (row) => row.action,
-  );
-  assert.ok(activityOnly.includes('task.completed'));
-  assert.ok(activityOnly.includes('review.marked'));
-  assert.ok(!activityOnly.includes('practice.answered'));
-  assert.ok(!activityOnly.includes('review.recalled'));
+test('taxonomy table is exported and marks exactly the mastery-influencing variants', () => {
+  // LEARNING-LOOP-001 B1-c：`practice.answered` 现在有**两个**变体 ——
+  // 客观作答（objective_performance，strong，可影响掌握度）与 rubric 关键词匹配
+  // （rubric_matched，weak，永不影响）。因此按 action/kind 而非 action 判断。
+  const masteryInfluencing = LEARNING_ACTION_TAXONOMY
+    .filter((row) => row.canInfluenceMastery)
+    .map((row) => `${row.action}/${row.kind}`);
+
+  assert.ok(masteryInfluencing.includes('practice.answered/objective_performance'));
+  assert.ok(!masteryInfluencing.includes('practice.answered/rubric_matched'),
+    'rubric 匹配可被术语堆砌命中，不得影响掌握度');
+  assert.ok(!masteryInfluencing.includes('task.completed/self_reported'));
+  assert.ok(!masteryInfluencing.includes('review.marked/none'));
+
   for (const row of LEARNING_ACTION_TAXONOMY) {
-    assert.ok(row.basis.length > 0, `${row.action} must explain itself`);
+    assert.ok(row.basis.length > 0, `${row.action}/${row.kind} must explain itself`);
   }
 });
 

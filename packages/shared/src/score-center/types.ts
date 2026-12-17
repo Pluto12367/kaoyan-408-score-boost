@@ -140,7 +140,12 @@ export type RecommendationInput = {
 export type RecommendationFocus =
   | '真题错题回炉训练'
   | '高频基础考点补强'
-  | '薄弱专题突破';
+  | '薄弱专题突破'
+  /**
+   * LEARNING-LOOP-001 B2-a：尚无客观作答证据。文案必须中性 —— 它表示"还不了
+   * 解你"，而不是"你基础薄弱"（RULE-06：未知不得折算成确定判断）。
+   */
+  | '冷启动摸底';
 
 export type RecommendationItem =
   | {
@@ -175,6 +180,11 @@ export type RecommendationItem =
       estimatedMinutes: number;
       scheduledDate: string;
       reasonCodes: PriorityReasonCode[];
+      /**
+       * LEARNING-LOOP-001 B2-b：处方阶梯给出的题量（仅在处方目标节点与推荐候选
+       * 重合时由 `enrichTaskDraftWithPrescription` 填充）。缺省时由下游按题型决定。
+       */
+      questionCount?: number;
     };
 
 export type RecommendationResult = {

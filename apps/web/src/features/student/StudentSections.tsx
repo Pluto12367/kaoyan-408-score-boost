@@ -381,6 +381,7 @@ export function StudentSections(props: StudentSectionsProps) {
               onLaunchTodayTask={props.onLaunchTodayTask}
               onRefreshTodayPlan={props.onRetryTodayPlan}
               onOpenReview={props.onOpenReview}
+              onStartFreePractice={props.onStartFreePractice}
               canonicalAction={canonicalAction}
               onSelectCanonicalAction={onSelectCanonicalAction}
               onboardingOutstanding={props.showOnboarding}

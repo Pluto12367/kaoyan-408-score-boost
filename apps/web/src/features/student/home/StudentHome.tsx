@@ -6,9 +6,10 @@ import type { DueReviewsResponse } from '../../../api/endpoints/review';
 import type { TodayPlanTask } from '../../onboarding/todayLearningRoute';
 import type { StudentAction } from '../actions/studentAction';
 import type { ModuleResource } from '../../../hooks/moduleResource';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { isStaticDemoMode } from '../../../api/env';
-import { buildTodayMissionContract, type FirstUseFacts } from '@kaoyan408/shared';
+import { fetchStudyReadiness, type StudyReadinessFactsResponse } from '../../../api/endpoints/studyReadiness';
+import { buildTodayMissionContract, type FirstUseFacts, type StudyReadinessFacts } from '@kaoyan408/shared';
 import { TodaysScoreCenter } from '../../today-score-center/TodaysScoreCenter';
 import { TransferProbeCard } from '../../transfer-probe/TransferProbeCard';
 import { GuidanceLayer } from '../../guidance/GuidanceLayer';
@@ -27,6 +28,7 @@ import { QuickActions } from './components/QuickActions';
 import './components/dashboard-home.css';
 
 const TodayPlan = lazy(() => import('../../../components/TodayPlan').then((m) => ({ default: m.TodayPlan })));
+const TodayActionsPanel = lazy(() => import('../TodayActionsPanel').then((m) => ({ default: m.TodayActionsPanel })));
 
 interface StudentHomeProps {
   student: UserProfile;
@@ -49,6 +51,8 @@ interface StudentHomeProps {
   onLaunchTodayTask: (task: TodayPlanTask) => void;
   onRefreshTodayPlan: () => void;
   onOpenReview?: (questionId: string) => void;
+  /** LEARNING-LOOP-001 B1-a：依据层里「处方训练」动作的显式题单启动入口。 */
+  onStartFreePractice?: (title: string, questionIds: string[]) => void;
   canonicalAction: StudentAction | null;
   onSelectCanonicalAction: (action: StudentAction) => void;
   /** G1.3 first-use facts, derived from state the caller already holds. */
@@ -95,6 +99,7 @@ export function StudentHome({
   onLaunchTodayTask,
   onRefreshTodayPlan,
   onOpenReview,
+  onStartFreePractice,
   canonicalAction,
   onSelectCanonicalAction,
   firstUseFacts,
@@ -102,6 +107,50 @@ export function StudentHome({
 }: StudentHomeProps) {
   const model = useDashboardViewModel({ student, todayPlan, masteryMap, report, wrongQuestionSummary, learningCalendar, canonicalOverview, studentContext: studentContext?.data });
   const openCoach = () => onNavigate('ai');
+
+  const facts: FirstUseFacts = useMemo(() => firstUseFacts ?? {
+    onboardingOutstanding: onboardingOutstanding ?? false,
+    gradedPracticeCount: studentContext?.data?.practice.totalCount ?? 0,
+    wrongQuestionCount: wrongQuestionSummary?.totalWrongCount ?? 0,
+    reviewAttemptCount: studentContext?.data?.review.reviewedCount ?? 0,
+    hasProbeHistory: false,
+    probeDeliverable: false,
+    paperSessionCount: 0,
+  }, [firstUseFacts, onboardingOutstanding, studentContext, wrongQuestionSummary]);
+
+  // LEARNING-LOOP-001 B2-c：就绪事实中前端拿不到的两项由服务端提供（只读）。
+  // 失败或未返回时保持 null（未知），不折算成 0、不伪造考试日期（RULE-06）。
+  const [readinessFacts, setReadinessFacts] = useState<StudyReadinessFactsResponse | null>(null);
+  useEffect(() => {
+    if (isStaticDemoMode()) return;
+    let cancelled = false;
+    fetchStudyReadiness()
+      .then((result) => { if (!cancelled) setReadinessFacts(result); })
+      .catch(() => { /* 保持 null = 未知；状态机会相应少判一个分支，而不是误判 */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  // LEARNING-LOOP-001 B2-c：学习就绪状态事实。
+  //   • objectiveAttemptCount / examDate —— 来自 `GET /coach/study-readiness`
+  //     （客观口径计数 + canonical 考试日期；前端投影里都没有）。
+  //   • prescriptionReadySteps —— 仍为 null（未知）。它的可用来源是
+  //     `/coach/training-prescription`，而首页已通过 `today-actions` 触发同一
+  //     重查询，再取一次等于重复请求；且该分支的语义与 HAS_TASK 近似（只差标签），
+  //     接入价值低于成本。见设计文档 §7.3。
+  //   • stuck —— 属作答会话上下文，首页本就不在会话中。
+  const readiness = useMemo<StudyReadinessFacts>(() => {
+    const planTasks = todayPlan?.priorityTasks ?? [];
+    return {
+      objectiveAttemptCount: readinessFacts?.objectiveAttemptCount ?? null,
+      onboardingOutstanding: facts.onboardingOutstanding,
+      pendingTasks: planTasks.filter((task) => !task.completed && task.status !== 'completed').length,
+      completedTasks: planTasks.filter((task) => task.completed || task.status === 'completed').length,
+      reviewDueCount: todayPlan?.reviewDue ?? model.reviewDueCount ?? 0,
+      prescriptionReadySteps: null,
+      examDate: readinessFacts?.examDate ?? null,
+      stuck: null,
+    };
+  }, [todayPlan, model.reviewDueCount, facts.onboardingOutstanding, readinessFacts]);
 
   const contract = useMemo(() => buildTodayMissionContract({
     asOf: new Date().toISOString(),
@@ -119,22 +168,25 @@ export function StudentHome({
     })),
     reviewDue: todayPlan?.reviewDue ?? model.reviewDueCount ?? 0,
     verification: { probeDue: false, probeUnavailable: false, assessments: 0 },
-  }), [todayPlan, model.reviewDueCount]);
+    readiness,
+  }), [todayPlan, model.reviewDueCount, readiness]);
 
   const primaryTask = useMemo(
     () => todayPlan?.priorityTasks.find((task) => !task.completed && task.status !== 'completed') ?? null,
     [todayPlan],
   );
 
-  const facts: FirstUseFacts = useMemo(() => firstUseFacts ?? {
-    onboardingOutstanding: onboardingOutstanding ?? false,
-    gradedPracticeCount: studentContext?.data?.practice.totalCount ?? 0,
-    wrongQuestionCount: wrongQuestionSummary?.totalWrongCount ?? 0,
-    reviewAttemptCount: studentContext?.data?.review.reviewedCount ?? 0,
-    hasProbeHistory: false,
-    probeDeliverable: false,
-    paperSessionCount: 0,
-  }, [firstUseFacts, onboardingOutstanding, studentContext, wrongQuestionSummary]);
+  // LEARNING-LOOP-001 B1-a：把「今天做什么」四源合并动作与原因串接回主行动卡，
+  // 作为可展开的依据层（原生 details，零 JS 状态）。它解释主行动、不与主行动
+  // 竞争按钮层级；静态演示模式没有 API 可取数，因此不挂载。
+  const evidenceSlot = !isStaticDemoMode() ? (
+    <details className="gd-evidence-layer">
+      <summary>为什么是这些？（今日动作与依据）</summary>
+      <Suspense fallback={<p className="dashboard-muted">正在生成今日动作…</p>}>
+        <TodayActionsPanel onNavigate={onNavigate} onStartPracticeFromNode={onStartFreePractice} />
+      </Suspense>
+    </details>
+  ) : null;
 
   return (
     <div className="student-home dashboard-home">
@@ -152,6 +204,7 @@ export function StudentHome({
         progressText={primaryTask?.progress
           ? `${primaryTask.progress.completedQuestionCount}/${primaryTask.questionCount} 题`
           : null}
+        evidenceSlot={evidenceSlot}
       />
 
       {/* ---- SECONDARY: supports the primary action ---- */}

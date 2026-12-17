@@ -22,6 +22,19 @@ import {
   type PriorityReasonDetail,
 } from '../score-center/reason-integrity';
 import type { PriorityReasonCode } from '../score-center/types';
+import {
+  resolveStudyReadinessState,
+  type StudyReadinessInput,
+  type StudyReadinessResult,
+} from './study-readiness';
+
+/**
+ * LEARNING-LOOP-001 B2-c — readiness facts without the clock.
+ * `TodayMissionInput.asOf` supplies `now`, so the caller cannot desynchronise
+ * the two and produce a state judged against a different instant than the
+ * mission it explains.
+ */
+export type StudyReadinessFacts = Omit<StudyReadinessInput, 'now'>;
 
 /**
  * G1.2 Today Mission contract + G1.4 verification + G1.5 NEXT.
@@ -60,6 +73,11 @@ export interface TodayMissionInput {
     /** Assessment / mock records available for verification. */
     readonly assessments: number;
   };
+  /**
+   * LEARNING-LOOP-001 B2-c：学习就绪状态事实。缺省时 `contract.readiness`
+   * 为 null（向后兼容），此时主行动卡沿用旧行为。
+   */
+  readonly readiness?: StudyReadinessFacts | null;
 }
 
 export interface TodayMissionContract {
@@ -87,6 +105,12 @@ export interface TodayMissionContract {
   readonly next: NextActionSpec;
   readonly nextReason: string;
   readonly boundary: string;
+  /**
+   * LEARNING-LOOP-001 B2-c：状态机判定。null = 调用方未提供就绪事实。
+   * 它解释「此刻该做什么」，尤其在 `what` 为 null（今天没有可执行任务）时
+   * 给出正面指引，而不是留一片空白。
+   */
+  readonly readiness: StudyReadinessResult | null;
 }
 
 function toPriorityCodes(codes: readonly string[] | null | undefined): PriorityReasonCode[] {
@@ -120,6 +144,10 @@ export function buildTodayMissionContract(input: TodayMissionInput): TodayMissio
     ? `完成后系统会看：该考点上是否出现新的判分作答，以及掌握度是否变化。判定会写在任务卡上，包含「证据不足」这一种可能。`
     : '还没有可执行的任务，因此没有可验证的动作。';
 
+  const readiness = input.readiness
+    ? resolveStudyReadinessState({ ...input.readiness, now: input.asOf })
+    : null;
+
   const next = resolveNextAction({
     hasPendingTask: pending.length > 0,
     reviewDue: input.reviewDue,
@@ -150,6 +178,7 @@ export function buildTodayMissionContract(input: TodayMissionInput): TodayMissio
     next: next.action,
     nextReason: next.reason,
     boundary: COMPLETION_BOUNDARY_NOTE,
+    readiness,
   };
 }
 

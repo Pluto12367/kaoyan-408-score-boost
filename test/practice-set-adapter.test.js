@@ -36,16 +36,18 @@ test('QUESTION_SET.focus drives the three legacy title/focus branches', async ()
   assert.equal(standard.focus, '相似考点辨析、变式题组、错因复盘');
 });
 
-test('fallback branch mirrors legacy stage/accuracy when the engine has no QUESTION_SET', async () => {
+test('adapter does not derive focus — the decision belongs to the shared resolver', async () => {
+  // LEARNING-LOOP-001 B2-a：原回退分支（stage + overallAccuracyRate < 55）已移入
+  // shared 的 resolvePracticeSetFocus。适配器只做展示，不做判定，因此这里改为
+  // 钉死"适配器不再持有阈值/阶段分支"，并由 shared 单测覆盖映射规则。
+  const source = await readFile(adapterPath, 'utf8');
+  assert.ok(!/<\s*55\b|<\s*0\.55\b/.test(source), '适配器不得再自行判定正确率阈值');
+  assert.ok(!/stage\s*===/.test(source), '适配器不得再按学习阶段分支');
+
   const { buildPracticeSetCopy } = await loadAdapter();
-  const sprint = buildPracticeSetCopy({ stage: '冲刺', overallAccuracyRate: 90, questionSetFocus: null, topWeakPoint: null });
-  assert.equal(sprint.title, '真题错题回炉训练');
-
-  const weak = buildPracticeSetCopy({ stage: '强化', overallAccuracyRate: 40, questionSetFocus: null, topWeakPoint: null });
-  assert.equal(weak.title, '高频基础考点补强');
-
-  const standard = buildPracticeSetCopy({ stage: '强化', overallAccuracyRate: 80, questionSetFocus: null, topWeakPoint: null });
-  assert.equal(standard.title, '薄弱专题突破');
+  const coldStart = buildPracticeSetCopy({ questionSetFocus: '冷启动摸底', topWeakPoint: null });
+  assert.equal(coldStart.title, '冷启动摸底');
+  assert.equal(coldStart.focus, '基础题组、概念复述、建立基线');
 });
 
 test('reason prefers the top weak point and never claims one it cannot evidence', async () => {

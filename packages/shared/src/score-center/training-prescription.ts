@@ -66,6 +66,18 @@ export interface PrescriptionAvailability {
   sameSubtype: number;
 }
 
+/**
+ * The real question IDs behind each availability bucket, in the same order the
+ * counts were taken. Optional: absent ⇒ every step carries an empty list rather
+ * than an invented one (null ≠ 0 — a missing list is never a fabricated list).
+ */
+export interface PrescriptionAvailabilityIds {
+  basic: readonly string[];
+  medium: readonly string[];
+  hard: readonly string[];
+  sameSubtype: readonly string[];
+}
+
 export interface PrescriptionLadderStep {
   order: number;
   stage: PrescriptionStage;
@@ -77,6 +89,13 @@ export interface PrescriptionLadderStep {
   dueInDays: number | null;
   limitedByContent: boolean;
   reason: string | null;
+  /**
+   * The explicit question list this step would launch, sliced to `questionCount`
+   * from the SAME bucket composition that produced the count. Empty for
+   * `variant` (AI-generated, no existing bank item), `review` and `retest`
+   * (schedule steps, questionCount 0).
+   */
+  questionIds: readonly string[];
 }
 
 export interface TrainingPrescription {
@@ -94,6 +113,8 @@ export interface BuildTrainingPrescriptionInput {
   finding: PrescriptionFindingInput | null;
   masteryState: PrescriptionMasteryState | null;
   available: PrescriptionAvailability;
+  /** Real question IDs behind `available`; omitted ⇒ steps carry empty lists. */
+  availableIds?: PrescriptionAvailabilityIds | null;
   /** Whether a variant capability exists (e.g. AI variant with configured key). */
   variantAvailable: boolean;
   /** The real review-interval ladder (shared REVIEW_INTERVAL_DAYS); injected for testability. */
@@ -136,6 +157,15 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
   const sameCount = Math.min(sameTarget, input.available.sameSubtype);
   const sameLimited = sameCount < sameTarget;
 
+  // The explicit lists come from the SAME bucket composition that produced the
+  // counts above, so a step can never promise questions it cannot launch.
+  const ids = input.availableIds ?? null;
+  const basePoolIds = anchor === 'BASIC'
+    ? [...(ids?.basic ?? []), ...(ids?.medium ?? [])]
+    : [...(ids?.medium ?? []), ...(ids?.hard ?? [])];
+  const baseQuestionIds = basePoolIds.slice(0, baseCount);
+  const sameQuestionIds = (ids?.sameSubtype ?? []).slice(0, sameCount);
+
   const anyContent = basePool > 0 || input.available.sameSubtype > 0;
   const anyLimited = baseLimited || sameLimited;
 
@@ -159,6 +189,7 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
     dueInDays: null,
     limitedByContent: baseLimited,
     reason: baseCount > 0 ? null : '题库中没有该节点/题型的可练题目。',
+    questionIds: baseQuestionIds,
   });
   ladder.push({
     order: 2,
@@ -171,6 +202,7 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
     dueInDays: null,
     limitedByContent: sameLimited,
     reason: sameCount > 0 ? null : '题库中该题型的同型题目不足。',
+    questionIds: sameQuestionIds,
   });
   ladder.push({
     order: 3,
@@ -185,6 +217,8 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
     reason: !input.variantAvailable
       ? '变式能力未配置（AI 变式未启用）；该步骤显式不可用而非静默跳过。'
       : anyContent ? null : '没有可用于变式的基础题目。',
+    // Variants are AI-generated on demand — there is no bank item to list.
+    questionIds: [],
   });
   const reviewDays = input.reviewIntervalDays[0] ?? 1;
   const retestDays = input.reviewIntervalDays[1] ?? 3;
@@ -199,6 +233,7 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
     dueInDays: reviewDays,
     limitedByContent: false,
     reason: null,
+    questionIds: [],
   });
   ladder.push({
     order: 5,
@@ -211,6 +246,7 @@ export function buildTrainingPrescription(input: BuildTrainingPrescriptionInput)
     dueInDays: retestDays,
     limitedByContent: false,
     reason: null,
+    questionIds: [],
   });
 
   return {

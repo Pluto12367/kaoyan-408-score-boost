@@ -19,6 +19,12 @@ export interface TodayActionLaunch {
   nodeId?: string;
   questionSubtype?: string;
   questionCount?: number;
+  /**
+   * practice_set 的显式题目 ID 列表，直接喂给 freePracticeContext。
+   * 空数组 = 没有可启动的题单，消费方必须禁用启动入口而不是启动一次空练习
+   * （App.tsx 用 questionIds 过滤题目，空数组会得到 0 题）。
+   */
+  questionIds?: readonly string[];
 }
 
 export interface TodayAction {
@@ -45,6 +51,8 @@ export interface TodayActionPrescriptionStep {
   status: 'READY' | 'UNAVAILABLE' | 'NO_CONTENT';
   questionCount: number;
   reason: string | null;
+  /** 该步的显式题单（见 PrescriptionLadderStep.questionIds）。 */
+  questionIds?: readonly string[];
 }
 
 export interface TodayActionFinding {
@@ -97,6 +105,7 @@ export function buildTodayActions(input: BuildTodayActionsInput): TodayActionsRe
         nodeId: target?.nodeId,
         questionSubtype: target?.questionSubtype !== 'unknown' ? target?.questionSubtype : undefined,
         questionCount: step.questionCount,
+        questionIds: step.questionIds ?? [],
       },
       evidenceNodeId: target?.nodeId ?? null,
     });

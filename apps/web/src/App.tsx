@@ -62,9 +62,6 @@ import {
   type TodayTaskLaunchContext,
 } from './features/onboarding/todayLearningRoute';
 import {
-  createKnowledgePoint,
-  createTeacherQuestion,
-  deleteTeacherQuestion,
   createMockAiFollowUp,
   createMockGeneratedPaper,
   createMockOverview,
@@ -72,16 +69,13 @@ import {
   fetchDashboardOverview,
   fetchQuestions,
   fetchStageAssessment,
-  generatePaper,
   prepareExamPaper,
   requestAiFollowUp,
   requestTutorReply,
   reviewWrongQuestion,
   submitDiagnosticProfile,
   submitFeedback,
-  submitPaper,
   submitPracticeAnswer,
-  updateTeacherQuestion,
   updateSystemConfig,
   isStaticDemoMode,
   type AiFollowUp,
@@ -142,13 +136,11 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   );
   const roleWorkspace = useRoleWorkspaceData(sessionUser?.role, authKey);
   const adminUsers = roleWorkspace.adminUsers.data;
-  const teacherQuestionList = roleWorkspace.questions.data ?? [];
   const {
     setAdminMetrics,
     setAdminUsers,
     setReviewQueue,
     setSystemConfig,
-    setQuestions: setTeacherQuestionList,
   } = roleWorkspace;
   const [apiState, setApiState] = useState<ApiState>('connecting');
   const adminActions = useAdminWorkspaceActions({
@@ -232,10 +224,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [aiFollowUp, setAiFollowUp] = useState<AiFollowUp | null>(() => isMockAllowed() ? createMockAiFollowUp() : null);
   const [tutorStatus, setTutorStatus] = useState('选择一道题后，可以让 AI 助教按标准解析拆解思路。');
   const [tutorFailed, setTutorFailed] = useState(false);
-  const [teacherStatus, setTeacherStatus] = useState('教师可以新增题目，学生端会立即用于检索和练习。');
   const [configStatus, setConfigStatus] = useState('推荐策略参数会影响阶段测评和每日训练建议。');
-  const [knowledgeStatus, setKnowledgeStatus] = useState('教研可以维护 408 知识树，新增考点后可用于题目绑定。');
-  const [paperStatus, setPaperStatus] = useState('教师可以按知识点生成专项卷、阶段卷或模拟卷。');
   const [latestPaper, setLatestPaper] = useState<GeneratedPaper | null>(null);
   const [paperResult, setPaperResult] = useState<PaperSubmitResult | null>(() => isMockAllowed() ? createMockPaperSubmitResult() : null);
   const [paperSession, setPaperSession] = useState<PaperSubmitResult['examSession'] | null>(null);
@@ -350,7 +339,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
       setSessionUser((current) => current ?? resource.data?.student ?? null);
     }
     if (sessionUser?.role === 'teacher') {
-      const resources = [roleWorkspace.questions, roleWorkspace.classAnalytics];
+      const resources = [roleWorkspace.classAnalytics];
       setApiState(resources.some((item) => item.state === 'error') ? 'error' : resources.every((item) => item.state === 'ready') ? 'connected' : resources.some((item) => item.state === 'mock') ? 'mock' : 'connecting');
       setLastSyncAt(resources.map((item) => item.lastSyncAt).filter(Boolean).sort().at(-1));
       return;
@@ -363,7 +352,7 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
     setApiState(resource.state === 'ready' ? 'connected' : resource.state === 'loading' ? 'connecting' : resource.state);
     setLastSyncAt(resource.lastSyncAt);
-  }, [dashboardOverview.overview, roleWorkspace.adminMetrics, roleWorkspace.adminUsers, roleWorkspace.classAnalytics, roleWorkspace.feedback, roleWorkspace.questions, roleWorkspace.reviewQueue, roleWorkspace.systemConfig, roleWorkspace.teacherAuthorizations, sessionUser?.role, setSessionUser]);
+  }, [dashboardOverview.overview, roleWorkspace.adminMetrics, roleWorkspace.adminUsers, roleWorkspace.classAnalytics, roleWorkspace.feedback, roleWorkspace.reviewQueue, roleWorkspace.systemConfig, roleWorkspace.teacherAuthorizations, sessionUser?.role, setSessionUser]);
 
   // Phase 3: Check onboarding status on mount
   useEffect(() => {
@@ -1075,275 +1064,6 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
   }
 
-  async function handleCreateTeacherQuestion() {
-    setTeacherStatus('正在新增题目...');
-
-    try {
-      const created = await createTeacherQuestion({
-        stem: 'Cache 命中率提高后，平均访存时间通常会如何变化？',
-        options: ['增大', '不变', '减小', '无法判断'],
-        answer: 'C',
-        analysis: '命中率提高后，访问更多落在高速 Cache 中，平均访存时间通常减小。',
-        knowledgePointIds: ['co-cache'],
-        difficulty: currentQuestion.difficulty,
-        type: currentQuestion.type,
-        source: '教师新增',
-        year: 2026,
-        expectedTimeSec: 90,
-      });
-      const nextQuestions = await fetchQuestions();
-      setTeacherQuestionList(nextQuestions);
-      setApiState('connected');
-      setTeacherStatus(`已新增 ${created.id}，当前题库共 ${nextQuestions.length} 题。`);
-    } catch {
-      setTeacherStatus('题目录入失败，请检查题干、选项、答案和知识点绑定。');
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
-  async function handleFilterTeacherQuestions() {
-    setTeacherStatus('正在按 Cache 考点筛选题目...');
-
-    try {
-      const nextQuestions = await fetchQuestions({ knowledgePointId: 'co-cache' });
-      setTeacherQuestionList(nextQuestions);
-      setApiState('connected');
-      setTeacherStatus(`已筛选出 ${nextQuestions.length} 道 Cache 映射与替换相关题目。`);
-    } catch {
-      if (isMockAllowed()) {
-        setTeacherQuestionList(teacherQuestionList.filter((question) => question.knowledgePointIds.includes('co-cache')));
-        setTeacherStatus('已使用本地演示题库筛选 Cache 相关题目。');
-        setApiState('mock');
-      } else {
-        setTeacherStatus('题目筛选失败，当前列表保持不变，请稍后重试。');
-        setApiState('error');
-      }
-    }
-  }
-
-  async function handleUpdateTeacherQuestion() {
-    const target = teacherQuestionList.find((question) => question.id.startsWith('q-')) ?? teacherQuestionList[0];
-    if (!target) {
-      setTeacherStatus('当前没有可编辑的演示题目。');
-      return;
-    }
-
-    setTeacherStatus('正在编辑演示题目...');
-
-    if (isStaticDemoMode()) {
-      const updated = {
-        ...target,
-        difficulty: '困难' as typeof target.difficulty,
-        analysis: '更新后的解析用于教师维护题目质量。',
-        expectedTimeSec: 150,
-      };
-      setTeacherQuestionList(teacherQuestionList.map((question) => question.id === target.id ? updated : question));
-      setTeacherStatus(`已使用静态演示数据更新 ${target.id}：难度改为困难，预计 150 秒。`);
-      setApiState('mock');
-      return;
-    }
-
-    try {
-      const updated = await updateTeacherQuestion(target.id, {
-        difficulty: '困难',
-        analysis: '更新后的解析用于教师维护题目质量。',
-        expectedTimeSec: 150,
-      });
-      const nextQuestions = await fetchQuestions();
-      setTeacherQuestionList(nextQuestions);
-      setApiState('connected');
-      setTeacherStatus(`已更新 ${updated.id}：难度 ${updated.difficulty}，预计 ${updated.expectedTimeSec} 秒。`);
-    } catch {
-      setTeacherStatus('题目编辑失败，请稍后重试。');
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
-  async function handleDeleteTeacherQuestion() {
-    const target = teacherQuestionList.find((question) => !['q-001', 'q-002'].includes(question.id)) ?? teacherQuestionList[0];
-    if (!target) {
-      setTeacherStatus('当前没有可删除的演示题目。');
-      return;
-    }
-
-    setTeacherStatus('正在删除演示题目...');
-
-    if (isStaticDemoMode()) {
-      setTeacherQuestionList(teacherQuestionList.filter((question) => question.id !== target.id));
-      setTeacherStatus(`已使用静态演示数据删除 ${target.id}。`);
-      setApiState('mock');
-      return;
-    }
-
-    try {
-      const deleted = await deleteTeacherQuestion(target.id);
-      const nextQuestions = await fetchQuestions();
-      setTeacherQuestionList(nextQuestions);
-      setApiState('connected');
-      setTeacherStatus(`已删除 ${deleted.id}，筛选列表已刷新。`);
-    } catch {
-      setTeacherStatus('题目删除失败，请稍后重试。');
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
-  async function handleCreateKnowledgePoint() {
-    setKnowledgeStatus('正在新增知识点...');
-
-    try {
-      const point = await createKnowledgePoint({
-        id: `os-memory-${Date.now()}`,
-        subject: '操作系统',
-        chapter: '内存管理',
-        title: '分页与地址转换',
-        importance: 5,
-        frequency: 4,
-        prerequisites: ['进程地址空间'],
-      });
-      setApiState('connected');
-      setKnowledgeStatus(`已新增知识点：${point.title}。`);
-    } catch {
-      setKnowledgeStatus('知识点新增失败，请检查 ID、科目、章节和标题。');
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
-  async function handleGeneratePaper() {
-    setPaperStatus('正在生成专项卷...');
-
-    if (isStaticDemoMode()) {
-      const mockPaper = createMockGeneratedPaper({
-        title: '存储系统专项卷',
-        paperType: '专项卷',
-        knowledgePointIds: ['co-cache'],
-        questionCount: 2,
-        createdBy: 'teacher-001',
-      });
-      setLatestPaper(mockPaper);
-      setPaperSession(createInitialPaperSession(mockPaper));
-      setPaperResult(null);
-      setApiState('mock');
-      setPaperStatus(`已使用静态演示数据生成 ${mockPaper.title}，共 ${mockPaper.questionCount} 题，可继续提交查看报告。`);
-      return;
-    }
-
-    try {
-      const paper = await generatePaper({
-        title: '存储系统专项卷',
-        paperType: '专项卷',
-        knowledgePointIds: ['co-cache'],
-        questionCount: 2,
-        createdBy: 'teacher-001',
-      });
-      setLatestPaper(paper);
-      setPaperSession(createInitialPaperSession(paper));
-      setPaperResult(null);
-      setApiState('connected');
-      setPaperStatus(`已生成 ${paper.title}，共 ${paper.questionCount} 题，预计 ${paper.estimatedMinutes} 分钟。`);
-    } catch {
-      if (!isMockAllowed()) {
-        setPaperStatus('试卷生成失败，请检查 API 连接后重试。');
-        setApiState('error');
-        return;
-      }
-      const mockPaper = createMockGeneratedPaper({
-        title: '存储系统专项卷',
-        paperType: '专项卷',
-        knowledgePointIds: ['co-cache'],
-        questionCount: 2,
-        createdBy: 'teacher-001',
-      });
-      setLatestPaper(mockPaper);
-      setPaperSession(createInitialPaperSession(mockPaper));
-      setPaperResult(null);
-      setPaperStatus(`已使用静态演示数据生成 ${mockPaper.title}，共 ${mockPaper.questionCount} 题，可继续提交查看报告。`);
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
-  function handleStartPaperSession() {
-    const paper = latestPaper;
-    if (!paper) {
-      setPaperStatus('请先生成一套演示试卷。');
-      return;
-    }
-
-    const elapsedSec = paper.questions.reduce((sum, question) => sum + question.expectedTimeSec + 15, 0);
-    const session = {
-      answeredCount: paper.questions.length,
-      unansweredCount: 0,
-      totalQuestions: paper.questions.length,
-      elapsedSec,
-      timeLimitSec: paper.estimatedMinutes * 60,
-      overtime: elapsedSec > paper.estimatedMinutes * 60,
-      progressRate: 100,
-    };
-    setPaperSession(session);
-    setPaperStatus(`已完成演示答卷：${session.answeredCount}/${session.totalQuestions} 题，用时 ${Math.round(session.elapsedSec / 60)} 分钟，可提交查看报告。`);
-  }
-
-  async function handleSubmitPaper() {
-    const paper = latestPaper;
-    if (!paper) {
-      setPaperStatus('请先生成一套演示试卷。');
-      return;
-    }
-
-    setPaperStatus('正在提交演示试卷...');
-
-    if (isStaticDemoMode()) {
-      const mockResult = createMockPaperSubmitResult(paper, student.id);
-      setPaperResult(mockResult);
-      setPaperSession(mockResult?.examSession ?? null);
-      if (mockResult) addMockPaperResultToHistory(mockResult, paper);
-      setApiState('mock');
-      setPaperStatus(mockResult
-        ? (mockResult.score === null || mockResult.accuracyRate === null
-          ? '已使用静态演示数据提交：暂无有效客观判题（insufficient_data），可查看试卷报告。'
-          : `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`)
-        : '试卷提交失败，请稍后重试。');
-      return;
-    }
-
-    try {
-      const result = await submitPaper({
-paperId: paper.id,
-        answers: paper.questions.map((question, index) => ({
-          questionId: question.id,
-          selectedAnswer: index === 0 ? (question.answer === 'A' ? 'B' : 'A') : question.answer,
-          timeSpentSec: question.expectedTimeSec + 15,
-        })),
-      });
-      const nextOverview = await fetchDashboardOverview();
-      setPaperResult(result);
-      setPaperSession(result.examSession);
-      setOverview(nextOverview);
-      await refreshMasteryMap();
-      await refreshWrongQuestionSummary();
-      await refreshAssessmentHistory();
-      setApiState('connected');
-      setPaperStatus(result.score === null || result.accuracyRate === null
-        ? `试卷已提交：暂无有效客观判题（insufficient_data），已同步 ${result.syncedPracticeRecordCount} 条练习记录。`
-        : `试卷已提交：${result.score} 分，正确率 ${result.accuracyRate}%，已同步 ${result.syncedPracticeRecordCount} 条练习记录。`);
-    } catch {
-      if (!isMockAllowed()) {
-        setPaperStatus('试卷提交失败，未生成任何演示成绩，请稍后重试。');
-        setApiState('error');
-        return;
-      }
-      const mockResult = createMockPaperSubmitResult(paper, student.id);
-      setPaperResult(mockResult);
-      setPaperSession(mockResult?.examSession ?? null);
-      if (mockResult) addMockPaperResultToHistory(mockResult, paper);
-      setPaperStatus(mockResult
-        ? (mockResult.score === null || mockResult.accuracyRate === null
-          ? '已使用静态演示数据提交：暂无有效客观判题（insufficient_data），可查看试卷报告。'
-          : `已使用静态演示数据提交：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，可查看试卷报告。`)
-        : '试卷提交失败，请稍后重试。');
-      setApiState(isMockAllowed() ? 'mock' : 'error');
-    }
-  }
-
   async function handleApplySprintConfig() {
     setConfigStatus('正在应用冲刺期推荐策略...');
 
@@ -1436,7 +1156,8 @@ paperId: paper.id,
 
   function handleRetryActiveWorkspace() {
     if (sessionUser?.role === 'teacher') {
-      void Promise.allSettled([roleWorkspace.refreshQuestions(), roleWorkspace.refreshClassAnalytics()]);
+      // 教师端只剩学情报告（B3 清理），不再需要拉取题库。
+      void Promise.allSettled([roleWorkspace.refreshClassAnalytics()]);
       return;
     }
     if (sessionUser?.role === 'admin') {
@@ -1758,26 +1479,11 @@ paperId: paper.id,
 
         <TeacherLayout role={sessionUser?.role}>
           <Suspense fallback={sectionFallback('教师端')}>
+          {/* LEARNING-LOOP-001 B3 清理完成：教师端只剩只读学情报告。
+              内容作者界面与 App 层 authoring 接线已删除（设计文档 §7.11）。 */}
           <TeacherWorkspace
-            activeSection={visibleSection}
-            questions={roleWorkspace.questions}
             classAnalytics={roleWorkspace.classAnalytics}
-            latestPaper={latestPaper}
-            paperSession={paperSession}
-            paperResult={paperResult}
-            knowledgeStatus={knowledgeStatus}
-            teacherStatus={teacherStatus}
-            paperStatus={paperStatus}
-            onRetryQuestions={roleWorkspace.refreshQuestions}
             onRetryClassAnalytics={roleWorkspace.refreshClassAnalytics}
-            onCreateKnowledgePoint={handleCreateKnowledgePoint}
-            onCreateQuestion={handleCreateTeacherQuestion}
-            onFilterQuestions={handleFilterTeacherQuestions}
-            onUpdateQuestion={handleUpdateTeacherQuestion}
-            onDeleteQuestion={handleDeleteTeacherQuestion}
-            onGeneratePaper={handleGeneratePaper}
-            onStartPaperSession={handleStartPaperSession}
-            onSubmitPaper={handleSubmitPaper}
           />
           </Suspense>
         </TeacherLayout>
@@ -1816,11 +1522,6 @@ paperId: paper.id,
                 setPaperResult(mockResult);
                 setPaperSession(mockResult?.examSession ?? null);
                 if (mockResult && latestPaper) addMockPaperResultToHistory(mockResult, latestPaper);
-                setPaperStatus(mockResult
-                  ? (mockResult.score === null || mockResult.accuracyRate === null
-                    ? '模拟考试已完成：暂无有效客观判题（insufficient_data），报告已生成。'
-                    : `模拟考试已完成：${mockResult.score} 分，正确率 ${mockResult.accuracyRate}%，报告已生成。`)
-                  : '模拟考试已提交。');
                 setApiState('mock');
               } else if (isStaticDemoMode() && completedType === 'practice_set') {
                 setPracticeStatus(result.accuracyRate === null

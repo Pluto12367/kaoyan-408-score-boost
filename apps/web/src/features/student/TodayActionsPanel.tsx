@@ -23,7 +23,7 @@ export function TodayActionsPanel({
   onStartPracticeFromNode,
   refreshKey = 0,
 }: {
-  onNavigate: (section: 'question' | 'wrong' | 'memory-card') => void;
+  onNavigate: (section: 'question' | 'wrong-book' | 'memory-card') => void;
   onStartPracticeFromNode?: (title: string, questionIds: string[]) => void;
   refreshKey?: number;
 }) {
@@ -52,16 +52,30 @@ export function TodayActionsPanel({
     return () => { cancelled = true; };
   }, [refreshKey]);
 
+  function launchQuestionIds(action: TodayAction): string[] {
+    return action.launch.questionIds ? [...action.launch.questionIds] : [];
+  }
+
+  /**
+   * practice_set 必须有真实题单才能启动：App 层用 questionIds 过滤题目，
+   * 空数组会得到 0 题。宁可禁用并说明，也不启动一次空练习。
+   */
+  function isLaunchDisabled(action: TodayAction): boolean {
+    return action.launch.type === 'practice_set'
+      && (!onStartPracticeFromNode || launchQuestionIds(action).length === 0);
+  }
+
   function handleStart(action: TodayAction) {
+    if (isLaunchDisabled(action)) return;
     setCompletedIds((current) => new Set(current).add(action.id));
-    if (action.launch.type === 'practice_set' && onStartPracticeFromNode && action.launch.nodeId) {
+    if (action.launch.type === 'practice_set' && onStartPracticeFromNode) {
       // 显式题单走 App 层 freePracticeContext（既有练习流，零新语义）。
-      onStartPracticeFromNode(action.title, []);
+      onStartPracticeFromNode(action.title, launchQuestionIds(action));
       return;
     }
     if (action.launch.type === 'due_review') onNavigate('question');
     else if (action.launch.type === 'memory_cards') onNavigate('memory-card');
-    else if (action.launch.type === 'wrong_book') onNavigate('wrong');
+    else if (action.launch.type === 'wrong_book') onNavigate('wrong-book');
   }
 
   if (loading) return <p className="muted">正在生成今日动作…</p>;
@@ -70,33 +84,44 @@ export function TodayActionsPanel({
 
   if (data.actions.length === 0) {
     return (
-      <section className="today-actions" aria-label="今天做什么">
+      <section className="today-actions" aria-label="今天做什么" data-testid="today-actions-panel">
         <p className="muted">{data.nothingReason ?? '暂无待办动作。'}</p>
       </section>
     );
   }
 
   return (
-    <section className="today-actions" aria-label="今天做什么">
+    <section className="today-actions" aria-label="今天做什么" data-testid="today-actions-panel">
       <h3>今天做什么</h3>
       <div className="today-actions-grid">
-        {data.actions.map((action) => (
-          <article
-            key={action.id}
-            className={`today-action-card${completedIds.has(action.id) ? ' done' : ''}`}
-          >
-            <span className="today-action-kind">{KIND_LABELS[action.kind]}</span>
-            <strong>{action.title}</strong>
-            <small className="today-action-reason">{action.reason}</small>
-            <button
-              type="button"
-              className={completedIds.has(action.id) ? 'secondary-action' : 'primary-action'}
-              onClick={() => handleStart(action)}
+        {data.actions.map((action) => {
+          const done = completedIds.has(action.id);
+          const disabled = !done && isLaunchDisabled(action);
+          return (
+            <article
+              key={action.id}
+              className={`today-action-card${done ? ' done' : ''}`}
             >
-              {completedIds.has(action.id) ? '已完成 ✓' : '开始 →'}
-            </button>
-          </article>
-        ))}
+              <span className="today-action-kind">{KIND_LABELS[action.kind]}</span>
+              <strong>{action.title}</strong>
+              <small className="today-action-reason">{action.reason}</small>
+              {/* secondary-action：首页只允许一个填充主按钮（A4 决策），依据层不得抢占。 */}
+              <button
+                type="button"
+                className="secondary-action"
+                onClick={() => handleStart(action)}
+                disabled={disabled}
+              >
+                {done ? '已完成 ✓' : '开始 →'}
+              </button>
+              {disabled ? (
+                <small className="today-action-unavailable">
+                  该动作当前没有可启动的题目——系统不会为了填满卡片而编题。
+                </small>
+              ) : null}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

@@ -600,6 +600,20 @@ export class DailyBriefController {
   }
 
   /**
+   * LEARNING-LOOP-001 B2-c 接线 — 首页学习就绪状态机需要的两项事实。
+   *
+   * 只返回前端无法可靠取得的部分：客观口径作答计数（不能复用未按 gradingMode
+   * 过滤的 `practice.totalCount`）与 canonical 考试日期（`UserProfile` 不含）。
+   * 只读投影，零写方。无库时两项均为 null（未知，不折算成 0）。
+   */
+  @Get('coach/study-readiness')
+  @UseGuards(RoleGuard)
+  @Roles('student')
+  getStudyReadiness(@CurrentUser() user: UserProfile) {
+    return this.studentContext.getReadinessFacts(user.id);
+  }
+
+  /**
    * V14 ③（Owner 批准 D-T-1/2，2026-09-27）— 「今天做什么」：处方 + 到期复习 + 错题到期
    * 合并为 ≤limit 条带原因串的动作。只读投影（D-T-1）——不建 StudyTask、零写方；
    * reason 只引用证据字段原文，可溯源。
@@ -647,6 +661,7 @@ export class DailyBriefController {
             status: step.status,
             questionCount: step.questionCount,
             reason: step.reason,
+            questionIds: step.questionIds,
           })),
           reason: prescription.reason,
         }

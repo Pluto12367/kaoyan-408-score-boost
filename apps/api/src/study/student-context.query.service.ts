@@ -110,6 +110,34 @@ export class StudentContextQueryService {
     });
   }
 
+  /**
+   * LEARNING-LOOP-001 B2-c 接线：首页状态机需要、但前端无法从现有投影可靠取得的
+   * 两项事实。
+   *
+   *   • `objectiveAttemptCount` —— 必须**只统计客观判题**。`StudentContextPractice
+   *     .totalCount` 是 `records.length`（未按 gradingMode 过滤，含自评与 AI 辅助
+   *     自评），按 P0-04 不构成能力证据，因此不能用作基线计数。
+   *   • `examDate` —— `UserProfile` 不含该字段；`User.examDate` 是 canonical 源。
+   *
+   * 只读、精确、单次往返。无库时两项均为 null（未知，不折算成 0）。
+   */
+  async getReadinessFacts(
+    userId: string,
+  ): Promise<{ objectiveAttemptCount: number | null; examDate: string | null }> {
+    if (!this.prisma || !process.env.DATABASE_URL) {
+      return { objectiveAttemptCount: null, examDate: null };
+    }
+    const [objectiveAttemptCount, user] = await Promise.all([
+      this.prisma.practiceRecord.count({ where: { userId, gradingMode: 'objective' } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { examDate: true } }),
+    ]);
+    return {
+      objectiveAttemptCount,
+      // 只输出日期部分；未设置时保留 null（不得伪造一个考试日期）。
+      examDate: user?.examDate ? user.examDate.toISOString().slice(0, 10) : null,
+    };
+  }
+
   private async loadSupplementalFacts(userId: string, asOf: Date, pointIds: string[]): Promise<SupplementalFacts> {
     const empty: SupplementalFacts = { masteryNodes: [], sessions: [], taskCompletions: [], actions: [], pointSubjects: new Map() };
     if (!this.prisma || !process.env.DATABASE_URL) return empty;

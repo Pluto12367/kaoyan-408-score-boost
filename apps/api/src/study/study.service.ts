@@ -69,6 +69,7 @@ import { AssessmentHistoryRepository, type PersistedAssessmentHistoryItem } from
 import type { RecommendationItem } from '@kaoyan408/shared';
 import { RecommendationService } from './recommendation.service';
 import { buildCanonicalPracticeSetIdentity, buildPracticeSetCopy } from './practice-set-recommendation.adapter';
+import { resolvePracticeSetFocus } from '@kaoyan408/shared';
 import { buildReviewResourcesDto, resolveReviewPointAccuracyRate } from './review-resources-recommendation.adapter';
 import {
   isTrustedPaperCreatorRole,
@@ -3364,7 +3365,14 @@ export class StudyService implements OnModuleInit {
       title: nodeById.get(topWeak.knowledgeNodeId)?.name ?? topWeak.knowledgeNodeId,
       accuracyRate: accuracyRateByNode[topWeak.knowledgeNodeId] ?? 0,
     } : null;
-    const copy = buildPracticeSetCopy({ stage, overallAccuracyRate, questionSetFocus: questionSet?.focus ?? null, topWeakPoint });
+    // B2-a 收敛：focus 的唯一判定来源是 shared 的 resolvePracticeSetFocus。
+    // overallAccuracyRate 是百分比；null = 尚无客观作答证据（既不是 55 也不是 0）。
+    const practiceSetFocus = questionSet?.focus
+      ?? resolvePracticeSetFocus({
+        stage,
+        overallAccuracy: overallAccuracyRate === null ? null : overallAccuracyRate / 100,
+      });
+    const copy = buildPracticeSetCopy({ questionSetFocus: practiceSetFocus, topWeakPoint });
 
     return {
       id: `practice-set-${todayKey()}`,

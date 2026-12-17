@@ -9,7 +9,14 @@ export interface TodayAction {
   priority: number;
   title: string;
   reason: string;
-  launch: { type: 'practice_set' | 'due_review' | 'memory_cards' | 'wrong_book'; nodeId?: string; questionSubtype?: string; questionCount?: number };
+  launch: {
+    type: 'practice_set' | 'due_review' | 'memory_cards' | 'wrong_book';
+    nodeId?: string;
+    questionSubtype?: string;
+    questionCount?: number;
+    /** practice_set 的显式题单；空数组 = 无可启动题目，启动入口必须禁用。 */
+    questionIds?: string[];
+  };
   evidenceNodeId: string | null;
 }
 

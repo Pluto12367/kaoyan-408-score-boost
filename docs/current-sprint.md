@@ -675,9 +675,66 @@ npm run db:test:up && npm run test:integration:postgres && npm run db:test:down
 
 任何失败：先定位（输入契约 / candidate 映射 / task 富化），禁止改断言凑绿，禁止直接改 shared 引擎。禁止弱化既有断言。
 
+## 2026-12-14 · Windows Agent 交接设计
+
+[AGENT-HANDOFF-AUTOMATION-001](development/AGENT-HANDOFF-AUTOMATION-001.md) 仅设计待评审，监听、通知和自动接管均未启用。
+
 ## 2026-12-16 · PRODUCT-REASSESSMENT-001 前端产品重构
 
 - 状态：B0–B7 已完成本地可执行验收（B0/B2/B3/B5 部分项为 IMPLEMENTED，其余 VERIFIED）；B7 桌面/移动 57 项检查 0 失败。
 - 变更范围：仅前端展示层与主题/导航契约测试；无 Prisma Schema/迁移、无掌握度/推荐权重/证据/权限语义改动。
 - 验证：全量 `npm test` 3121 tests / 3119 pass / 0 fail / 2 skipped；`npm run build:web` PASS；`npm run build:api` PASS；`npm run verify:ui` PASS。
 - 证据与待办：见 [docs/product-reassessment/ACCEPTANCE.md](product-reassessment/ACCEPTANCE.md) 与 [TASKS.md](product-reassessment/TASKS.md)；真机、人工视觉、目标环境与生产验证仍 UNVERIFIED。
+- **后续发现（2026-12-16 提分导向审计登记）**：B3.3/B5.1 收敛首页重复"下一步"时移除了 `TodayActionsPanel` 的唯一渲染点（`StudentSections.tsx:330` @ `42be17dc` → 无 importer @ `04b810c9`），使 `GET /coach/today-actions` 四源合并动作与原因串在 UI 不可达；面板、shared 纯函数、端点与测试均完整保留，属展示层断链而非能力删除。B7 的 57 项检查未覆盖该面板，故未被拦截。
+
+## 2026-12-16 · 提分导向功能审计与评分（只读）
+
+- 状态：已交付 [docs/audit/2026-12-16-score-oriented-feature-audit.md](audit/2026-12-16-score-oriented-feature-audit.md)。零代码/Schema/迁移/配置改动，无 Git 写操作，未部署，未调用收费模型。
+- 范围：29 个功能组按六维评分（提分杠杆 30% / 知识掌握 20% / 自主学习 20% / 交付完成度 15% / 证据诚实度 10% / AI 有效性 5%），并对调度面、错题复习、真题数据屏、综合题链路、AI 助教面、提分证据面六组展开到功能点。
+- **所有评分均为 PROXY 设计判断**：`Verified Score Gain / 30d` 未实现、PRIMARY 校准样本 = 0，本轮未运行任何构建/测试/集成门禁（V1–V5 SKIPPED，V9 UNVERIFIED）。
+- 本轮一手新发现：①`TodayActionsPanel` 孤儿化（git 双提交核验，见上条）；②`training-prescription.service.ts:26` 源码注释证实处方只读、不创建 StudyTask（Gate 15 仍未接线）；③`score-center/service.ts:199` `const retention = 1` 硬编码仍在，复习后遗忘风险被永久压为 0；④综合题 `GET /questions/:id/rubric` 与 `POST /questions/:id/subjective-attempt` 无前端消费方，留痕机制建成即闲置；⑤教师录题与管理端配置写入仍为硬编码 demo payload；⑥公开环境 `AI_BRIDGE` 恒为 null，与"AI 辅助学习"的产品目标存在显式冲突。
+- 待 Owner 裁决：报告 §5.6 的 AI 定位三选项（A 维持关闭并重新定位 / B 估分优先开通 / C 全量开通），建议 B；§5.2 R1-b（处方→任务）与 R1-c（冷启动去伪造）属 RULE-14 Owner Gate，未批准不得启动。
+
+## 2026-12-17 · LEARNING-LOOP-001 学习闭环重构设计（停在 Design Gate）
+
+- 状态：已交付 [docs/learning-loop-redesign-2026-12-17.md](learning-loop-redesign-2026-12-17.md)。零代码/Schema/迁移/配置改动，无 Git 写操作，未部署，未调用收费模型。
+- 范围：汇总 2026-12-16 审计与本轮四次讨论（学习闭环建议、AI 场景、教师端去留、用户上传资料）的全部结论，并给出 B1–B6 六批次设计。B1（交付已建成能力）为落地级、B2（调度面语义）为契约级、B3–B6 为决策级。
+- 核心设计判断：①AI 拿表达权与候选生成权，规则拿决策权与门禁权，可测试约束为「AI 每个断言必须映射回一个 reason code 或证据记录，映射不上即丢弃」；②AI 价值分四通道（A 内容生产 / B 学生实时 / C 系统自身 / D 教师管理），通道 A 不被 P0-03 锁且杠杆最高；③教师端「删入口不删角色」——保留 `teacher` role、`TeacherStudentAuthorization` 与 `teacher_graded`（PRIMARY 三层之一），零 Schema 变更；④用户上传资料拆为四形态，做成绩导入与私人笔记→自建卡，单独立项资料 RAG，明确不做学生上传题目；⑤贯穿原则：用户上传的东西只有进入遗忘曲线才有提分价值。
+- 新增一手核实：`learning.ts:22-42` 错因仅 8 个固定标签 + 8 句与题目无关的固定建议；`optionAnalyses Json?` 字段已存在（`schema.prisma:445`）但内容覆盖不足；综合题 rubric 展示必须**交卷后**（Owner 已批准「交卷前隐藏评分解析」边界）。
+- 待 Owner 裁决 12 项（见文档第五部分）：AI 定位三选项（建议 B 估分优先）、通道 A 审核策略 S1/S2/S3（建议 S2 分层抽检，否则退 S3）、B2C vs B2B、冷启动去伪造、Gate 15、retention 实算、FSRS 接线、配额持久化（DB vs Redis）、自建卡 Schema 字段、资料 RAG 三前提、B1-b 入口位置、B2-c 是否拆分实施。
+- **可立即启动且无需批准**：B1-a（「今天做什么」接回首页依据层）、B1-c（综合题交卷后采分点展示 + 作答留痕，不依赖 AI）、B2-d-1（retention 只读影子）。B1-b 建议先确认第 11 项。
+- 依赖顺序硬约束：**B1-b 必须先于 B3**（砍教师端会失去 `TEACHER_GRADED`，需先让成绩导入成为一等公民）；**B2-a 必须先于 B2-c 的 NO_BASELINE 分支**（冷启动未去伪造则该分支被假薄弱理由绕过）；**B2-d-1 影子必须先于 B2-d-2 替换硬编码**（否则只是把一个错误常数换成另一个未标定估计）。
+
+## 2026-12-17 · LEARNING-LOOP-001 实施（B1 完成 / B2 部分 / B3 未开始）
+
+- Owner 已批准四项决策：本轮范围 **B1+B2+B3**、教师端 **删入口不删角色**、AI 定位 **B 估分优先**、通道 A 审核 **S2 分层抽检**（后两项属 B4/B5，未实施）。实施偏差与证据见 [设计文档第七部分](learning-loop-redesign-2026-12-17.md)。
+- **已完成（代码 + 测试）**：
+  - **B1-a** 「今天做什么」接回首页，挂在 `PrimaryLearningActionCard` 的 `evidenceSlot` 内（原生 `<details>`，零 JS 状态，CTA 之前）。同时修复**自诞生即存在的缺陷**：`practice_set` 曾以空数组启动 `freePracticeContext`（→ 0 题）。additive 补完契约：`PrescriptionAvailabilityIds` + `PrescriptionLadderStep.questionIds` + `TodayActionLaunch.questionIds`；`countAvailable` 改为返回 `{counts, ids}`（它早已解析出真实 ID 只是丢弃）。面板修正失效段名 `'wrong'`→`'wrong-book'`、按钮降为 `secondary-action`、空题单禁用并显式说明。
+  - **B1-b** 成绩导入提为一等公民：表单从 `DiagnosticSummary` 抽为 `AssessmentHistoryImportForm`，模考报告页底部新增「这次是真实考试吗？」入口；显式声明系统内模考不会自动记为真实成绩。
+  - **B1-c** 综合题采分点**交卷后**可见（兑现 `ExamSession.tsx:452` 既有承诺）：新增只读 `fetchRubric`，仅在 `showSubmitConfirm` 且 `isAnswered` 分支挂载；`matchAny`（离线评分器机读关键词）在 endpoint 边界逐字段剥离；`hasRubric=false` 显式说明。**作答留痕已落地为 PROXY 弱证据**（Owner 决定 2026-12-17）：新增 `EvidenceKind = 'rubric_matched'`（weak / `canInfluenceMastery: false`），分类器在该标记下**先于** `observedAttempts > 0` 的 strong 分支返回；`LearningEvidenceService.recordRubricMatchedAttempt` 替换 `submitAttempt` 原用的 `recordObservedPerformance`；前端自评分失焦留痕（每题一次、失败不阻塞交卷）。该证据**永不**进入 patterns/diagnosis/score-loss/mastery，集成脚本 canary 继续钉住该不变量。
+  - **B2-a**（理由抑制部分）`:53-54` 的中性先验 `?? 0.5 / ?? 0.55` 会令 `:127-128` 对**从未练过的节点**必然触发 `LOW_MASTERY`（0.5<0.55）与 `LOW_ACCURACY`（0.55<0.65）。改为 `hasEvidence = user != null && user.attempts > 0` 门禁两条理由；**score 与 breakdown 逐位不变**（未切换排序货币）。有真实证据的薄弱仍照常报告。
+  - **B2-c** 新增纯模块 `packages/shared/src/guidance/study-readiness.ts`：八分支有序决策表（STUCK→NO_BASELINE→NO_PLAN_TODAY→REVIEW_DUE→NEAR_EXAM→PRESCRIPTION→HAS_TASK→ALL_DONE），带 `reason` + `evidenceRefs` 与 STUCK 滞回；`TodayMissionContract` additive 增 `readiness`；首页无任务时由状态机给出正面指引，取代空白主行动位。
+  - **B2-a（配额部分，后续补完）** 收敛三处漂移的 focus 判定：新增 shared 单一来源 `resolvePracticeSetFocus`（`recommendation.ts`），`RecommendationFocus` 增中性字面量 `'冷启动摸底'`；`recommendation.service.ts:269` 无作答返回 `null` 而非伪造 55；适配器改为**纯展示**（不再接受 `stage`/正确率、`questionSetFocus` 必填），因其有既有「dependency-free」架构契约（`test/practice-set-adapter.test.js` 用 require 抛错钉死），不能在适配器内 import 运行时函数。
+  - **B3 教师端「删入口，不删角色」**：`teacherItems` 缩减为只读学情报告；`defaultRoleSection('teacher')` 改为 `'report'`（旧深链 `#/teacher` 由既有 `useRoleSectionNavigation` 回退机制自动落到 report，无需新代码）；删除不可达的「AI 辅助（建设中）」占位分支。保留清单逐项由测试钉死：`UserRole` 含 teacher、`TeacherStudentAuthorization` 表/外键/唯一约束、`teacher_graded`/`teacher_entry`/`teacher_verified_mock`、`@Roles('teacher','admin')`、班级分析角色约束。**实施前更正**：`AdminWorkspace` 的 teacher 段实际只渲染用户/授权面板，**不渲染** TeacherWorkspace（此前审计与报告记载有误）。
+- **未完成 / 取消（含理由）**：
+  - **B2-d-1 取消**：`buildReviewShadow` 已计算 `retention_7d` / `retention_14d` / `intervalBuckets`，`GET /coach/review-shadow` 已存在 —— 新建即违反 RULE-09。真实缺口是该端点**无前端消费方**。
+  - **B2-b（Gate 15 处方→任务）已完成**（Owner 决策 A：只富化不新增）：新增 shared 纯函数 `enrichTaskDraftWithPrescription`（仅当处方目标节点已在当日推荐候选中，用阶梯中第一个 READY 且题数>0 的步修正题量/用时；minutes 为 null 保留原值）；`TASK_DRAFT` 增可选 `questionCount`；`recommendation.service` 的 `taskDrafts` 经富化后进入既有 canonical writer 链路（`questionCount: draft.questionCount ?? (MOCK ? 30 : 8)`），`actionDrafts` 与任务 1:1 绑定不变。**不为处方节点新增任务、不改 score/reasonCodes/action/title**。模块拓扑：`StudyModule` 已 import `ScoreCenterModule`，反向即环，故把三个无状态只读投影（`ErrorPatternService`/`ErrorDiagnosisService`/`TrainingPrescriptionService`）注册进 `ScoreCenterModule`，避免 `forwardRef`；否决了"只接 learning-loop-trigger"方案（用户手动重新生成计划走的是 `score-center/routes.ts`，两条路径不一致）。DI 以启动应用验证：真实 PostgreSQL 集成 `ok: true`。
+  - **B2-d-2 证据已取得，结论为暂不替换**：新增只读脚本 `scripts/review-retention-shadow-report.mjs`（查询形状与 `review-shadow.service.ts` 逐字段一致，判定复用 `buildReviewShadow`，不新建投影）。隔离测试库实测：ReviewAttempt 5 条，但 `retention_7d` 与 `retention_14d` 的 `eligible` **均为 0**，`confidence=insufficient_data`。缺口不是总样本量，而是**「复习后 2–17 天再练同一题」这对观测不存在**；阻塞在真实用户持续使用数周，而非工程。顺带修正两处单位事实：`buildReviewShadow` 输出为 0–100 整数百分比（非 0..1），`maxDays=-1` 是「无上界」哨兵。
+  - **B3 清理债已清除**：`TeacherWorkspace` 降为约 100 行纯只读学情报告（删除内容作者界面含 AI 变式与试卷面板、`activeSection` prop 与分支）；App 删除 269 行 authoring handler + 3 个状态 + `teacherQuestionList` + 6 个失效导入；**`useTeacherActions.ts` 整文件删除**（核实零 importer，完整死代码）；`useRoleWorkspaceData` 不再为任何角色拉取 `/questions`（删后无消费方）。**刻意保留** `latestPaper`/`paperSession`/`paperResult`（学生按年真题卷与模拟考试共用）。
+  - **状态机输入已接线 2/3**：新增只读端点 `GET /coach/study-readiness`（仅学生，`StudentContextQueryService.getReadinessFacts`），提供 `objectiveAttemptCount`（`practiceRecord.count({ gradingMode: 'objective' })`，**不复用**未过滤的 `practice.totalCount`）与 `examDate`（canonical `User.examDate`）；无库时双 `null`，前端 `?? null` 保持未知。首页已消费，计数型 `NO_BASELINE` 与 `NEAR_EXAM` 现在可触发。**`prescriptionReadySteps` 有意不接**：唯一来源 `/coach/training-prescription` 与首页 `today-actions` 的重查询重复，且该分支与 `HAS_TASK` 仅差标签。**顺带修语义缺陷**：`PRESCRIPTION` 原排在 `ALL_DONE` 之前会顶掉诚实收工，现要求 `pendingTasks > 0`，并加测试钉死。
+  - **B1-c 作答留痕已完成（PROXY 弱证据）**：见上条记录；共享契约、服务端写入路径、前端留痕与集成 canary 文案均已同步。
+- **门禁（一手 2026-12-17，最终）**：`npm test` **3238 / 3236 pass / 0 fail / 2 skipped**（基线 3121 + 净增 117，NEW REGRESSION = 0）；`build:shared`、`build:api`、`build:web` exit 0；真实 PostgreSQL + HTTP `npm run test:integration:postgres` **ok: true / source: postgresql**；`integration-large-question-chain.mjs` **12 阶段 PASS + 1 已决定 PENDING**（F4 弱证据隔离 canary）。均复用既有 `p005-isolated` 容器（55432）；配额、B2-b、B3 清理、状态机接线、B1-c 证据层级后各复跑；B2-b 那次同时证明 `ScoreCenterModule` 新注册 provider 可被 Nest 解析，接线那次证明新路由可启动。
+- **本轮净增测试 117 条**：B1-a 14、B1-c 9、B1-b 7、B2-c 30+1、B2-a 冷启动 12、B3 10、B2-a 配额 8、B2-b 12、状态机接线 6、B1-c 证据层级 8。
+- **断言更新（RULE-02 单列，共 10 处）**：
+  1. `test/plan-adjustment.test.js:69` — 原把成绩导入的标题/端点调用/成功文案钉在 `DiagnosticSummary.tsx` 文件内；B1-b 抽取后断言跟随移动，**语义逐字未变**，并新增一条断言钉住诊断面板仍挂载该表单（加强而非弱化）。
+  2. `test/practice-set-adapter.test.js` 的 "fallback branch mirrors legacy stage/accuracy" — 该回退行为已**迁移**到 shared 的 `resolvePracticeSetFocus`；断言改为钉死"适配器不再持有阈值与阶段分支"，映射规则（含 0.55 边界）由新测试覆盖，覆盖点未减少。
+  3. `test/teacher-placeholder-sections.test.js` 的 P3-1「teacher AI 辅助 is an honest under-construction page」— B3 已删除该不可达占位段，断言改为钉死"教师端不存在任何 AI 入口（既非假功能也非占位）"并禁止接线假 AI 流程，约束更强。
+  4. `test/teacher-placeholder-sections.test.js` 的「App passes the active section」— 教师端只剩一个页面后不再传 `activeSection`；改为钉「只传 classAnalytics + retry，且不再传任何 authoring prop」。
+  5. 同文件「teacher 学情报告 section」— 改为钉「不再接受 section prop、不再分支、渲染班级学情报告」。
+  6. `test/ai-variant.test.js`「teacher UI offers generate/preview/confirm」— 改为钉「client 仍暴露 generate/confirm，但**教师 UI 不得再提供变式入口**」。
+  7. `test/p0-04-self-assessment-mastery-boundary.test.js` — 教师端不再展示试卷结果，故改为钉「不含客观题得分、不渲染 paper-result-panel」；删除对已删文件 `useTeacherActions.ts` 的断言（原断言测的是从未可达的死代码）。**约束未放松**：P0-04 语义仍由学生端断言与后端集成覆盖。
+  8. `test/learning-loop-b1-rubric-visibility.test.js` 的「端点模块只读：不得发起任何写请求」— 该条是 B1-c 首批的**批次范围**约束；Owner 决定把作答留痕定为 PROXY 弱证据后，改为钉「唯一的 POST 是显式命名的 `submitSubjectiveAttempt`，rubric 读取保持纯 GET」。
+  9. `test/large-question-service.test.js` — 夹具原本只 stub `recordObservedPerformance`；改为 stub `recordRubricMatchedAttempt` 并**记录方法名**，同时新增断言「必须走弱证据路径，不得记为 observed performance」。这是加强而非弱化：若实现回退到强路径会直接抛错。
+  10. `test/learning-evidence.test.js` 的 taxonomy 测试 — `practice.answered` 现有两个变体（strong / rubric_matched-weak），故把按 `action` 的判断改为按 `action/kind`，并显式钉住 `rubric_matched` 不影响掌握度。覆盖意图不变、精度更高。
+- **残留风险（如实）**：①`GET /questions/:id/rubric` 对任何已认证学生开放，「交卷前隐藏」是**前端门禁**（已测），直接 HTTP 仍可取得；②`RubricCriterion.matchAny` 仍随响应下发（客户端已剥离，网络层未剥）；③`fallbackReasons` 仍含 `LOW_MASTERY` 填充码（文档声明永不进 `reasons`）；④依据层在首页挂载即发起一次请求（`<details>` 折叠时内容仍在 DOM）。
+- **未提交、未 push、未部署**（RULE-9，等 Owner 指令）。
