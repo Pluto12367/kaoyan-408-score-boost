@@ -4346,10 +4346,11 @@ export class StudyService implements OnModuleInit {
     // out concurrent createPracticeRecord transactions.
     const records: Array<Awaited<ReturnType<StudyService['createPracticeRecord']>>> = [];
     for (const answer of answers) {
+      const question = this.questions.find((item) => item.id === answer.questionId);
       records.push(await this.createPracticeRecord({
         userId,
         questionId: answer.questionId,
-        knowledgePointId: '',
+        knowledgePointId: question?.knowledgePointIds[0] ?? '',
         selectedAnswer: answer.selectedAnswer,
         timeSpentSec: answer.timeSpentSec,
       }));

@@ -11,6 +11,7 @@ function harness() {
   const service = Object.create(StudyService.prototype);
   const calls = [];
   service.student = { id: 'u-1' };
+  service.questionsService = { listQuestions: () => [{ id: 'q-1', knowledgePointIds: ['kp-1'] }] };
   service.createPracticeRecord = async (input) => { calls.push('practice'); return { ...input, id: 'record-1' }; };
   service.createStageAssessmentResult = async () => { calls.push('result'); return { id: 'stage-result-1', score: 100 }; };
   service.learningLoopTrigger = { maybeGenerateLearningLoopPlan: async (userId, input) => { calls.push({ userId, ...input }); } };
