@@ -113,7 +113,8 @@ class RecommendationDatabase {
       findUnique: async ({ where, select }) => {
         const row = [...this.actions.values()].find((candidate) => candidate.id === where.id);
         if (!row) return null;
-        if (select?.studyTaskId) return { studyTaskId: row.studyTaskId };
+        // A0.1: the bind path now also verifies the Action's owning user.
+        if (select?.studyTaskId) return { userId: row.userId, studyTaskId: row.studyTaskId };
         return { ...row };
       },
       findMany: async ({ where }) => [...this.actions.values()]
@@ -136,11 +137,31 @@ class RecommendationDatabase {
       },
     };
     this.studyPlan = {
+      // A0.1: complete archive candidate set, read before any write.
+      findMany: async ({ where }) => [...this.plans.values()]
+        .filter((plan) => plan.userId === where.userId
+          && plan.source === where.source
+          && plan.status === where.status)
+        .map((plan) => ({
+          id: plan.id,
+          userId: plan.userId,
+          source: plan.source,
+          status: plan.status,
+          generationKey: plan.generationKey ?? null,
+        })),
       updateMany: async ({ where, data }) => {
+        const ids = where.id?.in ?? [];
+        let count = 0;
         for (const plan of this.plans.values()) {
-          if (plan.userId === where.userId && plan.source === where.source && plan.status === where.status) plan.status = data.status;
+          if (ids.includes(plan.id)
+            && plan.userId === where.userId
+            && plan.source === where.source
+            && plan.status === where.status) {
+            plan.status = data.status;
+            count += 1;
+          }
         }
-        return { count: 0 };
+        return { count };
       },
       create: async ({ data }) => {
         const plan = { id: `plan-${this.planNumber++}`, createdAt: new Date('2026-09-02T08:00:00.000Z'), ...data, tasks: [] };
@@ -149,6 +170,12 @@ class RecommendationDatabase {
       },
     };
     this.studyTask = {
+      findUnique: async ({ where, select }) => {
+        const task = this.tasks.get(where.id);
+        if (!task) return null;
+        const plan = this.plans.get(task.planId);
+        return select?.plan ? { plan: { userId: plan.userId } } : task;
+      },
       create: async ({ data }) => {
         const task = { id: `task-${this.taskNumber++}`, ...data };
         this.tasks.set(task.id, task);
@@ -156,9 +183,15 @@ class RecommendationDatabase {
         return task;
       },
     };
+    // A0.1: transaction-scoped per-user advisory lock.
+    this.$queryRaw = async () => [{ ok: 1 }];
   }
 
-  async $transaction(callback) { return callback(this); }
+  // A0.1: hand the callback a transaction-scoped view (no `$transaction`).
+  async $transaction(callback) {
+    const { $transaction, ...tx } = this;
+    return callback(tx);
+  }
 }
 
 test('RecommendationService persists Action before Task and reuses the bound plan on retry', async () => {

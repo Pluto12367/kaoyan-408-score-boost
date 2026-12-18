@@ -52,7 +52,7 @@ export function ProgressStoryCard() {
   return (
     <section className="panel progress-story-card" aria-label="本周进步叙事">
       <div className="panel-heading">
-        <div><p className="eyebrow">Progress Story</p><h3>本周进步叙事</h3></div>
+        <div><p className="eyebrow">本周进步</p><h3>本周进步叙事</h3></div>
         {story?.weekDelta != null ? (
           <span className={story.weekDelta >= 1 ? 'progress-story-badge gain' : story.weekDelta <= -1 ? 'progress-story-badge decline' : 'progress-story-badge flat'}>
             {story.weekDelta >= 1 ? `+${story.weekDelta}` : story.weekDelta} 点 / 上周

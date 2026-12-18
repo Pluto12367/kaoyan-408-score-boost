@@ -202,3 +202,50 @@
     padding: 16px;
   }
 }
+
+/* UI-REDESIGN-001: question-first layout, no empty rail. */
+.training-room-hero {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+}
+
+.training-room-question.two-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, .8fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.training-room-question > .real-exam-tabs {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.training-room-question > #question { grid-column: 1; padding: 24px 26px; }
+.training-room-question > .contextual-coach,
+.training-room-question > #report { grid-column: 2; }
+
+.training-room-question #question h3 {
+  font-family: var(--font-serif);
+  font-size: clamp(19px, 1.7vw, 23px);
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0;
+  max-width: 70ch;
+}
+
+.training-room-question .options { gap: 8px; }
+.training-room-question .options button {
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  text-align: left;
+}
+.training-room-question .options button:hover:not(:disabled) { border-color: var(--primary); }
+
+@media (max-width: 900px) {
+  .training-room-question.two-column { grid-template-columns: minmax(0, 1fr); }
+  .training-room-question > #question,
+  .training-room-question > .contextual-coach,
+  .training-room-question > #report { grid-column: 1; }
+}

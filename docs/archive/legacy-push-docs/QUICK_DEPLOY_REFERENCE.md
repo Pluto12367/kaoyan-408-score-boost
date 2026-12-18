@@ -13,14 +13,14 @@ git commit -m "feat: your commit message"
 git push origin codex/deployment-ready
 
 # 3. SSH 到服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 4. 拉取并部署
 git pull origin codex/deployment-ready
 ./deploy/tencent-ip/deploy.sh
 
 # 5. 验证
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 ```
 
 ---
@@ -78,7 +78,7 @@ npm run validate:env:development
 
 ```bash
 # SSH 连接
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 进入项目目录
 cd /path/to/kaoyan-408-score-boost
@@ -133,7 +133,7 @@ docker compose --env-file .env.production -f compose.production.yml exec postgre
 
 ### ✅ 最终验证
 
-- [ ] 网站可访问：http://43.128.30.191
+- [ ] 网站可访问：http://YOUR_APP_HOST
 - [ ] 登录功能正常
 - [ ] 深色主题文字清晰
 - [ ] 极简主题侧边栏区分明显
@@ -194,7 +194,7 @@ npm run build:api
 
 ```bash
 # SSH 到服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 查看容器状态
 docker compose --env-file .env.production -f compose.production.yml ps
@@ -237,8 +237,8 @@ npm run build:web
 | **GitHub 仓库** | https://github.com/Pluto12367/kaoyan408-score-boost |
 | **GitHub Actions** | https://github.com/Pluto12367/kaoyan408-score-boost/actions |
 | **GitHub Pages** | https://pluto12367.github.io/kaoyan408-score-boost/ |
-| **腾讯云服务器** | http://43.128.30.191 |
-| **健康检查** | http://43.128.30.191/health |
+| **腾讯云服务器** | http://YOUR_APP_HOST |
+| **健康检查** | http://YOUR_APP_HOST/health |
 
 ---
 
@@ -299,7 +299,7 @@ npm run dev:migration
 
 ```bash
 # 健康检查
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 
 # 容器状态
 docker compose --env-file .env.production -f compose.production.yml ps
@@ -310,7 +310,7 @@ docker compose --env-file .env.production -f compose.production.yml logs -f app
 
 ### 浏览器验证
 
-访问 http://43.128.30.191，验证：
+访问 http://YOUR_APP_HOST，验证：
 
 1. **登录功能**
    - 测试账号：1234@qq.com / qwertyuiop159
@@ -339,7 +339,7 @@ git revert HEAD
 git push origin codex/deployment-ready
 
 # 服务器回滚
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 cd /path/to/kaoyan-408-score-boost
 git pull origin codex/deployment-ready
 ./deploy/tencent-ip/deploy.sh
@@ -349,7 +349,7 @@ git pull origin codex/deployment-ready
 
 ```bash
 # SSH 到服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 停止应用
 docker compose --env-file .env.production -f compose.production.yml down
@@ -386,7 +386,7 @@ git status
 docker compose --env-file .env.production -f compose.production.yml ps
 
 # 应用健康
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 ```
 
 ### 反馈问题

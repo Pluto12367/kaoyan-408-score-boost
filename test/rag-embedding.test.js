@@ -41,6 +41,12 @@ test('local embedding vectors are L2-normalized', async () => {
   assert.ok(Math.abs(norm - 1) < 1e-10, `vector norm=${norm} should be 1`);
 });
 
+test('local embedding indexes ASCII words instead of dropping them', async () => {
+  const provider = new LocalDeterministicEmbeddingProvider();
+  const [vec] = await provider.embed(['TCP handshake']);
+  assert.ok(vec.some((v) => v !== 0), 'ASCII tokens must not be silently dropped (TD-05)');
+});
+
 test('local embedding produces higher similarity for related Chinese texts', async () => {
   const provider = new LocalDeterministicEmbeddingProvider();
   const [vec1, vec2, vec3] = await provider.embed(['死锁产生条件', '死锁的四个必要条件', '信号量']);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarClock, CircleAlert, RotateCcw } from 'lucide-react';
 import { EmptyState, SurfaceCard } from '../../../components/ui';
 import type { ReviewCenterQueueGroup, ReviewQueueBucket } from '../reviewCenterViewModel';
@@ -20,17 +20,27 @@ const TABS: Array<{ id: ReviewQueueBucket; label: string; icon: typeof CalendarC
 
 export function ReviewQueue({ queue, loading, error, onRetry, onOpenReview }: ReviewQueueProps) {
   const [activeTab, setActiveTab] = useState<ReviewQueueBucket>('today');
+  const autoSelected = useRef(false);
   const items = queue[activeTab];
   const panelId = `review-queue-panel-${activeTab}`;
+  const itemCount = (bucket: ReviewQueueBucket) => queue[bucket].reduce((sum, group) => sum + group.count, 0);
+
+  useEffect(() => {
+    if (autoSelected.current) return;
+    if (queue.today.length === 0 && queue.overdue.length > 0) {
+      autoSelected.current = true;
+      setActiveTab('overdue');
+    }
+  }, [queue]);
 
   return (
     <SurfaceCard className="review-center-queue-card" data-testid="review-center-queue">
       <div className="review-center-section-heading">
         <div>
-          <p className="eyebrow">Review queue</p>
-          <h3>复习队列</h3>
+          <p className="eyebrow">复习队列</p>
+          <h3>按到期时间处理</h3>
         </div>
-        <span>{loading ? '同步中' : `${queue.today.reduce((sum, group) => sum + group.count, 0) + queue.overdue.reduce((sum, group) => sum + group.count, 0)} 项待处理`}</span>
+        <span>{loading ? '同步中' : `${itemCount('today') + itemCount('overdue')} 项待处理`}</span>
       </div>
       <div className="review-center-tabs" role="tablist" aria-label="复习时间队列">
         {TABS.map(({ id, label, icon: Icon }) => (
@@ -45,7 +55,7 @@ export function ReviewQueue({ queue, loading, error, onRetry, onOpenReview }: Re
           >
             <Icon size={15} aria-hidden="true" />
             {label}
-            <span>{queue[id].length}</span>
+            <span>{itemCount(id)}</span>
           </button>
         ))}
       </div>

@@ -32,14 +32,15 @@ import type {
   WrongQuestionSummary,
 } from '../../api';
 import { ModuleUnavailable } from '../../components/ModuleResourceState';
+import { OnboardingWizard } from '../../components/OnboardingWizard';
+import { TodayPlan } from '../../components/TodayPlan';
 import { ContextualCoach } from '../../components/ContextualCoach';
 import { sectionFallback } from '../../components/sectionFallback';
-import { isMockAllowed } from '../../api/env';
 import type { ModuleResource } from '../../hooks/moduleResource';
 import type { RoleSection } from '../../layouts/RoleNavigation';
+import { studentCenterTabsFor } from '../../layouts/RoleNavigation';
 import { ReviewResourcesPanel } from '../report/ReviewResourcesPanel';
 import { WeaknessReportPanel } from '../report/WeaknessReportPanel';
-import { LearningProfileCard } from '../dashboard/LearningProfileCard';
 import { TrainingHero } from '../practice/training-room/TrainingHero';
 import { TrainingProgress } from '../practice/training-room/TrainingProgress';
 import { TrainingSummary } from '../practice/training-room/TrainingSummary';
@@ -55,7 +56,6 @@ import type { StudentActionCommandDescriptor } from './actions/studentActionComm
 import { toCommandDescriptor } from './actions/studentActionCommand';
 import type { StudentAction } from './actions/studentAction';
 import { StudentHome } from './home/StudentHome';
-import { TodayActionsPanel } from './TodayActionsPanel';
 import { ScoreLedgerCard } from './ScoreLedgerCard';
 import type { PracticeAnswerResult } from '../../api/endpoints/practice';
 import type { TodayPlan as TodayPlanType } from '../../api/endpoints/onboarding';
@@ -203,6 +203,7 @@ export function StudentSections(props: StudentSectionsProps) {
     || launchedQuestionTask?.progress?.reachedTarget,
   );
   const practiceSet = props.practiceSet.data;
+  const centerTabs = studentCenterTabsFor(visibleSection);
   const trainingSource = launchedQuestionTask
     ? 'today_task' as const
     : practiceSet
@@ -319,73 +320,82 @@ export function StudentSections(props: StudentSectionsProps) {
     }
   };
 
+  if (props.showOnboarding) {
+    if (props.visibleSection === 'knowledge-catalog') return null;
+    return (
+      <div className="student-workspace-sections">
+        <OnboardingWizard onComplete={props.onOnboardingComplete} />
+      </div>
+    );
+  }
+
   return (
     <div className="student-workspace-sections">
+      {centerTabs.length > 0 ? (
+        <div className="student-center-tabs" role="tablist" aria-label="学生中心子导航">
+          {centerTabs.map((tab) => (
+            <button
+              key={tab.section}
+              type="button"
+              role="tab"
+              aria-selected={visibleSection === tab.section}
+              className={visibleSection === tab.section ? 'active' : ''}
+              onClick={() => props.onNavigate(tab.section)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {visibleSection === 'plan' ? (
+        <Suspense fallback={sectionFallback('学习计划')}>
+          {props.todayPlan ? (
+            <TodayPlan
+              plan={props.todayPlan}
+              student={props.student}
+              focusTaskId={props.planFocusTaskId}
+              onRefresh={async () => props.onRetryTodayPlan()}
+              dueReviews={dueReviews}
+              dueReviewsLoading={props.dueReviewsLoading}
+              dueReviewsError={props.dueReviewsError}
+              onRetryDueReviews={props.onRetryDueReviews}
+              onOpenReview={props.onOpenReview}
+              onNavigate={props.onNavigate}
+            />
+          ) : (
+            <StudyPlanOverview plan={props.plan} onPractice={() => props.onNavigate('question')} />
+          )}
+        </Suspense>
+      ) : null}
       {visibleSection === 'dashboard' ? (
         studentOverviewReady ? (
           <Suspense fallback={sectionFallback('学习总览')}>
-            <>
-              <TodayActionsPanel
-                onNavigate={(section) => props.onNavigate(section === 'wrong' ? 'wrong-book' : section === 'memory-card' ? 'memory-card' : 'question')}
-                onStartPracticeFromNode={props.onStartFreePractice}
-              />
-              <ScoreLedgerCard />
-              <StudentHome
-                student={props.student}
-                report={report}
-                todayPlan={props.todayPlan}
-                todayPlanLoading={props.todayPlanLoading}
-                todayPlanError={props.todayPlanError}
-                dueReviews={dueReviews}
-                dueReviewsLoading={props.dueReviewsLoading}
-                dueReviewsError={props.dueReviewsError}
-                onRetryDueReviews={props.onRetryDueReviews}
-                wrongQuestionSummary={props.wrongQuestionSummary.data}
-                masteryMap={props.masteryMap}
-                learningCalendar={props.learningCalendar}
-                canonicalOverview={props.canonicalOverview}
-                canonicalOverviewError={props.canonicalOverviewError}
-                studentContext={props.studentContext}
-                planFocusTaskId={props.planFocusTaskId}
-                onNavigate={props.onNavigate}
-                onLaunchTodayTask={props.onLaunchTodayTask}
-                onRefreshTodayPlan={props.onRetryTodayPlan}
-                onOpenReview={props.onOpenReview}
-                canonicalAction={canonicalAction}
-                onSelectCanonicalAction={onSelectCanonicalAction}
-                onboardingOutstanding={props.showOnboarding}
-              />
-              {!props.todayPlan && isMockAllowed() ? (
-                <Suspense fallback={sectionFallback('学习计划')}>
-                  <StudyPlanOverview plan={props.plan} />
-                </Suspense>
-              ) : null}
-              <LearningProfileCard profile={props.learningProfile} onRetry={props.onRetryLearningProfile} />
-              <StudentLaunchpad
-                showOnboarding={props.showOnboarding}
-                todayPlan={props.todayPlan}
-                todayPlanLoading={props.todayPlanLoading}
-                todayPlanError={props.todayPlanError}
-                todayTaskLaunchingId={props.todayTaskLaunchingId}
-                todayTaskLaunchError={props.todayTaskLaunchError}
-                latestPaper={props.latestPaper}
-                examResult={props.examResult}
-                examQuestionCount={props.examQuestionCount}
-                remoteSessionsEnabled={props.remoteSessionsEnabled}
-                report={report}
-                masteryMap={props.masteryMap}
-                learningCalendar={props.learningCalendar}
-                wrongQuestionSummary={props.wrongQuestionSummary.data}
-                hideFirstStepAction={canonicalAction?.type === 'today_task'}
-                onNavigate={props.onNavigate}
-                onLaunchTodayTask={props.onLaunchTodayTask}
-                onRetryTodayPlan={props.onRetryTodayPlan}
-                onOnboardingComplete={props.onOnboardingComplete}
-                onOpenReview={props.onOpenReview}
-                onResumeSession={props.onResumeSession}
-                onStartExam={props.onStartExam}
-              />
-            </>
+            <StudentHome
+              student={props.student}
+              report={report}
+              todayPlan={props.todayPlan}
+              todayPlanLoading={props.todayPlanLoading}
+              todayPlanError={props.todayPlanError}
+              dueReviews={dueReviews}
+              dueReviewsLoading={props.dueReviewsLoading}
+              dueReviewsError={props.dueReviewsError}
+              onRetryDueReviews={props.onRetryDueReviews}
+              wrongQuestionSummary={props.wrongQuestionSummary.data}
+              masteryMap={props.masteryMap}
+              learningCalendar={props.learningCalendar}
+              canonicalOverview={props.canonicalOverview}
+              canonicalOverviewError={props.canonicalOverviewError}
+              studentContext={props.studentContext}
+              planFocusTaskId={props.planFocusTaskId}
+              onNavigate={props.onNavigate}
+              onLaunchTodayTask={props.onLaunchTodayTask}
+              onRefreshTodayPlan={props.onRetryTodayPlan}
+              onOpenReview={props.onOpenReview}
+              onStartFreePractice={props.onStartFreePractice}
+              canonicalAction={canonicalAction}
+              onSelectCanonicalAction={onSelectCanonicalAction}
+              onboardingOutstanding={props.showOnboarding}
+            />
           </Suspense>
         ) : (
           <ModuleUnavailable title="学习总览" resource={overviewResource} onRetry={onRetryOverview} />
@@ -395,6 +405,7 @@ export function StudentSections(props: StudentSectionsProps) {
       {visibleSection === 'test' || visibleSection === 'report' ? (
         studentOverviewReady ? (
           <Suspense fallback={sectionFallback('测试中心')}>
+            {visibleSection === 'report' ? <ScoreLedgerCard /> : null}
             <TestSection
               student={props.student}
               report={report}
@@ -430,6 +441,7 @@ export function StudentSections(props: StudentSectionsProps) {
               onSubmitAssessment={props.onSubmitAssessment}
               onGenerateAssessment={props.onGenerateAssessment}
               onNavigate={props.onNavigate}
+              mode={visibleSection === 'report' ? 'report' : 'assessment'}
             />
           </Suspense>
         ) : (
@@ -513,7 +525,7 @@ export function StudentSections(props: StudentSectionsProps) {
                       ? { selectedAnswer: props.practiceAnswerResult.selectedAnswer }
                       : {}),
                   }}
-                  title="题目 Contextual AI Coach"
+                  title="题目 AI 教练"
                   prompt="请解释当前题目的考点、易错原因和下一步学习建议。"
                 />
               ) : null}
@@ -555,6 +567,35 @@ export function StudentSections(props: StudentSectionsProps) {
       {visibleSection === 'real-exam' ? (
         <Suspense fallback={sectionFallback('真题')}>
           <RealExamWorkspace onStartYearPaper={props.onStartYearExamPaper} />
+        </Suspense>
+      ) : null}
+
+      {visibleSection === 'mock-exam' ? (
+        <Suspense fallback={sectionFallback('模拟考试')}>
+          <StudentLaunchpad
+            showOnboarding={props.showOnboarding}
+            todayPlan={props.todayPlan}
+            todayPlanLoading={props.todayPlanLoading}
+            todayPlanError={props.todayPlanError}
+            todayTaskLaunchingId={props.todayTaskLaunchingId}
+            todayTaskLaunchError={props.todayTaskLaunchError}
+            latestPaper={props.latestPaper}
+            examResult={props.examResult}
+            examQuestionCount={props.examQuestionCount}
+            remoteSessionsEnabled={props.remoteSessionsEnabled}
+            report={report}
+            masteryMap={props.masteryMap}
+            learningCalendar={props.learningCalendar}
+            wrongQuestionSummary={props.wrongQuestionSummary.data}
+            hideFirstStepAction={canonicalAction?.type === 'today_task'}
+            onNavigate={props.onNavigate}
+            onLaunchTodayTask={props.onLaunchTodayTask}
+            onRetryTodayPlan={props.onRetryTodayPlan}
+            onOnboardingComplete={props.onOnboardingComplete}
+            onOpenReview={props.onOpenReview}
+            onResumeSession={props.onResumeSession}
+            onStartExam={props.onStartExam}
+          />
         </Suspense>
       ) : null}
 

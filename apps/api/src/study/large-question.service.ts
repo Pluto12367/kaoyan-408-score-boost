@@ -25,6 +25,7 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -42,7 +43,7 @@ import {
 } from '@kaoyan408/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { LearningEvidenceService } from './learning-evidence.service';
-import { DeepSeekClient } from './deepseek-client';
+import type { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 
 const MAX_ANSWER_LENGTH = 5000;
 
@@ -95,12 +96,12 @@ export class LargeQuestionService {
   /** D-X-1：每用户每日估分限额（env 可配，默认 20）。进程内计数——单实例部署口径。 */
   private readonly aiDailyLimit = Math.max(1, Number(process.env.AI_ESTIMATE_DAILY_LIMIT ?? 20));
   private readonly aiQuotaByUser = new Map<string, { day: string; count: number }>();
-  private readonly aiClient: DeepSeekClient | null
-    = process.env.AI_API_KEY ? new DeepSeekClient({ apiKey: process.env.AI_API_KEY }) : null;
 
   constructor(
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly learningEvidence?: LearningEvidenceService,
+    // M6-b1：统一 AI 传输走 AI_BRIDGE（local 委托 DeepSeek，python 走 Python 服务）。
+    @Optional() @Inject('AI_BRIDGE') private readonly bridge?: AiBridgeService | null,
   ) {}
 
   get enabled(): boolean {
@@ -177,10 +178,11 @@ export class LargeQuestionService {
 
     let evidenceKey: string | null = null;
     if (this.learningEvidence) {
-      const record = await this.learningEvidence.recordObservedPerformance(userId, {
-        action: 'practice.answered',
+      // LEARNING-LOOP-001 B1-c（Owner 决定：PROXY 弱证据）：该分数来自规则对
+      // rubric 评分点的关键词匹配，学生把术语堆进作答框即可命中 —— 因此记作
+      // `rubric_matched` / weak / 不影响掌握度，而**不是** observed performance。
+      const record = await this.learningEvidence.recordRubricMatchedAttempt(userId, {
         sourceId: questionId,
-        observedAttempts: 1,
         observedCorrectCount: score.criticalMiss ? 0 : 1,
         recordedAt: new Date().toISOString(),
         scope: `${score.rubricHash}`,
@@ -246,17 +248,20 @@ export class LargeQuestionService {
     if (!rubric || !validation?.valid) {
       throw new NotFoundException('该题暂无有效评分标准，无法 AI 估分');
     }
-    if (!this.aiClient) {
+    if (!this.bridge) {
       throw new ServiceUnavailableException('AI 估分暂不可用，请自行评分');
     }
 
     let content: string;
     let model: string;
     try {
-      const completion = await this.aiClient.chatCompletions({
+      const completion = await this.bridge.chatCompletions({
         messages: buildAiEstimateMessages({ stem: question.stem, rubric, answerText }),
         temperature: 0.1,
       });
+      if (!completion) {
+        throw new ServiceUnavailableException('AI 估分暂不可用，请自行评分');
+      }
       content = completion.content;
       model = completion.model;
     } catch (error) {

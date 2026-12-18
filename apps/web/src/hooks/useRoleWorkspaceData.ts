@@ -3,7 +3,6 @@ import {
   createMockAdminMetrics,
   createMockAdminUserManagement,
   createMockFeedbackList,
-  createMockOverview,
   createMockReviewQueue,
   createMockSystemConfig,
   createMockTeacherClassAnalytics,
@@ -11,7 +10,6 @@ import {
   fetchAdminMetrics,
   fetchAdminUsers,
   fetchFeedbackList,
-  fetchQuestions,
   fetchReviewQueue,
   fetchSystemConfig,
   fetchTeacherClassAnalytics,
@@ -21,7 +19,6 @@ import {
   type AdminMetrics,
   type AdminUserManagement,
   type FeedbackList,
-  type Question,
   type ReviewQueue,
   type SystemConfig,
   type TeacherClassAnalytics,
@@ -58,7 +55,8 @@ function updateResourceData<T>(
 }
 
 export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
-  const [questions, setQuestions] = useState(() => initialResource<Question[]>(() => createMockOverview().questions));
+  // LEARNING-LOOP-001 B3：教师端只剩学情报告，题库不再有任何消费方，
+  // 因此不再为任何角色拉取 `/questions`（此前是一次无用的请求）。
   const [classAnalytics, setClassAnalytics] = useState(() => initialResource(createMockTeacherClassAnalytics));
   const [adminMetrics, setAdminMetrics] = useState(() => initialResource(createMockAdminMetrics));
   const [adminUsers, setAdminUsers] = useState(() => initialResource(createMockAdminUserManagement));
@@ -92,10 +90,6 @@ export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
     }
   }, []);
 
-  const refreshQuestions = useCallback(
-    () => loadResource('题库', fetchQuestions, () => createMockOverview().questions, setQuestions),
-    [loadResource],
-  );
   const refreshClassAnalytics = useCallback(
     () => loadResource('班级学情', fetchTeacherClassAnalytics, createMockTeacherClassAnalytics, setClassAnalytics),
     [loadResource],
@@ -172,10 +166,9 @@ export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
   useEffect(() => {
     if (role === 'teacher') {
       if (!isMockAllowed()) {
-        setQuestions({ data: null, state: 'loading' });
         setClassAnalytics({ data: null, state: 'loading' });
       }
-      void Promise.allSettled([refreshQuestions(), refreshClassAnalytics()]);
+      void Promise.allSettled([refreshClassAnalytics()]);
     } else if (role === 'admin') {
       if (!isMockAllowed()) {
         setAdminMetrics({ data: null, state: 'loading' });
@@ -194,10 +187,9 @@ export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
         refreshTeacherAuthorizations(),
       ]);
     }
-  }, [authKey, role, refreshAdminMetrics, refreshAdminUsers, refreshClassAnalytics, refreshFeedback, refreshQuestions, refreshReviewQueue, refreshSystemConfig, refreshTeacherAuthorizations]);
+  }, [authKey, role, refreshAdminMetrics, refreshAdminUsers, refreshClassAnalytics, refreshFeedback, refreshReviewQueue, refreshSystemConfig, refreshTeacherAuthorizations]);
 
   return {
-    questions,
     classAnalytics,
     adminMetrics,
     adminUsers,
@@ -205,7 +197,6 @@ export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
     systemConfig,
     feedback,
     teacherAuthorizations,
-    refreshQuestions,
     refreshClassAnalytics,
     refreshAdminMetrics,
     refreshAdminUsers,
@@ -215,7 +206,6 @@ export function useRoleWorkspaceData(role?: UserRole, authKey?: string) {
     refreshTeacherAuthorizations,
     grantAuthorization,
     revokeAuthorization,
-    setQuestions: (action: SetStateAction<Question[]>) => updateResourceData(setQuestions, action),
     setAdminMetrics: (action: SetStateAction<AdminMetrics>) => updateResourceData(setAdminMetrics, action),
     setAdminUsers: (action: SetStateAction<AdminUserManagement>) => updateResourceData(setAdminUsers, action),
     setReviewQueue: (action: SetStateAction<ReviewQueue>) => updateResourceData(setReviewQueue, action),

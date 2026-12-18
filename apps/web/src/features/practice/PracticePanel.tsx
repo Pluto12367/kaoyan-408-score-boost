@@ -347,7 +347,9 @@ export function PracticePanel({
                 </article>
                 <article>
                   <span>本组薄弱点</span>
-                  <p>{set.focus}：本组还有 {practiceSetResult.totalQuestions - practiceSetResult.correctCount} 道需要复盘，先把错误转成下一轮练习。</p>
+                  <p>{practiceSetResult.totalQuestions === practiceSetResult.correctCount
+                    ? '本组全部答对，下次用新题检验掌握情况。'
+                    : `${set.focus}：本组还有 ${practiceSetResult.totalQuestions - practiceSetResult.correctCount} 道需要复盘。`}</p>
                 </article>
                 <article>
                   <span>下一步行动</span>

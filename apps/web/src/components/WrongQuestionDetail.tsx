@@ -182,7 +182,7 @@ export function WrongQuestionDetailView({ questionId, onRedo, onPracticeVariant,
 
       <ContextualCoach
         request={{ contextType: 'wrong_question', questionId }}
-        title="错题 Contextual AI Coach"
+        title="错题 AI 教练"
         prompt="为什么这道题容易错？请结合我的错因、掌握度和复习记录给出恢复路径。"
       />
 

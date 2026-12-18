@@ -61,6 +61,35 @@
 
 .gd-start { margin-top: var(--space-3, 12px); width: 100%; }
 
+/* LEARNING-LOOP-001 B1-a — 主行动的依据层（原生 details，渐进披露，零 JS 状态）。
+   它解释主行动而不与主行动竞争层级，因此视觉上弱于卡片主体；summary 触控
+   目标 ≥44px。 */
+/* LEARNING-LOOP-001 B2-c — 无任务时的状态机指引（取代空白主行动位）。 */
+.gd-primary-empty { margin-top: var(--space-2, 8px); }
+
+.gd-readiness-state {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin: 6px 0 0;
+}
+
+.gd-evidence-layer {
+  border-top: 1px solid var(--border-subtle, var(--border));
+  margin-top: var(--space-3, 12px);
+  padding-top: var(--space-1, 4px);
+}
+
+.gd-evidence-layer > summary {
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.86rem;
+  min-height: 44px;
+  padding: 12px 0;
+}
+
+.gd-evidence-layer .today-actions { margin-top: var(--space-2, 8px); }
+.gd-evidence-layer .today-actions h3 { font-size: 0.9rem; margin: 0 0 6px; }
+
 .gd-next {
   align-items: center;
   border-top: 1px solid var(--border-subtle, var(--border));

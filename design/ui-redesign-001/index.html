@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UI-REDESIGN-001 · Phase 2 三方向对比</title>
+<style>
+  :root {
+    --bg: #f4f2ec; --card: #fffdf9; --ink: #1c2427; --muted: #6f7a7d; --line: #e2dccd;
+    --sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", Georgia, serif;
+    --mono: "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 var(--sans); }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 56px 28px 90px; }
+  .eyebrow { font-size: 11px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; margin: 0 0 10px; }
+  h1 { font: 600 clamp(28px, 3.2vw, 42px)/1.25 var(--serif); letter-spacing: -.01em; margin: 0 0 12px; }
+  .lede { color: var(--muted); max-width: 68ch; margin: 0; }
+  .meta { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+  .meta a { color: #2447b8; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
+  @media (max-width: 980px) { .cards { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 26px 26px 24px; display: flex; flex-direction: column; gap: 16px;
+  }
+  .card header { display: flex; align-items: baseline; justify-content: space-between; }
+  .card header b { font: 600 20px/1.3 var(--serif); }
+  .card header span { font: 500 10.5px/1 var(--mono); color: var(--muted); letter-spacing: .1em; }
+  .card .desc { font-size: 13.5px; color: #4c585b; margin: 0; }
+  .swatches { display: flex; gap: 6px; }
+  .swatches i { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(0,0,0,.06); }
+  .type-sample { border-left: 2px solid var(--ink); padding-left: 12px; }
+  .type-sample .serif { font: 500 19px/1.4 var(--serif); }
+  .type-sample .sans { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  dl { margin: 0; font-size: 12.5px; display: grid; grid-template-columns: 64px 1fr; gap: 5px 10px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+  .pc div { border-top: 1px solid var(--line); padding-top: 8px; }
+  .pc b { display: block; font-size: 11px; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .card .open {
+    margin-top: auto; display: inline-flex; align-items: center; justify-content: space-between;
+    text-decoration: none; border: 1px solid var(--ink); border-radius: 10px; padding: 11px 16px; font-size: 13.5px; font-weight: 600;
+  }
+  .card .open:hover { background: var(--ink); color: var(--card); }
+  .card.reco { border-color: #2f5be0; box-shadow: 0 16px 40px rgba(47,91,224,.12); }
+  .badge { font-size: 10.5px; letter-spacing: .08em; color: #2447b8; background: #e9eefc; padding: 3px 9px; border-radius: 999px; }
+
+  h2 { font: 600 20px/1.4 var(--serif); margin: 64px 0 14px; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  table.cmp th, table.cmp td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.cmp th { font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 600; background: #faf7f0; }
+  table.cmp tr:last-child td { border-bottom: 0; }
+  table.cmp td:first-child { font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef1f0; color: #45524f; }
+  .tag.good { background: #e4f1ee; color: #0f766e; }
+  .tag.warn { background: #fbefd5; color: #92600e; }
+  .note { margin-top: 22px; font-size: 12.5px; color: var(--muted); line-height: 1.8; }
+  .note a { color: #2447b8; }
+  footer { margin-top: 56px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">UI-REDESIGN-001 · Phase 2</p>
+  <h1>三个方向，同一套真实数据</h1>
+  <p class="lede">每个原型都包含学习首页、训练室、错题复盘三屏，可直接在浏览器中切换并作答。所有方向都先解决 Phase 1 的 P0：单一主行动、无内部 ID、无账号面板侵入、移动首屏可见内容。</p>
+  <div class="meta">
+    <span>数据：846 题 / 1296 知识点 / 8 项到期 / 连续 12 天</span>
+    <a href="../../docs/qa/2026-12-17/ui-redesign/AUDIT-PHASE1.md">Phase 1 审计报告</a>
+    <span>原型为静态文件，无需安装依赖</span>
+  </div>
+
+  <div class="cards">
+    <article class="card">
+      <header><b>A · 专业极简</b><span>EDITORIAL</span></header>
+      <div class="swatches" aria-label="色板">
+        <i style="background:#fbfbf8"></i><i style="background:#14181d"></i><i style="background:#0e6b5c"></i><i style="background:#e3e2da"></i>
+      </div>
+      <p class="desc">以排版和留白驱动，衬线标题 + 细分隔线 + 单一墨绿强调色。任务以编号清单呈现，导航改为顶部文字导航，去掉侧栏。</p>
+      <div class="type-sample"><div class="serif">今天，把树的遍历走完。</div><div class="sans">系统字体 / 等宽数字 / 2px 圆角</div></div>
+      <dl>
+        <dt>布局</dt><dd>顶部导航 + 单列正文 + 右侧窄栏</dd>
+        <dt>气质</dt><dd>克制、可信、像一本备考手册</dd>
+        <dt>成本</dt><dd>低—中（主要是类型与间距）</dd>
+      </dl>
+      <div class="pc">
+        <div><b>优势</b>阅读密度高；实现快；不会过时。</div>
+        <div><b>风险</b>激励感弱；对文案质量要求高。</div>
+      </div>
+      <a class="open" href="a-minimal.html">打开方向 A 原型 →</a>
+    </article>
+
+    <article class="card">
+      <header><b>B · 现代科技</b><span>TECH</span></header>
+      <div class="swatches" aria-label="色板">
+        <i style="background:#060a12"></i><i style="background:#0d1526"></i><i style="background:#22d3ee"></i><i style="background:#8b5cf6"></i>
+      </div>
+      <p class="desc">深色画布 + 青紫光效 + 数据仪表盘。左侧图标栏、命令搜索、掌握度环、学习热力图与 AI 教练终端，强调“学习操作系统”。</p>
+      <div class="type-sample" style="border-color:#22d3ee;background:#0d1526;border-radius:10px;padding:12px 14px"><div class="serif" style="color:#e7eefb">学习总览 · 58%</div><div class="sans" style="color:#8b9bb4">等宽数字 / 玻璃面板 / 12–14px 圆角</div></div>
+      <dl>
+        <dt>布局</dt><dd>图标侧栏 + 仪表盘网格 + 右侧 AI</dd>
+        <dt>气质</dt><dd>智能、前沿、有产品张力</dd>
+        <dt>成本</dt><dd>中—高（深色对比与图表）</dd>
+      </dl>
+      <div class="pc">
+        <div><b>优势</b>差异化强；数据表现力好。</div>
+        <div><b>风险</b>长时间读题疲劳；深色模式维护成本高。</div>
+      </div>
+      <a class="open" href="b-tech.html">打开方向 B 原型 →</a>
+    </article>
+
+    <article class="card reco">
+      <header><b>C · 专注学习</b><span>FOCUS + DASHBOARD</span></header>
+      <div class="swatches" aria-label="色板">
+        <i style="background:#f6f3ec"></i><i style="background:#fffdf8"></i><i style="background:#2f5be0"></i><i style="background:#0f766e"></i>
+      </div>
+      <p class="desc">暖纸面阅读区 + 右侧进度轨。首页只推一个“下一步”，清单与状态收进右栏；题目用衬线正文，界面用无衬线。</p>
+      <div class="type-sample" style="border-color:#2f5be0"><div class="serif">早上好，知远</div><div class="sans">暖纸面 / 16px 圆角 / 柔和阴影 / 单一蓝色主行动</div></div>
+      <dl>
+        <dt>布局</dt><dd>顶部导航 + 学习画布 + 进度侧栏</dd>
+        <dt>气质</dt><dd>安静、专注、值得每天打开</dd>
+        <dt>成本</dt><dd>中（可复用现有 token 与组件）</dd>
+      </dl>
+      <div class="pc">
+        <div><b>优势</b>最贴合长时间阅读/做题；主行动唯一；移动端易收敛。</div>
+        <div><b>风险</b>需要克制装饰，避免回到普通后台。</div>
+      </div>
+      <a class="open" href="c-focus.html">打开方向 C 原型 →</a>
+    </article>
+  </div>
+
+  <h2>横向对比</h2>
+  <table class="cmp">
+    <thead>
+      <tr><th>维度</th><th>A · 专业极简</th><th>B · 现代科技</th><th>C · 专注学习</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>首屏主行动</td><td><span class="tag good">唯一，清单第一项</span></td><td><span class="tag good">唯一，发光卡片</span></td><td><span class="tag good">唯一，焦点卡片 + 按钮</span></td></tr>
+      <tr><td>导航模型</td><td>顶部文字导航，去掉侧栏</td><td>72px 图标栏 + 命令搜索</td><td>顶部 5 项 + 内容内上下文</td></tr>
+      <tr><td>阅读舒适度</td><td><span class="tag good">高</span>（衬线 + 窄栏）</td><td><span class="tag warn">中</span>（深色 + 高对比）</td><td><span class="tag good">高</span>（暖底 + 衬线题干）</td></tr>
+      <tr><td>数据可视化</td><td>细线进度条、表格</td><td><span class="tag good">最强</span>：环、热力图、曲线</td><td>中等：进度轨、柱状节奏、曲线</td></tr>
+      <tr><td>移动端</td><td>单列自动收敛，改动最小</td><td>图标栏转底部 tab</td><td>侧栏下沉，焦点卡片优先</td></tr>
+      <tr><td>实现成本</td><td><span class="tag good">低—中</span></td><td><span class="tag warn">中—高</span></td><td><span class="tag">中</span></td></tr>
+      <tr><td>与现有 token 的兼容</td><td>需新增纸面/墨色层</td><td>需新增深色为主的主题</td><td><span class="tag good">可直接映射现有 light 主题并收编紫色层</span></td></tr>
+      <tr><td>主要风险</td><td>备考产品的“温度”不足</td><td>长时阅读疲劳、维护两套主题</td><td>执行不克制会退回普通后台</td></tr>
+    </tbody>
+  </table>
+
+  <h2>初步建议</h2>
+  <p class="lede" style="max-width:78ch">推荐 <b>C · 专注学习</b>：它把“今天做什么”压缩成一个动作，把仪表盘降级为右侧辅助信息，最符合每天 1–3 小时的阅读与做题场景；同时暖纸面 + 蓝色主行动可以吸收 A 的克制，右侧进度轨保留 B 的数据感。B 的深色方向可作为夜间主题保留，而不是默认形态。</p>
+  <p class="note">
+    验收指标：每屏唯一 h1；首页可见主行动 = 1；桌面 chrome ≤ 200px、移动 ≤ 160px；无名按钮 = 0；移动首屏可见主行动。
+    截图对比见 Phase 3 报告。<br />
+    说明：“+6% 预计掌握度恢复”是模型估算（PROXY），按 AGENTS.md 不得称为已验证提分。
+  </p>
+
+  <footer>UI-REDESIGN-001 · Phase 2 · 2026-12-17 · 原型仅用于方向评审，未接入真实数据与业务逻辑</footer>
+</div>
+</body>
+</html>

@@ -84,7 +84,7 @@ test('Home keeps the legacy home components and imports available', async () => 
   }
   assert.match(sections, /StudentLaunchpad/);
   assert.match(sections, /StudyPlanOverview/);
-  assert.match(sections, /LearningProfileCard/);
+  assert.match(sections, /ScoreLedgerCard/);
   assert.match(launchpad, /export function StudentLaunchpad/);
   assert.match(nextStep, /export function NextLearningStepCard/);
 });

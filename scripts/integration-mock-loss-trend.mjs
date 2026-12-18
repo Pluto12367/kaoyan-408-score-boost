@@ -69,7 +69,9 @@ async function seedBeforeBoot() {
       nodeMaps: { create: { knowledgeNodeId: ids.node, mappingType: 'PRIMARY', confidence: 1 } },
     },
   });
-  // Four priced questions (2 pts each); both papers use them.
+  // Four priced questions (2 pts each); both papers use them. Each paper gets
+  // its own trusted admin draft atomically, then both are explicitly
+  // published through the real admin endpoint after boot.
   const questions = ['a', 'b', 'c', 'd'].map((suffix) => `mlt-q-${suffix}-${runId}`);
   for (const [index, id] of questions.entries()) {
     await prisma.questionFamily.create({ data: { id: `mlt-fam-${id}` } });
@@ -83,16 +85,29 @@ async function seedBeforeBoot() {
     });
     await prisma.questionKnowledgePoint.create({ data: { questionId: id, knowledgePointId: ids.point } });
   }
-  for (const paperId of [ids.paperA, ids.paperB]) {
-    await prisma.paper.create({
-      data: {
-        id: paperId, title: `MLT 卷 ${paperId.slice(-1)}`, paperType: '模拟卷', questionCount: 4,
-        knowledgePointIds: [ids.point],
-        questions: questions.map((id, index) => ({ id, stem: `MLT fixture ${index}`, type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' })),
-        estimatedMinutes: 10, createdBy: ids.admin,
-      },
-    });
-  }
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    for (const paperId of [ids.paperA, ids.paperB]) {
+      await tx.paper.create({
+        data: {
+          id: paperId, title: `MLT 卷 ${paperId.slice(-1)}`, paperType: '模拟卷', questionCount: 4,
+          knowledgePointIds: [ids.point],
+          questions: questions.map((id, index) => ({ id, stem: `MLT fixture ${index}`, type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' })),
+          estimatedMinutes: 10, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+        },
+      });
+      await tx.runtimeState.create({
+        data: {
+          key: `paper-publication:v1:${paperId}`,
+          value: {
+            version: 1, paperId, creatorId: ids.admin, creatorRole: 'admin',
+            createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+            publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+          },
+        },
+      });
+    }
+  });
   return questions;
 }
 
@@ -131,6 +146,20 @@ async function getJson(url, headers = {}) {
   const response = await fetch(url, { headers });
   if (!response.ok) throw new Error(`GET ${url} → ${response.status}: ${(await response.text().catch(() => '')).slice(0, 200)}`);
   return response.json();
+}
+
+async function publishFixturePapers() {
+  const adminToken = (await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }))?.accessToken;
+  assert.ok(adminToken, 'fixture admin login must succeed');
+  for (const paperId of [ids.paperA, ids.paperB]) {
+    const published = await postJson(
+      `${apiUrl}/papers/${paperId}/publish`,
+      { scope: 'all_students' },
+      { authorization: `Bearer ${adminToken}` },
+    );
+    assert.equal(published.status, 'published', `fixture paper ${paperId} must be explicitly published by its trusted admin creator`);
+  }
+  record('publication', 'paperA and paperB published through real admin endpoint (scope=all_students)');
 }
 
 async function runJourney(questions) {
@@ -233,6 +262,8 @@ async function runCleanup() {
       await prisma.invitationCode.deleteMany({ where: { createdBy: { id: ids.admin } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paperA}` } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paperB}` } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: { in: [ids.paperA, ids.paperB] } } }).catch(() => {});
       await prisma.question.deleteMany({ where: { id: { contains: `-${runId}` } } }).catch(() => {});
       await prisma.questionFamily.deleteMany({ where: { id: { startsWith: `mlt-fam-mlt-q-` } } }).catch(() => {});
@@ -254,6 +285,7 @@ async function runCleanup() {
     const questions = await seedBeforeBoot();
     activeApi = startApi();
     await waitForHealth(activeApi);
+    await publishFixturePapers();
     await runJourney(questions);
     console.log(`\nPHASE 11 Mock loss trend integration PASSED (${steps.length} steps)`);
     await runCleanup();

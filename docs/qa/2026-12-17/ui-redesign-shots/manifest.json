@@ -1,0 +1,226 @@
+{
+  "generatedAt": "2026-12-17T02:40:06.102Z",
+  "shots": [
+    {
+      "name": "index",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/index.html",
+      "metrics": {
+        "h1": [
+          "三个方向，同一套真实数据"
+        ],
+        "buttons": 0,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1820,
+        "view": ""
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "a-home-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/a-minimal.html?v=home#home",
+      "metrics": {
+        "h1": [
+          "今天，把树的遍历走完。"
+        ],
+        "buttons": 6,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1183,
+        "view": "home"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "a-practice-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/a-minimal.html?v=practice#practice",
+      "metrics": {
+        "h1": [
+          "顺序表的插入与删除"
+        ],
+        "buttons": 6,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 955,
+        "view": "practice"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "a-review-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/a-minimal.html?v=review#review",
+      "metrics": {
+        "h1": [
+          "把错因一个个关掉。"
+        ],
+        "buttons": 7,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1106,
+        "view": "review"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "a-home-mobile",
+      "viewport": "mobile",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/a-minimal.html?v=home-m#home",
+      "metrics": {
+        "h1": [
+          "今天，把树的遍历走完。"
+        ],
+        "buttons": 6,
+        "unnamed": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2123,
+        "view": "home"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "b-home-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/b-tech.html?v=home#home",
+      "metrics": {
+        "h1": [
+          "学习总览"
+        ],
+        "buttons": 12,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1075,
+        "view": "home"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "b-practice-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/b-tech.html?v=practice#practice",
+      "metrics": {
+        "h1": [
+          "训练室"
+        ],
+        "buttons": 17,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "view": "practice"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "b-review-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/b-tech.html?v=review#review",
+      "metrics": {
+        "h1": [
+          "恢复中心"
+        ],
+        "buttons": 15,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "view": "review"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "b-home-mobile",
+      "viewport": "mobile",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/b-tech.html?v=home-m#home",
+      "metrics": {
+        "h1": [
+          "学习总览"
+        ],
+        "buttons": 12,
+        "unnamed": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 1693,
+        "view": "home"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "c-home-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/c-focus.html?v=home#home",
+      "metrics": {
+        "h1": [
+          "早上好，知远"
+        ],
+        "buttons": 9,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1247,
+        "view": "home"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "c-practice-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/c-focus.html?v=practice#practice",
+      "metrics": {
+        "h1": [
+          "顺序表的插入与删除"
+        ],
+        "buttons": 12,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 950,
+        "view": "practice"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "c-review-desktop",
+      "viewport": "desktop",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/c-focus.html?v=review#review",
+      "metrics": {
+        "h1": [
+          "把错因一个个关掉"
+        ],
+        "buttons": 9,
+        "unnamed": 0,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1056,
+        "view": "review"
+      },
+      "consoleErrors": []
+    },
+    {
+      "name": "c-home-mobile",
+      "viewport": "mobile",
+      "url": "file:///D:/%E8%AE%A1%E7%AE%97%E6%9C%BA%E8%80%83%E7%A0%94%E6%8F%90%E5%88%86%E7%B3%BB%E7%BB%9F/design/ui-redesign-001/c-focus.html?v=home-m#home",
+      "metrics": {
+        "h1": [
+          "早上好，知远"
+        ],
+        "buttons": 9,
+        "unnamed": 0,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2111,
+        "view": "home"
+      },
+      "consoleErrors": []
+    }
+  ]
+}

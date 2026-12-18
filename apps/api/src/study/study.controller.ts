@@ -351,12 +351,27 @@ export class StudyController {
     return this.stageAssessmentQuery.getStageAssessmentCompat(this.resolveUserId(user, viewUserId));
   }
 
+  @Get('assessments/stage/history')
+  @UseGuards(RoleGuard)
+  @Roles('student', 'teacher', 'admin')
+  stageHistory(@CurrentUser() user: UserProfile, @Query('userId') viewUserId?: string) {
+    return this.studyService.stageHistory(this.resolveUserId(user, viewUserId));
+  }
+
+  @Post('assessments/stage/:sessionId/recover')
+  @UseGuards(RoleGuard)
+  @Roles('student', 'teacher', 'admin')
+  recoverStage(@CurrentUser() user: UserProfile, @Param('sessionId') sessionId: string) {
+    return this.studyService.recoverStage(user.id, sessionId);
+  }
+
   @Post('assessments/stage/submit')
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   submitStageAssessment(
     @CurrentUser() user: UserProfile,
     @Body() input: {
+      idempotencyKey?: string;
       answers?: Array<{ questionId: string; selectedAnswer: string; timeSpentSec: number }>;
     },
   ) {
@@ -453,7 +468,7 @@ export class StudyController {
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   startPracticeSession(@CurrentUser() user: UserProfile, @Body() input: StartLearningSessionDto) {
-    return this.studyService.startPracticeSession(user.id, input);
+    return this.studyService.startPracticeSession(user.id, input, { id: user.id, role: user.role });
   }
 
   @Post('sessions/practice/:sessionId/save')
@@ -464,21 +479,21 @@ export class StudyController {
     @Param('sessionId') sessionId: string,
     @Body() input: SaveLearningSessionDto,
   ) {
-    return this.studyService.savePracticeProgress(sessionId, user.id, input);
+    return this.studyService.savePracticeProgress(sessionId, user.id, input, { id: user.id, role: user.role });
   }
 
   @Get('sessions/practice/:sessionId')
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   getPracticeSession(@CurrentUser() user: UserProfile, @Param('sessionId') sessionId: string) {
-    return this.studyService.getPracticeSession(sessionId, user.id);
+    return this.studyService.getPracticeSession(sessionId, user.id, { id: user.id, role: user.role });
   }
 
   @Get('sessions/active')
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   listActiveSessions(@CurrentUser() user: UserProfile) {
-    return this.studyService.listActiveSessions(user.id);
+    return this.studyService.listActiveSessions(user.id, { id: user.id, role: user.role });
   }
 
   @Post('sessions/practice/:sessionId/submit')
@@ -489,7 +504,7 @@ export class StudyController {
     @Param('sessionId') sessionId: string,
     @Body() input: SubmitLearningSessionDto,
   ) {
-    return this.studyService.submitPracticeSession(sessionId, user.id, input);
+    return this.studyService.submitPracticeSession(sessionId, user.id, input, { id: user.id, role: user.role });
   }
 
   @Get('onboarding/status')
@@ -689,7 +704,7 @@ export class StudyController {
       questionCount?: number;
     },
   ) {
-    return this.studyService.prepareExamPaper(user.id, input);
+    return this.studyService.prepareExamPaper(user.id, input, { id: user.id, role: user.role });
   }
 
   @Post('feedback')
@@ -733,17 +748,39 @@ export class StudyController {
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   listPapers(@CurrentUser() user: UserProfile) {
-    return this.studyService.listPapers(user.role === 'student');
+    return this.studyService.listPapers({ id: user.id, role: user.role });
   }
 
   @Post('papers/generate')
   @UseGuards(RoleGuard)
   @Roles('teacher', 'admin')
-  generatePaper(@Body() input: {
+  generatePaper(@CurrentUser() user: UserProfile, @Body() input: {
     title?: string; paperType?: '模拟卷' | '阶段卷' | '专项卷';
     knowledgePointIds?: string[]; questionCount?: number; createdBy?: string;
   }) {
-    return this.studyService.generatePaper(input);
+    const { createdBy: _ignoredCreatedBy, ...trustedInput } = input ?? {};
+    return this.studyService.generatePaper(trustedInput, { id: user.id, role: user.role });
+  }
+
+  @Post('papers/:paperId/publish')
+  @UseGuards(RoleGuard)
+  @Roles('teacher', 'admin')
+  publishPaper(
+    @CurrentUser() user: UserProfile,
+    @Param('paperId') paperId: string,
+    @Body() input?: { scope?: unknown },
+  ) {
+    return this.studyService.publishPaper(paperId, { id: user.id, role: user.role }, input ?? {});
+  }
+
+  @Post('papers/:paperId/unpublish')
+  @UseGuards(RoleGuard)
+  @Roles('teacher', 'admin')
+  unpublishPaper(
+    @CurrentUser() user: UserProfile,
+    @Param('paperId') paperId: string,
+  ) {
+    return this.studyService.unpublishPaper(paperId, { id: user.id, role: user.role });
   }
 
   @Post('papers/:paperId/submit')
@@ -756,7 +793,11 @@ export class StudyController {
       answers?: Array<{ questionId: string; selectedAnswer: string; timeSpentSec: number }>;
     },
   ) {
-    return this.studyService.submitPaper(paperId, { ...input, userId: user.id });
+    return this.studyService.submitPaper(paperId, {
+      answers: input?.answers,
+      userId: user.id,
+      actor: { id: user.id, role: user.role },
+    });
   }
 
   // ---- Admin endpoints (admin only, no student access) ----
@@ -945,15 +986,17 @@ export class StudyController {
   @Post('admin/review-queue/:reviewItemId/approve')
   @UseGuards(RoleGuard)
   @Roles('admin')
-  approveReviewItem(@Param('reviewItemId') reviewItemId: string, @Body('reviewerId') reviewerId?: string) {
-    return this.studyService.approveReviewItem(reviewItemId, reviewerId);
+  approveReviewItem(@CurrentUser() user: UserProfile, @Param('reviewItemId') reviewItemId: string) {
+    // Trusted reviewer identity comes from the authenticated admin, never from
+    // a request-body reviewerId. Legacy clients may still send it; it is ignored.
+    return this.studyService.approveReviewItem(reviewItemId, user.id);
   }
 
   @Post('admin/review-queue/:reviewItemId/recheck')
   @UseGuards(RoleGuard)
   @Roles('admin')
-  markReviewItemNeedsRecheck(@Param('reviewItemId') reviewItemId: string, @Body('reviewerId') reviewerId?: string) {
-    return this.studyService.markReviewItemNeedsRecheck(reviewItemId, reviewerId);
+  markReviewItemNeedsRecheck(@CurrentUser() user: UserProfile, @Param('reviewItemId') reviewItemId: string) {
+    return this.studyService.markReviewItemNeedsRecheck(reviewItemId, user.id);
   }
 
   @Get('admin/system-config')

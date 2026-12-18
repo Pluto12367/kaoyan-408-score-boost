@@ -187,17 +187,31 @@ async function seedBeforeBoot() {
     answer: index === 4 ? undefined : row.answer, // student papers must not expose answers wholesale
     analysis: '',
   }));
-  await prisma.paper.create({
-    data: {
-      id: ids.paper,
-      title: 'S1 失分派生集成卷',
-      paperType: '模拟卷',
-      questionCount: questions.length,
-      knowledgePointIds: [ids.pointBridge],
-      questions: paperQuestions,
-      estimatedMinutes: 30,
-      createdBy: ids.admin,
-    },
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper,
+        title: 'S1 失分派生集成卷',
+        paperType: '模拟卷',
+        questionCount: questions.length,
+        knowledgePointIds: [ids.pointBridge],
+        questions: paperQuestions,
+        estimatedMinutes: 30,
+        createdBy: ids.admin,
+        createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 
 }
@@ -232,10 +246,14 @@ async function verifyAfterBoot() {
   const teacherHeaders = { authorization: `Bearer ${teacherToken}` };
   const adminHeaders = { authorization: `Bearer ${adminToken}` };
   record('seed', `accounts + attribution graph + 5-question paper ready (A=${studentA})`);
+  const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, adminHeaders);
+  assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+  record('publication', 'fixture paper published through real admin endpoint (scope=all_students)');
 
   // ---------------------------------------------------------------------
   // 2. The REAL submission path: POST /papers/:id/submit.
-  //    Expected accuracy: only q5 (self 0.9 ≥ 0.6) counts correct → 1/5 = 20%.
+  //    Expected objective accuracy: 0/3 objective questions = 0%; the two
+  //    subjective self-scored questions stay recorded as PROXY loss only.
   // ---------------------------------------------------------------------
   const submission = await postJson(`${apiUrl}/papers/${ids.paper}/submit`, {
     answers: [
@@ -246,9 +264,9 @@ async function verifyAfterBoot() {
       { questionId: qFull, selectedAnswer: '', timeSpentSec: 10, selfScore: 9, maxScore: 10 },     // PROXY lost 1 (still "correct")
     ],
   }, studentAHeaders);
-  assert.equal(submission.accuracyRate, 20, `expected 20% accuracy, got ${submission.accuracyRate}`);
+  assert.equal(submission.accuracyRate, 0, `expected 0% objective accuracy (0/3 objective), got ${submission.accuracyRate}`);
   assert.equal(submission.syncedPracticeRecordCount, 5, 'all five answers synced as practice records');
-  record('submit', 'paper submitted through the real endpoint (accuracy 20%)');
+  record('submit', 'paper submitted through the real endpoint (objective accuracy 0% = 0/3)');
 
   // ---------------------------------------------------------------------
   // 3. Derived rows in the store: exact shapes, classes and attribution.
@@ -300,7 +318,7 @@ async function verifyAfterBoot() {
     prisma.scoreCorrection.count({ where: { userId: studentA } }),
   ]);
   assert.equal(predictionCount + outcomeCount + correctionCount, 0, 'the loss derivation writes zero ledger rows');
-  assert.equal(assessmentRow.rawScore, 20, 'the historical assessment row is untouched by derivation');
+  assert.equal(assessmentRow.rawScore, 0, 'the historical assessment row is untouched by derivation');
   record('conservation', `Σ loss ${lossTotal} ≤ priced envelope 25; ledger untouched (prediction/outcome/correction = 0)`);
 
   // ---------------------------------------------------------------------
@@ -372,7 +390,7 @@ async function verifyAfterBoot() {
   // ---------------------------------------------------------------------
   const assessmentAfter = await prisma.scoreAssessment.findFirst({ where: { userId: studentA, originId: `paper:${ids.paper}` } });
   assert.equal(assessmentAfter.id, assessmentRow.id);
-  assert.equal(assessmentAfter.rawScore, 20);
+  assert.equal(assessmentAfter.rawScore, 0);
   assert.equal(assessmentAfter.rawTotalScale, 100);
   assert.equal(assessmentAfter.semantic, 'accuracy_rate');
   assert.equal(await prisma.scoreCorrection.count({ where: { userId: studentA } }), 0);
@@ -486,6 +504,7 @@ async function getJson(url, headers = {}) {
         // invitations; content fixtures are deleted explicitly.
         await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
         await prisma.user.deleteMany({ where: { id: { in: [ids.admin, ids.teacher, ids.studentB].filter(Boolean) } } }).catch(() => {});
+        await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
         await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { startsWith: 'q-loss-' } } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});

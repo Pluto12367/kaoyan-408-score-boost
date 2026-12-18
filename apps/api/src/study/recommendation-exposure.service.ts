@@ -54,11 +54,12 @@ export class RecommendationExposureService {
   async getFunnel(
     userId: string,
     options: { windowDays?: number; limit?: number } = {},
+    now: Date = new Date(),
   ): Promise<RecommendationFunnelResult | null> {
     if (!this.enabled) return null;
     const windowDays = clamp(options.windowDays, 1, MAX_WINDOW_DAYS, DEFAULT_WINDOW_DAYS);
     const limit = clamp(options.limit, 1, MAX_ACTION_LIMIT, DEFAULT_ACTION_LIMIT);
-    const since = new Date(Date.now() - windowDays * 86_400_000);
+    const since = new Date(now.getTime() - windowDays * 86_400_000);
 
     const [actionRows, exposedRows, viewedRows] = await Promise.all([
       this.actions!.listRecentByUser(userId, limit),
@@ -84,7 +85,7 @@ export class RecommendationExposureService {
     ];
 
     return {
-      generatedAt: new Date().toISOString(),
+      generatedAt: now.toISOString(),
       windowDays,
       funnel: buildRecommendationFunnel({ recommendations, observations }),
     };

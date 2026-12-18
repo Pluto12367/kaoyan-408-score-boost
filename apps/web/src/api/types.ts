@@ -176,7 +176,20 @@ export interface StageAssessmentResult {
   totalQuestions: number;
   correctCount: number;
   score: number;
+  answeredCount?: number;
+  unansweredCount?: number;
+  selfAssessedCount?: number;
+  answeredAccuracyRate?: number | null;
+  completionRate?: number;
+  qualification?: 'partial' | 'complete';
+  objectiveQuestionCount?: number;
+  objectiveCorrectCount?: number;
+  objectiveAccuracyRate?: number | null;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   adjustment: {
+    applied?: boolean;
+    reason?: string | null;
     previousStage: string;
     stage: string;
     planPhase: string;
@@ -204,7 +217,7 @@ export interface LearningProfile {
     targetScore?: number;
     currentScore?: number;
     weakestSubject?: string;
-    accuracyRate: number;
+    accuracyRate: number | null;
     streakDays: number;
   };
   loopStats: {
@@ -312,9 +325,9 @@ export interface ExamDiagnosisScore150 {
 export interface ExamDiagnosisPerSubject {
   subject: string;
   questions: number;
-  accuracyRate: number;
+  accuracyRate: number | null;
   objectiveMax: number;
-  objectiveEarnedEstimate: number;
+  objectiveEarnedEstimate: number | null;
   scopeNote: string;
 }
 
@@ -344,6 +357,9 @@ export interface ExamDiagnosis {
   version: 'exam-diagnosis-v1';
   sessionId: string;
   asOf: string;
+  objectiveAccuracyRate: number | null;
+  objectiveAccuracyStatus: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason: string | null;
   score150Estimate: ExamDiagnosisScore150 | null;
   perSubject: ExamDiagnosisPerSubject[];
   nodeLoss: ExamDiagnosisNodeLoss[];
@@ -662,11 +678,11 @@ export interface AdminMetrics {
   todayPracticeCount: number;
   todayCompletedTaskCount: number;
   completedTaskCount: number;
-  accuracyRate: number;
+  accuracyRate: number | null;
   weakPointCount: number;
   pendingWrongQuestionCount: number;
   pendingReviewCount: number;
-  averagePracticeTimeSec: number;
+  averagePracticeTimeSec: number | null;
   retentionDays: number;
   topWeakPoint: string | null;
   core: Record<AdminCoreMetricKey, AdminRateMetric>;
@@ -884,14 +900,24 @@ export interface PaperSubmitResult {
   userId: string;
   submittedAt: string;
   totalQuestions: number;
+  objectiveQuestionCount?: number;
   correctCount: number;
-  score: number;
-  accuracyRate: number;
+  objectiveCorrectCount?: number;
+  score: number | null;
+  accuracyRate: number | null;
+  objectiveAccuracyRate?: number | null;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   subjectBreakdown: Array<{
     subject: string;
     totalQuestions: number;
+    objectiveQuestionCount?: number;
     correctCount: number;
-    accuracyRate: number;
+    objectiveCorrectCount?: number;
+    accuracyRate: number | null;
+    objectiveAccuracyRate?: number | null;
+    objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+    objectiveAccuracyReason?: string | null;
   }>;
   reviewItems: Array<{
     questionId: string;

@@ -180,10 +180,10 @@ https://pluto12367.github.io/kaoyan408-score-boost/
 
 ```bash
 # 连接到腾讯云服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 或使用密钥文件
-ssh -i ~/.ssh/your_key.pem root@43.128.30.191
+ssh -i ~/.ssh/your_key.pem root@YOUR_APP_HOST
 ```
 
 ### 步骤 2：拉取最新代码
@@ -224,7 +224,7 @@ docker compose --env-file .env.production -f compose.production.yml logs -f app
 
 ### 步骤 5：访问网站
 
-在浏览器中访问：http://43.128.30.191
+在浏览器中访问：http://YOUR_APP_HOST
 
 **验证内容**：
 - ✅ 网站正常加载
@@ -348,7 +348,7 @@ npm run dev:migration
 
 ```bash
 # SSH 连接
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 拉取最新代码
 git pull origin codex/deployment-ready
@@ -372,8 +372,8 @@ curl -fsS http://127.0.0.1/health
 | **GitHub 仓库** | https://github.com/Pluto12367/kaoyan408-score-boost |
 | **GitHub Actions** | https://github.com/Pluto12367/kaoyan408-score-boost/actions |
 | **GitHub Pages** | https://pluto12367.github.io/kaoyan408-score-boost/ |
-| **腾讯云服务器** | http://43.128.30.191 |
-| **健康检查** | http://43.128.30.191/health |
+| **腾讯云服务器** | http://YOUR_APP_HOST |
+| **健康检查** | http://YOUR_APP_HOST/health |
 | **GitHub PAT 设置** | https://github.com/settings/tokens |
 
 ---
@@ -409,11 +409,11 @@ curl -fsS http://127.0.0.1/health
 
 ### 腾讯云部署（可选）
 
-- [ ] SSH 连接服务器：`ssh root@43.128.30.191`
+- [ ] SSH 连接服务器：`ssh root@YOUR_APP_HOST`
 - [ ] 拉取最新代码：`git pull origin codex/deployment-ready`
 - [ ] 运行部署脚本：`./deploy/tencent-ip/deploy.sh`
 - [ ] 验证部署：`curl -fsS http://127.0.0.1/health`
-- [ ] 访问网站：http://43.128.30.191
+- [ ] 访问网站：http://YOUR_APP_HOST
 
 ---
 

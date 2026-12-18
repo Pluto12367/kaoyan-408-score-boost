@@ -18,7 +18,7 @@ export function TrainingSummary({ model, onSelectAction }: TrainingSummaryProps)
     <GlassCard className="training-room-summary" tone="accent" data-testid="training-room-summary">
       <div className="training-room-summary-heading">
         <div>
-          <p className="eyebrow">Training Summary</p>
+          <p className="eyebrow">训练小结</p>
           <h3><CheckCircle2 size={18} />训练已完成</h3>
         </div>
         <span>{model.sourceLabel}</span>

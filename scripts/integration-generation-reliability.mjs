@@ -21,10 +21,9 @@ function isMigrationError(error) {
 }
 
 function assertLoopbackDatabase(url) {
-  const parsed = new URL(url);
   assert(
-    parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost',
-    `refusing to write integration fixtures to non-loopback database: ${parsed.hostname}`,
+    /^postgres(?:ql)?:\/\/[^\s@/?#]+@127\.0\.0\.1:55432\/kaoyan408_test\?schema=public$/.test(url),
+    'generation reliability requires the isolated kaoyan408_test database on loopback port 55432',
   );
 }
 

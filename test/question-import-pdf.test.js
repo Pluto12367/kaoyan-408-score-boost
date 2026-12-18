@@ -17,7 +17,9 @@ import { PdfDocumentService } from '../apps/api/dist/questions/import/pdf-docume
 import { PdfPageRenderer } from '../apps/api/dist/questions/import/pdf-page-renderer.js';
 import { PDFDocument } from 'pdf-lib';
 
-const hasPdfRuntimeTools = ['qpdf', 'pdftoppm'].every((command) => spawnSync(command, ['--version'], { shell: false, windowsHide: true }).status === 0);
+const hasPdfRuntimeTools = [['qpdf', '--version'], ['pdftoppm', '-v']].every(
+  ([command, flag]) => spawnSync(command, [flag], { shell: false, windowsHide: true }).status === 0,
+);
 
 test('PDF page ranges preserve global page numbers at the 200 page boundary', () => {
   assert.deepEqual(splitPageRanges(401), [

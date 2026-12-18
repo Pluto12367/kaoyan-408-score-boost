@@ -19,6 +19,7 @@ export class DashboardQueryService {
 
   async getDashboardOverviewCompat(userId: string, asOf: Date = new Date()): Promise<LegacyDashboardOverviewDto> {
     if (this.legacy) {
+      await this.legacy.refreshStageProfile?.(userId);
       return this.legacy.getDashboardOverview(userId) as unknown as LegacyDashboardOverviewDto;
     }
     const snapshot = await this.projection.getSnapshot(userId, asOf);

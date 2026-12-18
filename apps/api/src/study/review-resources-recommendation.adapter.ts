@@ -17,6 +17,42 @@ export interface ReviewResourceWrongQuestion {
   latestMistakeReason?: string | null;
 }
 
+export interface ReviewAccuracyRecord {
+  userId: string;
+  knowledgePointId: string;
+  knowledgePointIds?: readonly string[];
+  correct: boolean;
+}
+
+/**
+ * Derive a single knowledge point's accuracy rate strictly scoped to `userId`.
+ * Matches both primary `knowledgePointId` and multi-KP `knowledgePointIds[]`,
+ * falling back to the user's node-level DB mastery accuracy before the neutral 70 default.
+ */
+export function resolveReviewPointAccuracyRate(input: {
+  userId: string;
+  knowledgePointId: string;
+  records: readonly ReviewAccuracyRecord[];
+  nodeAccuracyRate?: number | null;
+}): number {
+  const fallbackAccuracy =
+    typeof input.nodeAccuracyRate === 'number' && Number.isFinite(input.nodeAccuracyRate)
+      ? Math.max(0, Math.min(100, Math.round(input.nodeAccuracyRate)))
+      : 70;
+  if (!input.userId) return fallbackAccuracy;
+  const userPointRecords = input.records.filter(
+    (record) =>
+      record.userId === input.userId &&
+      (record.knowledgePointId === input.knowledgePointId ||
+        Boolean(record.knowledgePointIds?.includes(input.knowledgePointId))),
+  );
+  if (userPointRecords.length > 0) {
+    const correctCount = userPointRecords.filter((record) => record.correct).length;
+    return Math.round((correctCount / userPointRecords.length) * 100);
+  }
+  return fallbackAccuracy;
+}
+
 export interface ReviewResourcesDto {
   source: 'memory-api' | 'postgresql';
   userId: string;

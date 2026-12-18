@@ -108,6 +108,7 @@ export class TaskEvidenceService {
     const rows = await db.practiceRecord.findMany({
       where: {
         userId,
+        gradingMode: 'objective',
         questionId: { in: questionIds },
         submittedAt: {
           gte: new Date(completedAtMs - EVIDENCE_WINDOW_MS).toISOString(),

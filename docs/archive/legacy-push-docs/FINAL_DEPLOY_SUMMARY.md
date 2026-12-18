@@ -69,14 +69,14 @@ git commit -m "feat(web): optimize dark/minimal theme contrast and accessibility
 git push origin codex/deployment-ready
 
 # 3. SSH 到服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 4. 拉取并部署
 git pull origin codex/deployment-ready
 ./deploy/tencent-ip/deploy.sh
 
 # 5. 验证
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 ```
 
 ---
@@ -107,7 +107,7 @@ curl -fsS http://43.128.30.191/health
 
 ### ✅ 最终验证
 
-- [ ] 网站可访问：http://43.128.30.191
+- [ ] 网站可访问：http://YOUR_APP_HOST
 - [ ] 登录功能正常
 - [ ] 深色主题文字清晰
 - [ ] 极简主题侧边栏区分明显
@@ -122,8 +122,8 @@ curl -fsS http://43.128.30.191/health
 | **GitHub 仓库** | https://github.com/Pluto12367/kaoyan408-score-boost |
 | **GitHub Actions** | https://github.com/Pluto12367/kaoyan408-score-boost/actions |
 | **GitHub Pages** | https://pluto12367.github.io/kaoyan408-score-boost/ |
-| **腾讯云服务器** | http://43.128.30.191 |
-| **健康检查** | http://43.128.30.191/health |
+| **腾讯云服务器** | http://YOUR_APP_HOST |
+| **健康检查** | http://YOUR_APP_HOST/health |
 
 ---
 
@@ -520,7 +520,7 @@ npm run dev:migration
 
 ```bash
 # SSH 连接
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 进入项目目录
 cd /path/to/kaoyan-408-score-boost
@@ -550,11 +550,11 @@ npm run build:web
 npm run build:api
 
 # 服务器验证
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 docker compose --env-file .env.production -f compose.production.yml ps
 
 # 浏览器验证
-# 访问 http://43.128.30.191
+# 访问 http://YOUR_APP_HOST
 # 登录并测试三种主题
 ```
 
@@ -644,7 +644,7 @@ docker compose --env-file .env.production -f compose.production.yml ps
 4. ✅ **部署到腾讯云服务器**
 5. ✅ **验证优化效果**
 
-**访问地址**：http://43.128.30.191  
+**访问地址**：http://YOUR_APP_HOST  
 **测试账号**：1234@qq.com / qwertyuiop159
 
 **感谢您的耐心和支持！**

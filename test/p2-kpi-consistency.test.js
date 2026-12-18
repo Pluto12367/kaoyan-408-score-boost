@@ -4,16 +4,20 @@ import { readFile } from 'node:fs/promises';
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('P2-06: 预计提分空间 remains in the report instead of competing with the homepage route', async () => {
+test('P2-06/D-03: 旧预计提分空间承诺移除，改用客观题正确率或规则估算参考', async () => {
   const launchpad = await source('apps/web/src/features/onboarding/StudentLaunchpad.tsx');
   assert.doesNotMatch(launchpad, /预计提分空间/, 'homepage should lead with the actionable route');
 
   const overview = await source('apps/web/src/features/dashboard/StudentProgressOverview.tsx');
-  assert.match(
-    overview,
-    /<Metric title="预计提分空间" value=\{`\$\{report\.estimatedGain\} 分`\} caption="基于薄弱点和目标分估算"/,
-    'report metrics grid keeps the same label and source',
-  );
+  assert.doesNotMatch(overview, /预计提分空间/, 'uncalibrated gain metric must not be presented as a promise');
+  assert.match(overview, /<Metric title="客观题正确率"/, 'metrics grid exposes the objective-accuracy metric');
+  assert.match(overview, /<Metric title="规则估算参考"/, 'rule estimate is explicitly labelled as a reference');
+  assert.match(overview, /规则估算，不是已验证提分/, 'rule estimate carries non-verified disclaimer');
+
+  const goal = await source('apps/web/src/features/student/GoalProgressInsight.tsx');
+  assert.doesNotMatch(goal, /当前报告预估可提升/, 'uncalibrated gain promise must be gone');
+  assert.match(goal, /规则估算参考/, 'goal progress references rule estimate');
+  assert.match(goal, /不代表已验证提分/, 'goal progress carries disclaimer');
 });
 
 test('P2-06: 预测分数 is the single name for the predicted score estimate', async () => {

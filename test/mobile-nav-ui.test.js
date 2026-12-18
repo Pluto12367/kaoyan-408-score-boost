@@ -4,21 +4,20 @@ import { readFile } from 'node:fs/promises';
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('stage 6: student bottom navigation keeps eight unique tabs (V14-R4 真题, V14-② 记忆卡)', async () => {
+test('PRODUCT-REASSESSMENT-001: student bottom navigation keeps five primary centers', async () => {
   const navigation = await source('apps/web/src/layouts/RoleNavigation.tsx');
 
-  const bottomItems = navigation.match(/const studentBottomItems: NavigationItem\[\] = \[([\s\S]*?)\];/)?.[1] ?? '';
-  const ids = [...bottomItems.matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1]);
-  const labels = [...bottomItems.matchAll(/label: '([^']+)'/g)].map((match) => match[1]);
+  const bottomItems = navigation.match(/const studentBottomItems = studentPrimaryItems;/)?.[0] ?? '';
+  assert.match(bottomItems, /studentPrimaryItems/);
+  const primaryBlock = navigation.match(/const studentPrimaryItems: NavigationItem\[\] = \[([\s\S]*?)\];/)?.[1] ?? '';
+  const ids = [...primaryBlock.matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1]);
+  const labels = [...primaryBlock.matchAll(/label: '([^']+)'/g)].map((match) => match[1]);
 
-  // V14-R4 (D-R4-1, Owner 批准 2026-09-25): 「真题」分区加入学生底部导航 6→7。
-  // V14-② (D4, Owner 批准 2026-09-26): 「记忆卡」分区加入学生底部导航 7→8
-  // （docs/v14-memory-card-design.md §6 — 有理由断言更新，钉住的正是批准变更对象）。
-  assert.equal(ids.length, 8, `expected 8 bottom tabs, got ${ids.length}`);
-  assert.equal(new Set(ids).size, 8, 'bottom tab ids must be unique');
-  assert.deepEqual(labels, ['首页', '题库', '真题', '知识', '错题', '记忆卡', '测试', 'AI 答疑'], '记忆卡 must be a first-class tab (task book D4)');
+  assert.equal(ids.length, 5, `expected 5 primary student centers, got ${ids.length}`);
+  assert.equal(new Set(ids).size, 5, 'primary center ids must be unique');
+  assert.deepEqual(labels, ['首页', '学习', '训练', '复习', '分析']);
   assert.match(navigation, /normalizeRoleSection\(section: RoleSection\)/);
-  assert.match(navigation, /if \(section === 'report'\) return 'test'/);
+  assert.doesNotMatch(navigation, /if \(section === 'report'\) return 'test'/);
   assert.match(navigation, /className="bottom-nav"/);
   assert.match(navigation, /export function StudentBottomNav/);
 });

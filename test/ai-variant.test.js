@@ -62,9 +62,11 @@ test('AI variant: teacher UI offers generate, preview and confirm-to-bank', asyn
   assert.match(teacher, /export async function generateAiVariant\(questionId: string, count = 1\)/, 'client should expose generate');
   assert.match(teacher, /export async function confirmAiVariant\(questionId: string, draft: AiVariantDraft\)/, 'client should expose confirm');
 
+  // LEARNING-LOOP-001 B3：教师端内容作者界面（含 AI 变式生成/确认）已按
+  // Owner 决策 B2C 移除入口。能力保留在 client + 服务端 + 审核队列，
+  // 但 UI 不得再呈现一个"可点却不可用"的变式入口。
   const workspace = await source('apps/web/src/features/teacher/TeacherWorkspace.tsx');
-  assert.match(workspace, /generateAiVariant\(questionId\)/, 'question rows should trigger generation');
-  assert.match(workspace, /confirmAiVariant\(aiSourceQuestionId, draft\)/, 'preview should confirm into the bank');
-  assert.match(workspace, /确认入库/, 'preview should offer confirm');
-  assert.match(workspace, /AI 变式题预览（需教师核对后确认入库）/, 'preview should require teacher review');
+  assert.doesNotMatch(workspace, /generateAiVariant|confirmAiVariant/,
+    'teacher UI must no longer offer the variant entry');
+  assert.doesNotMatch(workspace, /确认入库/, 'teacher UI must no longer show the confirm-to-bank action');
 });

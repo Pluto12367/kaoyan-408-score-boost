@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { PracticeRecord, Question } from '@kaoyan408/shared';
@@ -41,6 +42,14 @@ export class LearningSessionRepository {
       orderBy: { lastActiveAt: 'asc' },
     });
     return rows.map(toDomainSession);
+  }
+
+  async createStage(session: PersistedLearningSession) {
+    if (!this.enabled) return;
+    const result = await this.prisma.learningSession.createMany({
+      data: [{ id: session.id, ...toPersistenceData(session) }], skipDuplicates: true,
+    });
+    if (!result.count) throw new BadRequestException('Session has already been submitted');
   }
 
   async save(session: PersistedLearningSession): Promise<void> {

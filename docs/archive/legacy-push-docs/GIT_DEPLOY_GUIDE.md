@@ -9,7 +9,7 @@
 - ✅ Docker 已安装（用于本地测试）
 
 ### 腾讯云服务器
-- ✅ 服务器 IP：43.128.30.191
+- ✅ 服务器 IP：YOUR_APP_HOST
 - ✅ SSH 访问权限
 - ✅ Docker 和 Docker Compose 已安装
 - ✅ `.env.production` 已配置
@@ -184,10 +184,10 @@ https://pluto12367.github.io/kaoyan408-score-boost/
 
 ```bash
 # 连接到腾讯云服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 或使用密钥文件
-ssh -i ~/.ssh/your_key.pem root@43.128.30.191
+ssh -i ~/.ssh/your_key.pem root@YOUR_APP_HOST
 ```
 
 ### 4.2 进入项目目录
@@ -227,7 +227,7 @@ nano .env.production
 **必需的环境变量：**
 ```bash
 # 服务器配置
-PUBLIC_IP=43.128.30.191
+PUBLIC_IP=YOUR_APP_HOST
 
 # 数据库配置
 POSTGRES_USER=kaoyan408
@@ -243,7 +243,7 @@ BACKUP_RETENTION_DAYS=7
 # 其他配置
 NODE_ENV=production
 ALLOW_DEMO_AUTH=false
-WEB_ORIGIN=http://43.128.30.191
+WEB_ORIGIN=http://YOUR_APP_HOST
 ```
 
 ### 4.5 运行部署脚本
@@ -280,7 +280,7 @@ docker compose --env-file .env.production -f compose.production.yml logs -f app
 
 ### 4.7 访问网站
 
-在浏览器中访问：http://43.128.30.191
+在浏览器中访问：http://YOUR_APP_HOST
 
 **验证内容：**
 - ✅ 网站正常加载
@@ -343,7 +343,7 @@ npm run dev:migration
 
 ```bash
 # SSH 到服务器
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 检查应用状态
 docker compose --env-file .env.production -f compose.production.yml ps
@@ -357,7 +357,7 @@ docker compose --env-file .env.production -f compose.production.yml logs -f app
 
 ### 6.3 浏览器验证
 
-访问 http://43.128.30.191，验证：
+访问 http://YOUR_APP_HOST，验证：
 
 1. **登录功能**
    - ✅ 使用测试账号登录（1234@qq.com / qwertyuiop159）
@@ -546,7 +546,7 @@ npm run dev:migration
 
 ```bash
 # SSH 连接
-ssh root@43.128.30.191
+ssh root@YOUR_APP_HOST
 
 # 进入项目目录
 cd /path/to/kaoyan-408-score-boost
@@ -576,11 +576,11 @@ npm run build:web
 npm run build:api
 
 # 服务器验证
-curl -fsS http://43.128.30.191/health
+curl -fsS http://YOUR_APP_HOST/health
 docker compose --env-file .env.production -f compose.production.yml ps
 
 # 浏览器验证
-# 访问 http://43.128.30.191
+# 访问 http://YOUR_APP_HOST
 # 登录并测试三种主题
 ```
 
@@ -616,7 +616,7 @@ docker compose --env-file .env.production -f compose.production.yml ps
 
 ### ✅ 腾讯云部署
 
-- [ ] SSH 连接服务器：`ssh root@43.128.30.191`
+- [ ] SSH 连接服务器：`ssh root@YOUR_APP_HOST`
 - [ ] 进入项目目录：`cd /path/to/kaoyan-408-score-boost`
 - [ ] 拉取最新代码：`git pull origin codex/deployment-ready`
 - [ ] 运行部署脚本：`./deploy/tencent-ip/deploy.sh`
@@ -624,7 +624,7 @@ docker compose --env-file .env.production -f compose.production.yml ps
 
 ### ✅ 最终验证
 
-- [ ] 访问网站：http://43.128.30.191
+- [ ] 访问网站：http://YOUR_APP_HOST
 - [ ] 登录测试账号：1234@qq.com / qwertyuiop159
 - [ ] 测试深色主题
 - [ ] 测试极简主题
@@ -665,7 +665,7 @@ docker compose --env-file .env.production -f compose.production.yml ps
    docker compose --env-file .env.production -f compose.production.yml ps
    
    # 应用健康
-   curl -fsS http://43.128.30.191/health
+   curl -fsS http://YOUR_APP_HOST/health
    ```
 
 3. **参考文档**：
@@ -692,7 +692,7 @@ docker compose --env-file .env.production -f compose.production.yml ps
 ✅ **三种主题优化已生效**  
 ✅ **可访问性已提升**  
 
-**访问地址**：http://43.128.30.191  
+**访问地址**：http://YOUR_APP_HOST  
 **测试账号**：1234@qq.com / qwertyuiop159
 
 ---

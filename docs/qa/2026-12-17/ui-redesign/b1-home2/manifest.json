@@ -1,0 +1,571 @@
+{
+  "generatedAt": "2026-12-17T06:42:54.235Z",
+  "web": "http://localhost:5173",
+  "login": {
+    "id": "cmxr5dcrr00ww12sqvdo64het",
+    "name": "走查学生B1",
+    "role": "student",
+    "targetScore": 120,
+    "currentScore": 65,
+    "dailyHours": 3,
+    "remainingDays": 134,
+    "accountStatus": "active",
+    "mustChangePassword": false
+  },
+  "pages": [
+    {
+      "id": "auth",
+      "note": "登录页",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/auth-desktop.png",
+      "metrics": {
+        "buttons": 5,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 2,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408\n提分系统"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "firstContentTop": null,
+        "textLength": 254
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico",
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "home",
+      "note": "学生首页",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/home-desktop.png",
+      "metrics": {
+        "buttons": 63,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 3,
+        "unlabeled": 0,
+        "h1": [
+          "学习首页"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2077,
+        "firstContentTop": null,
+        "textLength": 1287
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-knowledge",
+      "note": "学习-知识目录",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/knowledge-catalog",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/learn-knowledge-desktop.png",
+      "metrics": {
+        "buttons": 45,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "知识目录"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1504,
+        "firstContentTop": null,
+        "textLength": 951
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-plan",
+      "note": "学习-计划",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/plan",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/learn-plan-desktop.png",
+      "metrics": {
+        "buttons": 37,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 3,
+        "unlabeled": 0,
+        "h1": [
+          "学习计划"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2226,
+        "firstContentTop": 268,
+        "textLength": 1340
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-bank",
+      "note": "训练-题库",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/question",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-bank-desktop.png",
+      "metrics": {
+        "buttons": 34,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "专项训练"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 1970,
+        "firstContentTop": 268,
+        "textLength": 1426
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-real-exam",
+      "note": "训练-真题",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/real-exam",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-real-exam-desktop.png",
+      "metrics": {
+        "buttons": 30,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "真题训练"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 2145,
+        "firstContentTop": 268,
+        "textLength": 1430
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico",
+        "HTTP 500 http://localhost:5173/src/App.tsx?t=1797489809716",
+        "[hmr] Failed to reload /src/App.tsx. This could be due to syntax errors or importing non-existent modules. (see errors above)"
+      ]
+    },
+    {
+      "id": "practice-test",
+      "note": "训练-阶段测评",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/test",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-test-desktop.png",
+      "metrics": {
+        "buttons": 24,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "阶段测评"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "firstContentTop": 313,
+        "textLength": 326
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-wrong",
+      "note": "复习-错题",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/wrong-book",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/review-wrong-desktop.png",
+      "metrics": {
+        "buttons": 72,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "错题复盘"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 4555,
+        "firstContentTop": 268,
+        "textLength": 2795
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-memory",
+      "note": "复习-记忆卡",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/memory-card",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/review-memory-desktop.png",
+      "metrics": {
+        "buttons": 21,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "遗忘复习"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 900,
+        "firstContentTop": 412,
+        "textLength": 291
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "analytics",
+      "note": "分析-学情",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/report",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/analytics-desktop.png",
+      "metrics": {
+        "buttons": 52,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 9,
+        "unlabeled": 0,
+        "h1": [
+          "学习分析"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 9059,
+        "firstContentTop": 338,
+        "textLength": 5130
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "ai",
+      "note": "AI 助教",
+      "viewport": "desktop",
+      "url": "http://localhost:5173/#/ai",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/ai-desktop.png",
+      "metrics": {
+        "buttons": 25,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "AI 助教"
+        ],
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "docHeight": 953,
+        "firstContentTop": null,
+        "textLength": 482
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "auth",
+      "note": "登录页",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/auth-mobile.png",
+      "metrics": {
+        "buttons": 5,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 2,
+        "unlabeled": 0,
+        "h1": [
+          "计算机考研 408\n提分系统"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 958,
+        "firstContentTop": null,
+        "textLength": 194
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "home",
+      "note": "学生首页",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/dashboard",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/home-mobile.png",
+      "metrics": {
+        "buttons": 61,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 3,
+        "unlabeled": 0,
+        "h1": [
+          "学习首页"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2321,
+        "firstContentTop": null,
+        "textLength": 1167
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-knowledge",
+      "note": "学习-知识目录",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/knowledge-catalog",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/learn-knowledge-mobile.png",
+      "metrics": {
+        "buttons": 43,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "知识目录"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 2984,
+        "firstContentTop": null,
+        "textLength": 859
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "learn-plan",
+      "note": "学习-计划",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/plan",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/learn-plan-mobile.png",
+      "metrics": {
+        "buttons": 37,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 3,
+        "unlabeled": 0,
+        "h1": [
+          "学习计划"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 3928,
+        "firstContentTop": 178,
+        "textLength": 1258
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-bank",
+      "note": "训练-题库",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/question",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-bank-mobile.png",
+      "metrics": {
+        "buttons": 34,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "专项训练"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 3595,
+        "firstContentTop": 178,
+        "textLength": 1344
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-real-exam",
+      "note": "训练-真题",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/real-exam",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-real-exam-mobile.png",
+      "metrics": {
+        "buttons": 30,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "真题训练"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 3439,
+        "firstContentTop": 178,
+        "textLength": 1348
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "practice-test",
+      "note": "训练-阶段测评",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/test",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/practice-test-mobile.png",
+      "metrics": {
+        "buttons": 24,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "阶段测评"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 1074,
+        "firstContentTop": 178,
+        "textLength": 244
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-wrong",
+      "note": "复习-错题",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/wrong-book",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/review-wrong-mobile.png",
+      "metrics": {
+        "buttons": 72,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "错题复盘"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 9231,
+        "firstContentTop": 178,
+        "textLength": 2713
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "review-memory",
+      "note": "复习-记忆卡",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/memory-card",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/review-memory-mobile.png",
+      "metrics": {
+        "buttons": 21,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 0,
+        "unlabeled": 0,
+        "h1": [
+          "遗忘复习"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 844,
+        "firstContentTop": 256,
+        "textLength": 209
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "analytics",
+      "note": "分析-学情",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/report",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/analytics-mobile.png",
+      "metrics": {
+        "buttons": 52,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 9,
+        "unlabeled": 0,
+        "h1": [
+          "学习分析"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 17262,
+        "firstContentTop": 295,
+        "textLength": 5048
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    },
+    {
+      "id": "ai",
+      "note": "AI 助教",
+      "viewport": "mobile",
+      "url": "http://localhost:5173/#/ai",
+      "file": "D:/计算机考研提分系统/docs/qa/2026-12-17/ui-redesign/b1-home2/ai-mobile.png",
+      "metrics": {
+        "buttons": 25,
+        "unnamed": 0,
+        "unnamedSamples": [],
+        "inputs": 1,
+        "unlabeled": 0,
+        "h1": [
+          "AI 助教"
+        ],
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "docHeight": 1392,
+        "firstContentTop": null,
+        "textLength": 400
+      },
+      "consoleErrors": [
+        "HTTP 404 http://localhost:5173/favicon.ico"
+      ]
+    }
+  ],
+  "findings": []
+}

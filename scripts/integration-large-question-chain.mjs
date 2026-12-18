@@ -140,17 +140,32 @@ async function seedBeforeBoot() {
   await seed(ids.m2, 'MEDIUM');
 
   // Papers hydrate at boot: one 模拟卷 mixing the 大题 with one objective item
-  // (the proven conservation shape from the question-scoring suite).
-  await prisma.paper.create({
-    data: {
-      id: ids.paper, title: '大题链验收卷', paperType: '模拟卷', questionCount: 2,
-      knowledgePointIds: [ids.point],
-      questions: [
-        { id: ids.big, stem: '大题链夹具 big', type: '综合题', options: ['作答区'], answer: '', analysis: '参考解析。' },
-        { id: ids.m1, stem: '大题链夹具 m1', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
-      ],
-      estimatedMinutes: 15, createdBy: ids.admin,
-    },
+  // (the proven conservation shape from the question-scoring suite). The
+  // trusted draft is created atomically with the fixture paper, then published
+  // through the real admin endpoint after boot.
+  const fixtureCreatedAt = new Date().toISOString();
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper, title: '大题链验收卷', paperType: '模拟卷', questionCount: 2,
+        knowledgePointIds: [ids.point],
+        questions: [
+          { id: ids.big, stem: '大题链夹具 big', type: '综合题', options: ['作答区'], answer: '', analysis: '参考解析。' },
+          { id: ids.m1, stem: '大题链夹具 m1', type: '单选题', options: ['A', 'B', 'C', 'D'], answer: 'A', analysis: 'x' },
+        ],
+        estimatedMinutes: 15, createdBy: ids.admin, createdAt: new Date(fixtureCreatedAt),
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: fixtureCreatedAt, status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -252,8 +267,12 @@ async function runJourney() {
   }, ids.studentHeaders);
   assert.equal(submission.syncedPracticeRecordCount, 2);
   const day1Mastery = await masteryRow();
-  assert.ok(day1Mastery && day1Mastery.attempts === 2, 'the paper produced two ability observations');
-  record('day1-paper', `paper submitted: 大题 self 2/6 (wrong, partial) + objective wrong → ${submission.syncedPracticeRecordCount} records, mastery ${day1Mastery.mastery.toFixed(4)}`);
+  assert.ok(day1Mastery && day1Mastery.attempts === 1, 'only the objective attempt is an ability observation (self-assessed 大题 excluded)');
+  assert.equal(day1Mastery.correctCount, 0, 'objective sibling wrong → no objective correct count');
+  assert.equal(day1Mastery.wrongCount, 1, 'objective sibling wrong → one objective wrong count');
+  const day1State = await prisma.userKnowledgeMastery.findFirst({ where: { userId: ids.student, knowledgeNodeId: ids.node } });
+  assert.ok(day1State, 'official mastery row exists from the objective attempt only');
+  record('day1-paper', `paper submitted: 大题 self 2/6 (PROXY review only) + objective wrong → ${submission.syncedPracticeRecordCount} records, objective-only mastery attempts=${day1Mastery.attempts} mastery=${day1Mastery.mastery.toFixed(4)}`);
 
   // ScoreLoss ledger: PROXY vs OBSERVED in separate lanes (IL-6).
   const lossRows = await prisma.scoreLossItem.findMany({ where: { userId: ids.student } });
@@ -322,15 +341,45 @@ async function runJourney() {
   record('day1-recovery', `score-recovery → 2 losses awaiting re-attempt (大题 4 proxy / objective 2 observed)`);
 
   // ── Day 3 — the retest: the student rewrites the 大题 fully (6/6) ──────
+  const beforeRetest = await prisma.userKnowledgeMastery.findFirst({
+    where: { userId: ids.student, knowledgeNodeId: ids.node },
+    select: {
+      mastery: true, accuracy: true, recentAccuracy: true, attempts: true,
+      correctCount: true, wrongCount: true, confidence: true, version: true,
+      retention: true, stabilityDays: true,
+      lastLearnedAt: true,
+      lastReviewedAt: true, nextReviewAt: true, pinned: true, updatedAt: true,
+    },
+  });
+  assert.ok(beforeRetest, 'mastery row exists before the subjective-only retest');
+  const [beforeSnapshots, beforeRecords] = await Promise.all([
+    prisma.userMasterySnapshot.count({ where: { userId: ids.student, knowledgeNodeId: ids.node } }),
+    prisma.practiceRecord.count({ where: { userId: ids.student } }),
+  ]);
   const retest = await postJson(`${apiUrl}/practice-records`, {
     questionId: ids.big, knowledgePointId: ids.point, selectedAnswer: '完整作答：时间复杂度o(nlogn)，空间复杂度o(n)。',
     timeSpentSec: 300, selfScore: 6, maxScore: 6,
   }, { ...ids.studentHeaders, 'idempotency-key': `lqc-retest-${runId}` });
-  assert.equal(retest.correct, true, 'a 6/6 self-scored retest grades correct');
+  assert.equal(retest.correct, true, 'self-report threshold still retains its review/reference record');
   const day3Mastery = await masteryRow();
-  assert.equal(day3Mastery.attempts, 3, 'retest recorded as the 3rd observation');
-  assert.ok(day3Mastery.mastery > day1Mastery.mastery,
-    `retest moves ability state up (${day1Mastery.mastery.toFixed(4)} → ${day3Mastery.mastery.toFixed(4)})`);
+  const afterRetest = await prisma.userKnowledgeMastery.findFirst({
+    where: { userId: ids.student, knowledgeNodeId: ids.node },
+    select: {
+      mastery: true, accuracy: true, recentAccuracy: true, attempts: true,
+      correctCount: true, wrongCount: true, confidence: true, version: true,
+      retention: true, stabilityDays: true,
+      lastLearnedAt: true,
+      lastReviewedAt: true, nextReviewAt: true, pinned: true, updatedAt: true,
+    },
+  });
+  assert.deepEqual(afterRetest, beforeRetest, 'subjective-only 6/6 retest must not change any official mastery field or timestamp');
+  assert.equal(day3Mastery.attempts, 1, 'self-scored retest does not add an ability observation');
+  const [afterSnapshots, afterRecords] = await Promise.all([
+    prisma.userMasterySnapshot.count({ where: { userId: ids.student, knowledgeNodeId: ids.node } }),
+    prisma.practiceRecord.count({ where: { userId: ids.student } }),
+  ]);
+  assert.equal(afterSnapshots, beforeSnapshots, 'no new mastery snapshot from subjective-only retest');
+  assert.equal(afterRecords, beforeRecords + 1, 'the retest practice record itself is still persisted for review/reference');
 
   const lossRowsAfter = await prisma.scoreLossItem.findMany({ where: { userId: ids.student } });
   assert.equal(lossRowsAfter.length, 2, 'the ledger stays append-only: a retest adds no loss rows');
@@ -345,7 +394,7 @@ async function runJourney() {
     'the objective loss the student never re-answered stays outstanding');
   assert.equal(recoveryAfter.summary.recoveredQuestions, 1);
   assert.equal(recoveryAfter.summary.awaitingQuestions, 1);
-  record('day3-retest', `rewrote the 大题 (6/6) → mastery ${day3Mastery.mastery.toFixed(4)}, recovery: 大题 recovered (proxy 4) / objective still awaiting 2 — per-question discrimination`);
+  record('day3-retest', `subjective 6/6 retest persisted as review/reference only; mastery state unchanged (attempts=${day3Mastery.attempts}); recovery: 大题 recovered (proxy 4) / objective still awaiting 2`);
 
   // ── F4 rubric channel — the dedicated 大题 scoring path ────────────────
   const rubricView = await getJson(`${apiUrl}/questions/${ids.big}/rubric`, ids.studentHeaders);
@@ -366,18 +415,22 @@ async function runJourney() {
   assert.equal(f4Attempt.evidenceRecorded, true, 'the rubric-scored attempt is recorded as evidence');
   record('f4-attempt', `F4 offline scoring → 3/6 partial (criterion detail + rubric hash), evidence recorded (${f4Attempt.evidenceKey.slice(0, 12)}…)`);
 
-  // CANARY — the documented consumption gap. The rubric-scored attempt is an
-  // evidence EVENT only: no PracticeRecord, no ScoreLoss row, so the training
-  // chain cannot see it. If this assert ever fails, someone wired F4 into the
-  // chain — that is a Score/Evidence semantics change (Owner Gate) and this
-  // harness must be consciously updated to assert the new consumption.
+  // CANARY — now a DECIDED invariant, not an open gap.
+  //
+  // LEARNING-LOOP-001 B1-c (Owner decision 2026-12-17): the rubric-scored attempt
+  // is recorded as `rubric_matched` / weak / canInfluenceMastery=false, because
+  // the score comes from keyword matching over the rubric and can be gamed by
+  // pasting terms. It is an evidence EVENT only: no PracticeRecord, no ScoreLoss
+  // row, so the training chain must never see it. If these asserts ever fail,
+  // someone wired F4 into the chain — that is a Score/Evidence semantics change
+  // and this harness must be consciously updated to assert the new consumption.
   const patternsAfterF4 = await getJson(`${apiUrl}/coach/error-patterns?days=7`, ids.studentHeaders);
   assert.equal(patternsAfterF4.totals.wrongCount, patternsBeforeF4.totals.wrongCount,
     'F4 attempts are still invisible to the wrong-attempt evidence surface (documented gap, Owner-gated wiring)');
   const diagnosisAfterF4 = await getJson(`${apiUrl}/coach/error-diagnosis?days=7`, ids.studentHeaders);
   assert.equal(diagnosisAfterF4.findings.find((row) => row.nodeId === ids.node).count, finding.count,
     'F4 attempts change no diagnosis count');
-  markPending('F4-consumption', `rubric-scored attempts reach NO training-chain consumer (patterns/diagnosis/score-loss/mastery) — wiring them = Score/Evidence semantics decision, Owner Gate (see report)`);
+  markPending('F4-consumption', `rubric-scored attempts MUST stay out of patterns/diagnosis/score-loss/mastery — recorded as PROXY weak evidence by Owner decision (B1-c); this canary guards the invariant`);
 
   const anonRubric = await fetch(`${apiUrl}/questions/${ids.big}/rubric`);
   assert.equal(anonRubric.status, 401);
@@ -394,6 +447,7 @@ async function runCleanup() {
       await prisma.invitationCode.deleteMany({ where: { createdBy: { id: ids.admin } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
       await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
+      await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
       await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
       await prisma.question.deleteMany({ where: { id: { contains: runId } } }).catch(() => {});
       await prisma.questionFamily.deleteMany({ where: { id: { startsWith: 'lqc-fam-' } } }).catch(() => {});
@@ -415,6 +469,11 @@ async function runCleanup() {
     await seedBeforeBoot();
     activeApi = startApi();
     await waitForHealth(activeApi);
+    const adminToken = (await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }))?.accessToken;
+    assert.ok(adminToken, 'fixture admin login must succeed');
+    const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, { authorization: `Bearer ${adminToken}` });
+    assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its authenticated admin creator');
+    record('publication', 'fixture paper published through real admin endpoint (scope=all_students)');
     await runJourney();
     console.log(`\nLARGE-QUESTION TRAINING-CHAIN HARNESS PASSED (${steps.length} stages, ${pending.length} PENDING)`);
     for (const item of pending) console.log(`  ⏸ ${item}`);

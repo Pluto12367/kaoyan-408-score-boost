@@ -133,6 +133,21 @@ test('batch-style Promise.all attempts mapped to the same node do not lose updat
   assert.equal(row.version, 3);
 });
 
+test('non-objective, missing and unknown grading provenance never update mastery', async () => {
+  for (const gradingMode of ['self_assessed', 'ai_assisted_self', undefined, 'unknown_source']) {
+    const db = new FakeScoreCenterDb();
+    db.seedMastery(masteryRow());
+    const service = createService(db);
+    await service.applyAttempts(USER_ID, [attemptFact({ gradingMode, correct: true })]);
+    const row = db.masteryFor(USER_ID, NODE_ID);
+    assert.equal(row.attempts, 0, `${String(gradingMode)}: attempts unchanged`);
+    assert.equal(row.correctCount, 0, `${String(gradingMode)}: correctCount unchanged`);
+    assert.equal(row.wrongCount, 0, `${String(gradingMode)}: wrongCount unchanged`);
+    assert.equal(row.mastery, 0.5, `${String(gradingMode)}: mastery unchanged`);
+    assert.equal(row.version, 0, `${String(gradingMode)}: no optimistic-lock write`);
+  }
+});
+
 test('version increases monotonically through sequential service updates', async () => {
   const db = new FakeScoreCenterDb();
   db.seedMastery(masteryRow());
@@ -173,6 +188,7 @@ function attemptFact(overrides = {}) {
     correct: true,
     timeSpentSec: 60,
     submittedAt: new Date('2026-08-23T10:00:00.000Z'),
+    gradingMode: 'objective',
     ...overrides,
   };
 }

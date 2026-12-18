@@ -5,7 +5,7 @@ import type { OnboardingProfile } from './onboardingProfile';
 
 interface InitializationCoreProps { profile: OnboardingProfile; onComplete: () => void; }
 
-const stages = ['正在加载408知识体系', '正在建立 Student State', '正在分析知识掌握模型', '正在生成个性化学习计划', 'AI 学习空间创建完成'];
+const stages = ['正在加载408知识体系', '正在建立学习状态档案', '正在分析知识掌握模型', '正在生成个性化学习计划', 'AI 学习空间创建完成'];
 const nodes = ['数据结构', '操作系统', '计算机组成', '计算机网络'];
 
 export function InitializationCore({ profile, onComplete }: InitializationCoreProps) {
@@ -24,7 +24,7 @@ export function InitializationCore({ profile, onComplete }: InitializationCorePr
     <main className="onboarding-screen auth-experience">
       <div className="auth-ambient" aria-hidden="true"><div className="auth-ambient-glow auth-ambient-glow-violet" /><div className="auth-ambient-glow auth-ambient-glow-cyan" /><div className="auth-ambient-grid" /></div>
       <motion.section className="initialization-core" initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }} animate={{ opacity: 1, scale: 1 }}>
-        <p className="onboarding-kicker">408 OS · PERSONAL LEARNING SPACE</p>
+        <p className="onboarding-kicker">408 提分系统 · 个人学习空间</p>
         <h1>AI 正在初始化你的 408 学习系统</h1>
         <p className="onboarding-lead">{profile.name || 'Explorer'} 的学习空间正在建立，稍后会带你进入第一条学习路径。</p>
         <div className="initialization-visual" aria-label="AI 知识系统初始化">

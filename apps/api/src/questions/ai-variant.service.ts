@@ -1,11 +1,11 @@
-import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import {
   buildAiVariantSystemPrompt,
   buildAiVariantUserPrompt,
   parseAiVariantJson,
   type AiVariantDraft,
 } from '@kaoyan408/shared';
-import { DeepSeekClient } from '../study/deepseek-client';
+import type { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import { AiTutorLogRepository } from '../study/ai-tutor-log.repository';
 import { QuestionsService } from './questions.service';
 
@@ -14,35 +14,37 @@ import { QuestionsService } from './questions.service';
 @Injectable()
 export class AiVariantService {
   private readonly logger = new Logger(AiVariantService.name);
-  private readonly client: DeepSeekClient | null;
 
   constructor(
     private readonly questionsService: QuestionsService,
     private readonly logRepository: AiTutorLogRepository,
-  ) {
-    const apiKey = process.env.AI_API_KEY;
-    this.client = apiKey ? new DeepSeekClient({ apiKey }) : null;
-  }
+    // M6-b1：统一 AI 传输走 AI_BRIDGE（local 委托 DeepSeek，python 走 Python 服务）。
+    @Optional() @Inject('AI_BRIDGE') private readonly bridge?: AiBridgeService | null,
+  ) {}
 
   get configured(): boolean {
-    return this.client !== null;
+    return Boolean(this.bridge);
   }
 
   async generate(userId: string, questionId: string, count: number): Promise<{ source: string; items: AiVariantDraft[] }> {
     const question = await this.questionsService.findQuestionById(questionId);
     if (!question) throw new BadRequestException(`Question ${questionId} was not found`);
-    if (!this.client) {
+    if (!this.bridge) {
       throw new ServiceUnavailableException('AI_API_KEY 未配置，无法生成 AI 变式题（不会静默回退）。');
     }
     const prompt = `${buildAiVariantSystemPrompt()}\n\n${buildAiVariantUserPrompt(question, count)}`;
     try {
-      const { content, model } = await this.client.chatCompletions({
+      const result = await this.bridge.chatCompletions({
         messages: [
           { role: 'system', content: buildAiVariantSystemPrompt() },
           { role: 'user', content: buildAiVariantUserPrompt(question, count) },
         ],
         jsonMode: true,
       });
+      if (!result) {
+        throw new ServiceUnavailableException('AI 返回空结果，请重试。');
+      }
+      const { content, model } = result;
       await this.logRepository.create({ userId, questionId, prompt, response: content });
       const items = parseAiVariantJson(content);
       if (items.length === 0) {

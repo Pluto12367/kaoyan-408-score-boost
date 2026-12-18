@@ -6,8 +6,8 @@ export function DashboardHero({ model, onNavigate }: { model: DashboardViewModel
   return (
     <motion.section className="dashboard-home-hero" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
       <div className="dashboard-hero-copy">
-        <span className="dashboard-kicker">408 OS · 学习驾驶舱</span>
-        <h2>Welcome back, {model.greetingName} <span aria-hidden="true">👋</span></h2>
+        <span className="dashboard-kicker">学习驾驶舱</span>
+        <h2>欢迎回来，{model.greetingName}</h2>
         <p>今天继续推进你的 {model.stage} 学习路径，系统会把最重要的一步放在这里。</p>
         <div className="dashboard-hero-stats">
           <div><strong>{model.remainingDays ?? '--'}</strong><span>距离考试（天）</span></div>

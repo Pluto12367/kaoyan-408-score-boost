@@ -149,6 +149,7 @@ test('P2002 while creating PENDING is re-read and never runs the business path a
 
 test('receipt replay short-circuits in-memory and eventual side effects', async () => {
   const harness = createStudyHarness();
+  harness.service.reviewSchedules.set('student-1@wrong-original', { reviewCount: 0 });
   const input = answerInput({ selectedAnswer: 'A', variantQuestionId: 'wrong-original' });
 
   await harness.service.createPracticeRecord(input, { idempotencyKey: 'key-6' });
@@ -284,7 +285,7 @@ function createStudyHarness() {
     },
   };
   const questionsService = {
-    listQuestions: () => [question],
+    listQuestions: () => [question, { ...question, id: 'wrong-original' }],
     findQuestionById: async (id) => (id === question.id ? question : null),
   };
   const practiceRecordRepository = {

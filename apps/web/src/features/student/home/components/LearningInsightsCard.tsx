@@ -106,7 +106,7 @@ export function LearningInsightsCard({ onNavigate }: { onNavigate?: (section: 'd
         <div className="learning-insights-block" data-testid="learning-insights-prescription">
           <div className="dashboard-section-heading">
             <div>
-              <span className="dashboard-kicker">Training Prescription</span>
+              <span className="dashboard-kicker">训练处方</span>
               <h3>今天先解决这个</h3>
             </div>
             {topFinding ? <span>{confidenceLabel(topFinding.confidence)}</span> : null}
@@ -130,7 +130,7 @@ export function LearningInsightsCard({ onNavigate }: { onNavigate?: (section: 'd
         <div className="learning-insights-block" data-testid="learning-insights-forgetting">
           <div className="dashboard-section-heading">
             <div>
-              <span className="dashboard-kicker">Forgetting Defense</span>
+              <span className="dashboard-kicker">遗忘防守</span>
               <h3>会了但快忘了</h3>
             </div>
             <span>{warnings.length} 项</span>
@@ -156,7 +156,7 @@ export function LearningInsightsCard({ onNavigate }: { onNavigate?: (section: 'd
         <div className="learning-insights-block" data-testid="learning-insights-recovery">
           <div className="dashboard-section-heading">
             <div>
-              <span className="dashboard-kicker">Score Recovery</span>
+              <span className="dashboard-kicker">失分恢复</span>
               <h3>丢的分追回来了吗</h3>
             </div>
             <Target size={14} aria-hidden="true" />

@@ -1,6 +1,7 @@
 import type {
   PriorityReasonCode,
   RecommendationExamEvidence,
+  RecommendationFocus,
   RecommendationInput,
   RecommendationItem,
   RecommendationNodeState,
@@ -22,6 +23,29 @@ const REVIEW_FORGETTING_THRESHOLD = 0.55;
 const DAY_MS = 86_400_000;
 const DEFAULT_IMPORTANCE = 3;
 const DEFAULT_DIFFICULTY = 3;
+
+/**
+ * LEARNING-LOOP-001 B2-a — practice-set focus 的**唯一**判定来源。
+ *
+ * 此前同一决策有三份实现、两种单位、两个默认值，已经漂移：
+ *   • recommendation.service.ts  无作答 → 55（百分比）
+ *   • recommendation.ts          无作答 → 0（0..1）
+ *   • practice-set adapter       又自己实现 `< 55` 阈值
+ *
+ * 语义（RULE-06）：`overallAccuracy === null` 表示**尚无客观作答证据**。
+ * 它既不是 55% 也不是 0%，更不得据此声称"薄弱"——因此冷启动走中性的
+ * 「冷启动摸底」，不给出能力判断。
+ */
+export function resolvePracticeSetFocus(input: {
+  /** 学习阶段；null = 未设置（按非冲刺处理，不猜阶段）。 */
+  stage: string | null;
+  /** 0..1；null = 无客观作答证据。 */
+  overallAccuracy: number | null;
+}): RecommendationFocus {
+  if (input.stage === '冲刺') return '真题错题回炉训练';
+  if (input.overallAccuracy === null) return '冷启动摸底';
+  return input.overallAccuracy < 0.55 ? '高频基础考点补强' : '薄弱专题突破';
+}
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -183,15 +207,17 @@ export function runRecommendation(input: RecommendationInput): RecommendationRes
   // ---- QUESTION_SET：节点级题量建议（只在对应 KNOWLEDGE 项存在时生成）----
   const totalAttempts = orderedStates.reduce((sum, nodeState) => sum + nodeState.attempts, 0);
   const totalCorrect = orderedStates.reduce((sum, nodeState) => sum + nodeState.correctCount, 0);
-  const overallAccuracy = totalAttempts > 0 ? totalCorrect / totalAttempts : 0;
+  // RULE-06：无客观作答证据时是 null（未知），不是 0。
+  const overallAccuracy = totalAttempts > 0 ? totalCorrect / totalAttempts : null;
+  const stage = input.student.goal.stage;
   const questionSetItems: RecommendationItem[] = knowledgeAfterReview
     .filter((item): item is Extract<RecommendationItem, { kind: 'KNOWLEDGE' }> => item.kind === 'KNOWLEDGE')
     .map((item) => {
-      const quota = input.student.goal.stage === '冲刺'
-        ? { questionCount: 20, focus: '真题错题回炉训练' as const }
-        : overallAccuracy < 0.55
-          ? { questionCount: 16, focus: '高频基础考点补强' as const }
-          : { questionCount: 12, focus: '薄弱专题突破' as const };
+      // 单一来源：focus 由 resolvePracticeSetFocus 决定，题量由 focus 映射，
+      // 不再在此重复 0.55 阈值（此前 service / adapter / 此处各有一份）。
+      const focus = resolvePracticeSetFocus({ stage, overallAccuracy });
+      const questionCount = focus === '真题错题回炉训练' ? 20 : focus === '高频基础考点补强' ? 16 : 12;
+      const quota = { questionCount, focus };
       return {
         kind: 'QUESTION_SET' as const,
         knowledgeNodeId: item.knowledgeNodeId,

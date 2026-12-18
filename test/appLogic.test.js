@@ -62,10 +62,14 @@ test('gradePracticeSessionAnswers scores objective and self-scored questions', (
     },
   });
 
-  assert.equal(result.correctCount, 2);
-  assert.equal(result.accuracyRate, 66.7);
+  assert.equal(result.correctCount, 1, 'objective correct count excludes self-scored subjective');
+  assert.equal(result.accuracyRate, 50, 'objective accuracy is 1/2 objective questions = 50%');
+  assert.equal(result.totalQuestions, 3);
+  assert.equal(result.objectiveQuestionCount, 2);
+  assert.equal(result.subjectiveQuestionCount, 1);
   assert.equal(result.records.length, 3);
   assert.equal(result.records[1].gradingMode, 'self_scored');
+  assert.equal(result.records[1].correct, true, 'self-report threshold remains retained for review');
   assert.equal(result.records[2].correct, false);
 });
 
@@ -101,13 +105,13 @@ const knowledgePoints = [
 ];
 
 const records = [
-  { knowledgePointId: 'ds-tree', correct: true, timeSpentSec: 100, expectedTimeSec: 90, mistakeReason: null },
-  { knowledgePointId: 'ds-tree', correct: false, timeSpentSec: 160, expectedTimeSec: 90, mistakeReason: '概念混淆' },
-  { knowledgePointId: 'co-cache', correct: false, timeSpentSec: 180, expectedTimeSec: 100, mistakeReason: '概念混淆' },
-  { knowledgePointId: 'co-cache', correct: false, timeSpentSec: 120, expectedTimeSec: 100, mistakeReason: '概念混淆' },
-  { knowledgePointId: 'os-sync', correct: false, timeSpentSec: 80, expectedTimeSec: 100, mistakeReason: '审题错误' },
-  { knowledgePointId: 'net-tcp', correct: true, timeSpentSec: 190, expectedTimeSec: 100, mistakeReason: null },
-  { knowledgePointId: 'net-tcp', correct: true, timeSpentSec: 170, expectedTimeSec: 100, mistakeReason: null },
+  { knowledgePointId: 'ds-tree', correct: true, timeSpentSec: 100, expectedTimeSec: 90, mistakeReason: null, gradingMode: 'objective' },
+  { knowledgePointId: 'ds-tree', correct: false, timeSpentSec: 160, expectedTimeSec: 90, mistakeReason: '概念混淆', gradingMode: 'objective' },
+  { knowledgePointId: 'co-cache', correct: false, timeSpentSec: 180, expectedTimeSec: 100, mistakeReason: '概念混淆', gradingMode: 'objective' },
+  { knowledgePointId: 'co-cache', correct: false, timeSpentSec: 120, expectedTimeSec: 100, mistakeReason: '概念混淆', gradingMode: 'objective' },
+  { knowledgePointId: 'os-sync', correct: false, timeSpentSec: 80, expectedTimeSec: 100, mistakeReason: '审题错误', gradingMode: 'objective' },
+  { knowledgePointId: 'net-tcp', correct: true, timeSpentSec: 190, expectedTimeSec: 100, mistakeReason: null, gradingMode: 'objective' },
+  { knowledgePointId: 'net-tcp', correct: true, timeSpentSec: 170, expectedTimeSec: 100, mistakeReason: null, gradingMode: 'objective' },
 ];
 
 test('buildStudyPlan prioritizes high-frequency basics for beginner students', () => {
@@ -136,7 +140,7 @@ test('computeWeaknessReport finds weak chapters and speed risk separately', () =
   assert.equal(report.weakPoints[0].knowledgePointId, 'co-cache');
   assert.equal(report.weakPoints[0].suggestion, '建立相邻考点对比表，逐项写清区别');
   assert.equal(report.speedRisks[0].knowledgePointId, 'net-tcp');
-  assert.match(report.summary, /预计提分空间/);
+  assert.match(report.summary, /当前客观题正确率 42.9%/);
 });
 
 test('classifyMistake maps behavior to review-friendly reasons', () => {
@@ -293,9 +297,11 @@ test('applyDiagnosticProfile sets 强化 stage when score >= 70 and days > 45', 
   assert.match(profile.diagnosis, /专题突破/);
 });
 
-test('computeWeaknessReport returns 0 accuracyRate for empty records', () => {
+test('computeWeaknessReport returns null accuracyRate for empty records (insufficient_data)', () => {
   const report = computeWeaknessReport({ knowledgePoints, records: [], targetScore: 100 });
-  assert.equal(report.accuracyRate, 0);
+  assert.equal(report.accuracyRate, null);
+  assert.equal(report.estimatedGain, null);
+  assert.match(report.summary, /insufficient_data/);
   assert.equal(report.weakPoints.length, 0);
   assert.equal(report.speedRisks.length, 0);
 });

@@ -12,13 +12,13 @@ export function WeakKnowledgeList({ items, onOpenCatalog }: WeakKnowledgeListPro
     <SurfaceCard className="review-center-weak-card" data-testid="review-center-weak-knowledge">
       <div className="review-center-section-heading">
         <div>
-          <p className="eyebrow">Weak knowledge</p>
-          <h3>薄弱知识</h3>
+          <p className="eyebrow">待补强</p>
+          <h3>待补强知识</h3>
         </div>
         <Sparkles size={17} aria-hidden="true" />
       </div>
       {items.length === 0 ? (
-        <EmptyState title="暂无薄弱知识数据" description="掌握度数据同步后，这里会展示需要优先恢复的知识点。" />
+        <EmptyState title="暂无待补强知识数据" description="掌握度数据同步后，这里会展示需要优先恢复的知识点。" />
       ) : (
         <div className="review-center-weak-list">
           {items.map((item) => (

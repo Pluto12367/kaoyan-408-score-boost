@@ -114,14 +114,21 @@ test('RecommendationService propagates generationKey into action creation', asyn
       async bindStudyTask() { return true; },
     };
     const database = {
+      // A0.1: transaction-scoped lifecycle lock + complete archive candidate read.
+      $queryRaw: async () => [{ ok: 1 }],
       studyPlan: {
+        findMany: async () => [],
         updateMany: async () => ({ count: 0 }),
         create: async ({ data }) => ({ id: 'plan-1', ...data, tasks: [] }),
       },
       studyTask: {
         create: async ({ data }) => ({ id: 'task-1', ...data }),
       },
-      async $transaction(callback) { return callback(this); },
+      // A0.1: transaction-scoped client view (no `$transaction` member).
+      async $transaction(callback) {
+        const { $transaction, ...tx } = this;
+        return callback(tx);
+      },
     };
     const service = new RecommendationService(database, actionAdapter);
     service.runRecommendationForUser = async () => ({

@@ -59,6 +59,38 @@ export function isSlowAnswer(timeSpentSec: number, expectedTimeSec: number): boo
   return timeSpentSec > expectedTimeSec * 1.45;
 }
 
+/**
+ * P0-04 — grading provenance normalization.
+ *
+ * API records use `objective | self_assessed | ai_assisted_self`; the legacy
+ * shared grading helper used `automatic | self_scored`. The mapping is explicit
+ * so unknown/missing provenance can never silently become objective evidence.
+ */
+export type NormalizedGradingMode = 'objective' | 'self_assessed' | 'ai_assisted_self' | 'unknown';
+
+export function normalizePracticeGradingMode(value?: string | null): NormalizedGradingMode {
+  if (value === 'objective' || value === 'automatic') return 'objective';
+  if (value === 'self_assessed' || value === 'self_scored') return 'self_assessed';
+  if (value === 'ai_assisted_self') return 'ai_assisted_self';
+  return 'unknown';
+}
+
+export function isObjectiveGradablePractice(
+  record: { gradingMode?: string | null } | string | null | undefined,
+): boolean {
+  const mode = typeof record === 'string' || record == null ? record : record.gradingMode;
+  return normalizePracticeGradingMode(mode) === 'objective';
+}
+
+export function isObjectiveQuestionType(type?: string | null): boolean {
+  return type === '选择题' || type === '单选题' || type === '多选题' || type === '判断题'
+    || type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE' || type === 'JUDGEMENT';
+}
+
+export function isSubjectiveQuestionType(type?: string | null): boolean {
+  return type === '综合题' || type === 'COMPREHENSIVE';
+}
+
 export interface TaskProgress {
   completedQuestionCount: number;
   correctCount: number;
@@ -392,12 +424,18 @@ export function gradePracticeSessionAnswers(input: {
       answerModified: answer?.answerModified,
     };
   });
-  const correctCount = records.filter((record) => record.correct).length;
+  const objectiveRecords = records.filter((record) => isObjectiveGradablePractice(record));
+  const correctCount = objectiveRecords.filter((record) => record.correct).length;
 
   return {
     records,
+    totalQuestions: records.length,
+    objectiveQuestionCount: objectiveRecords.length,
+    subjectiveQuestionCount: records.length - objectiveRecords.length,
     correctCount,
-    accuracyRate: records.length === 0 ? 0 : round1((correctCount / records.length) * 100),
+    accuracyRate: objectiveRecords.length === 0
+      ? null
+      : round1((correctCount / objectiveRecords.length) * 100),
   };
 }
 
@@ -405,6 +443,7 @@ export function recommendPracticeSet(input: {
   stage: StudyStage;
   report: WeaknessReport;
 }): { title: string; knowledgePointIds: string[]; questionCount: number; focus: string } {
+  const lowAccuracy = input.report.accuracyRate !== null && input.report.accuracyRate < 55;
   if (input.stage === '冲刺') {
     return {
       title: '真题错题回炉训练',
@@ -415,10 +454,10 @@ export function recommendPracticeSet(input: {
   }
 
   return {
-    title: input.report.accuracyRate < 55 ? '高频基础考点补强' : '薄弱专题突破',
+    title: lowAccuracy ? '高频基础考点补强' : '薄弱专题突破',
     knowledgePointIds: input.report.weakPoints.map((point) => point.knowledgePointId),
-    questionCount: input.report.accuracyRate < 55 ? 16 : 12,
-    focus: input.report.accuracyRate < 55 ? '例题理解、概念复述、基础题组' : '相似考点辨析、变式题组',
+    questionCount: lowAccuracy ? 16 : 12,
+    focus: lowAccuracy ? '例题理解、概念复述、基础题组' : '相似考点辨析、变式题组',
   };
 }
 
@@ -559,7 +598,7 @@ export function filterWrongQuestions<T extends WrongQuestionFilterItem>(
 }
 // ---- Unified mastery model and predicted score (Stage 5) ----
 
-export type MasteryStatus = 'weak' | 'review' | 'mastered';
+export type MasteryStatus = 'untouched' | 'weak' | 'review' | 'mastered';
 
 export interface MasteryPointMetrics {
   knowledgePointId: string;
@@ -573,7 +612,7 @@ export interface MasteryPointMetrics {
   wrongCount: number;
   slowCount: number;
   accuracyRate: number;
-  masteryRate: number;
+  masteryRate: number | null;
   status: MasteryStatus;
   weaknessScore: number;
   topReason: MistakeReason | null;
@@ -588,13 +627,13 @@ export interface MasteryPointExtras {
 }
 
 export interface UnifiedMasteryReport {
-  accuracyRate: number;
+  accuracyRate: number | null;
   completionRate: number;
   points: MasteryPointMetrics[];
   weakPoints: MasteryPointMetrics[];
   speedRisks: MasteryPointMetrics[];
   mistakeReasons: Record<string, number>;
-  estimatedGain: number;
+  estimatedGain: number | null;
   summary: string;
 }
 
@@ -604,8 +643,9 @@ export function computeMasteryReport(input: {
   targetScore: number;
   extrasByPoint?: ReadonlyMap<string, MasteryPointExtras>;
 }): UnifiedMasteryReport {
+  const objectiveRecords = input.records.filter((record) => isObjectiveGradablePractice(record));
   const grouped = new Map<string, PracticeRecord[]>();
-  for (const record of input.records) {
+  for (const record of objectiveRecords) {
     // P2-4: multi-knowledge-point records count toward every related point.
     const pointIds = record.knowledgePointIds?.length
       ? record.knowledgePointIds
@@ -641,8 +681,10 @@ export function computeMasteryReport(input: {
     ...unknownGroups,
   ];
 
-  const correctCount = input.records.filter((record) => record.correct).length;
-  const accuracyRate = input.records.length ? round1((correctCount / input.records.length) * 100) : 0;
+  const correctCount = objectiveRecords.filter((record) => record.correct).length;
+  const accuracyRate = objectiveRecords.length
+    ? round1((correctCount / objectiveRecords.length) * 100)
+    : null;
 
   const points = allGroups.map(({ id, point, items }) => {
     const extras = input.extrasByPoint?.get(id) ?? {};
@@ -653,13 +695,15 @@ export function computeMasteryReport(input: {
     const totalWrong = recordWrong + (extras.wrongCount ?? 0);
     const slowCount = items.filter((item) => isSlowAnswer(item.timeSpentSec, item.expectedTimeSec)).length;
     const rawAccuracy = attempts ? (totalCorrect / attempts) * 100 : 0;
-    const practiceCoverage = Math.min(100, attempts * 25);
+    // Repeating one item measures familiarity, not breadth.
+    const distinctQuestions = new Set(items.map((record) => record.questionId)).size;
+    const practiceCoverage = Math.min(100, distinctQuestions * 25);
     const masteryRate = attempts
       ? Math.round(Math.round(rawAccuracy) * 0.7 + practiceCoverage * 0.3)
-      : Math.max(10, Math.round((point.frequency + point.importance) * 6));
-    const status: MasteryStatus = masteryRate < 60 || totalWrong >= 2
+      : null;
+    const status: MasteryStatus = masteryRate === null ? 'untouched' : masteryRate < 60 || totalWrong >= 2
       ? 'weak'
-      : masteryRate < 80 || attempts < 3
+      : masteryRate < 80 || distinctQuestions < 3
         ? 'review'
         : 'mastered';
     const wrongRate = attempts ? totalWrong / attempts : 1;
@@ -678,13 +722,13 @@ export function computeMasteryReport(input: {
       correctCount: totalCorrect,
       wrongCount: totalWrong,
       slowCount,
-      accuracyRate: round1(rawAccuracy),
+      accuracyRate: attempts ? round1(rawAccuracy) : 0,
       masteryRate,
       status,
       weaknessScore,
       topReason: reason,
       suggestion: reason ? MISTAKE_SUGGESTIONS[reason] : '补做同源题并复述解题步骤',
-      nextAction: status === 'weak'
+      nextAction: status === 'untouched' ? '未评估，先完成基础诊断。' : status === 'weak'
         ? '先复盘错题，再做 5 道同考点基础题。'
         : status === 'review'
           ? '补 3 道变式题，并记录易混点。'
@@ -701,7 +745,12 @@ export function computeMasteryReport(input: {
     .filter((item) => item.wrongCount === 0 && item.slowCount > 0)
     .sort((left, right) => right.slowCount - left.slowCount);
 
-  const estimatedGain = Math.max(8, Math.round((100 - accuracyRate) * 0.45 + Math.max(input.targetScore - 95, 0) * 0.18));
+  const estimatedGain = accuracyRate === null
+    ? null
+    : Math.max(8, Math.round((100 - accuracyRate) * 0.45 + Math.max(input.targetScore - 95, 0) * 0.18));
+  const summary = accuracyRate === null
+    ? `暂无客观判题记录（insufficient_data）；自评仅作练习参考${weakPoints[0]?.title ? `，优先复盘 ${weakPoints[0].title}` : ''}。`
+    : `当前客观题正确率 ${accuracyRate}%；优先处理 ${weakPoints[0]?.title ?? weakPoints[0]?.chapter ?? '高频章节'}。`;
 
   return {
     accuracyRate,
@@ -709,12 +758,12 @@ export function computeMasteryReport(input: {
     points,
     weakPoints,
     speedRisks,
-    mistakeReasons: countReasons(input.records),
+    mistakeReasons: countReasons(objectiveRecords),
     estimatedGain,
     // V8 #57: name the weak POINT (title), not its chapter — the report and
     // home pages already name points; a chapter name read as a different
     // "most important thing" (audit P7).
-    summary: `当前正确率 ${accuracyRate}%，预计提分空间 ${estimatedGain} 分；优先处理 ${weakPoints[0]?.title ?? weakPoints[0]?.chapter ?? '高频章节'}。`,
+    summary,
   };
 }
 

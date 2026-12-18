@@ -142,17 +142,31 @@ async function seedBeforeBoot() {
     options: ['A', 'B', 'C', 'D'],
     analysis: '',
   }));
-  await prisma.paper.create({
-    data: {
-      id: ids.paper,
-      title: 'P1.5 并发提交集成卷',
-      paperType: '模拟卷',
-      questionCount: QUESTION_COUNT,
-      knowledgePointIds: [ids.point],
-      questions: paperQuestions,
-      estimatedMinutes: 15,
-      createdBy: ids.admin,
-    },
+  // P0-02 Batch C fixture: create paper + trusted admin draft atomically, then
+  // publish through the real endpoint after boot before the student submission.
+  await prisma.$transaction(async (tx) => {
+    await tx.paper.create({
+      data: {
+        id: ids.paper,
+        title: 'P1.5 并发提交集成卷',
+        paperType: '模拟卷',
+        questionCount: QUESTION_COUNT,
+        knowledgePointIds: [ids.point],
+        questions: paperQuestions,
+        estimatedMinutes: 15,
+        createdBy: ids.admin,
+      },
+    });
+    await tx.runtimeState.create({
+      data: {
+        key: `paper-publication:v1:${ids.paper}`,
+        value: {
+          version: 1, paperId: ids.paper, creatorId: ids.admin, creatorRole: 'admin',
+          createdAt: new Date().toISOString(), status: 'draft', publisherId: null,
+          publishedAt: null, scope: null, revokedBy: null, revokedAt: null, revision: 1,
+        },
+      },
+    });
   });
 }
 
@@ -249,6 +263,10 @@ async function verifyAfterBoot() {
   const token = (await postJson(`${apiUrl}/auth/login`, { email: studentEmail, password }))?.accessToken;
   assert.ok(token, 'login must succeed');
   const headers = { authorization: `Bearer ${token}` };
+  const adminToken = (await postJson(`${apiUrl}/auth/login`, { email: `${ids.admin}@integration.test`, password }))?.accessToken;
+  assert.ok(adminToken, 'admin login must succeed');
+  const publishedFixture = await postJson(`${apiUrl}/papers/${ids.paper}/publish`, { scope: 'all_students' }, { authorization: `Bearer ${adminToken}` });
+  assert.equal(publishedFixture.status, 'published', 'fixture paper must be explicitly published by its trusted admin creator');
   record('seed', `1 node + 5 same-node questions + paper ready (student=${studentId})`);
 
   // ---------------------------------------------------------------------
@@ -318,7 +336,7 @@ async function verifyAfterBoot() {
       timeSpentSec: 8,
     })),
   }, headers);
-  assert.ok(assessment.totalQuestions === 3, 'stage assessment accepted 3 answers');
+  assert.ok(assessment.answeredCount === 3, 'stage assessment accepted 3 answers');
   const masteryAfter = await prisma.userKnowledgeMastery.findUnique({
     where: { userId_knowledgeNodeId: { userId: studentId, knowledgeNodeId: ids.node } },
   });
@@ -352,6 +370,7 @@ async function verifyAfterBoot() {
         await prisma.user.deleteMany({ where: { email: { endsWith: `${runId}@integration.test` } } }).catch(() => {});
         await prisma.user.deleteMany({ where: { id: ids.admin } }).catch(() => {});
         await prisma.paper.deleteMany({ where: { id: ids.paper } }).catch(() => {});
+        await prisma.runtimeState.deleteMany({ where: { key: `paper-publication:v1:${ids.paper}` } }).catch(() => {});
         await prisma.question.deleteMany({ where: { id: { startsWith: `q-batch-` } } }).catch(() => {});
         await prisma.knowledgePoint.deleteMany({ where: { id: ids.point } }).catch(() => {});
         await prisma.knowledgeNode.deleteMany({ where: { id: ids.node } }).catch(() => {});

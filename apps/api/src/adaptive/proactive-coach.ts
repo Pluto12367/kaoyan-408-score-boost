@@ -67,7 +67,9 @@ const RECOMMENDATION_BY_TYPE: Record<string, { headline: (evidence: Record<strin
     actorHint: 'review',
   },
   study_inactivity: {
-    headline: (e) => `学习中断（连续 ${e.studyStreak ?? 0} 天、近 7 天活跃 ${(e.activeDaysLast7 as number) ?? 0} 天），建议恢复节奏`,
+    headline: (e) => (Number(e.studyStreak ?? 0) === 0
+      ? '还没有学习记录，先完成一次诊断或练习，系统才能给出恢复建议'
+      : `学习中断（连续 ${e.studyStreak} 天、近 7 天活跃 ${(e.activeDaysLast7 as number) ?? 0} 天），建议恢复节奏`),
     actions: ['从 1 道低难度题热身', '安排 20 分钟的轻量任务', '完成后打卡重建连续学习状态'],
     actorHint: 'plan',
   },

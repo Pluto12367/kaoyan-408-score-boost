@@ -1,3 +1,4 @@
+import { buildOnboardingCompletionInput, clearOnboardingProfile, loadOnboardingProfile } from '../features/onboarding/onboardingProfile';
 import { useState, useEffect, useCallback } from 'react';
 import type { AuthSession, UserProfile, UserRole } from '../api/types';
 import {
@@ -16,6 +17,7 @@ import {
   changePassword,
 } from '../api/endpoints/auth';
 import { isStaticDemoMode } from '../api/env';
+import { completeOnboarding } from '../api/endpoints/onboarding';
 import { roleLabel } from '../constants';
 
 export function useAuth() {
@@ -31,7 +33,7 @@ export function useAuth() {
     if (!stored?.refreshToken) return;
     refreshSessionOnce(stored.refreshToken, refreshAuthSession)
       .then((session) => applyAuthenticatedSession(session, '登录状态已恢复。'))
-      .catch(() => clearAccountSession('登录已过期，请重新登录。'));
+      .catch(() => clearAccountSession('登录状态已失效或服务暂时不可用，请重新登录或稍后重试。'));
   }, []);
 
   // Auto-refresh token
@@ -40,7 +42,7 @@ export function useAuth() {
     const timeout = window.setTimeout(() => {
       refreshSessionOnce(authSession.refreshToken!, refreshAuthSession)
         .then((session) => applyAuthenticatedSession(session, '登录状态已自动续期。'))
-        .catch(() => clearAccountSession('登录已过期，请重新登录。'));
+        .catch(() => clearAccountSession('登录状态已失效或服务暂时不可用，请重新登录或稍后重试。'));
     }, Math.max(30_000, (authSession.expiresIn - 60) * 1000));
     return () => window.clearTimeout(timeout);
   }, [authSession?.refreshToken, authSession?.expiresIn]);
@@ -56,7 +58,7 @@ export function useAuth() {
     function handleSessionExpired() {
       setAuthSession(null);
       setSessionUser(null);
-      setAuthStatus('登录已过期，请重新登录。');
+      setAuthStatus('登录状态已失效或服务暂时不可用，请重新登录或稍后重试。');
     }
     window.addEventListener('auth-session-updated', handleSessionUpdated);
     window.addEventListener('auth-session-expired', handleSessionExpired);
@@ -74,6 +76,8 @@ export function useAuth() {
   }
 
   function clearAccountSession(message: string) {
+    clearOnboardingProfile();
+    setLastAuthAction(null);
     clearStoredAuthSession();
     setActiveAuthSession(null);
     setAuthSession(null);
@@ -82,6 +86,8 @@ export function useAuth() {
   }
 
   const handleRoleSwitch = useCallback(async (role: UserRole) => {
+    clearOnboardingProfile();
+    setLastAuthAction(null);
     setAuthStatus('正在切换演示身份...');
     try {
       const session = await loginAsRole(role);
@@ -123,10 +129,31 @@ export function useAuth() {
         ? await registerAccount({ inviteCode, email, password, name })
         : await loginAccount({ email, password });
       applyAuthenticatedSession(session, `${roleLabel[session.user.role]} ${session.user.name} 已登录。`);
-      setLastAuthAction(authMode === 'register' ? 'registered' : 'login');
       formElement.reset();
+      if (authMode === 'register' && !isStaticDemoMode()) {
+        const payload = buildOnboardingCompletionInput(loadOnboardingProfile());
+        if (payload) {
+          try {
+            await completeOnboarding(payload);
+            setLastAuthAction('login');
+            setAuthStatus('学习空间已创建，学习计划已生成。');
+          } catch (error) {
+            const message = error instanceof Error ? error.message : '';
+            setLastAuthAction('registered');
+            setAuthStatus(`账号已创建，但学习计划生成失败：${message || '请稍后重试。'}`);
+          }
+        } else {
+          setLastAuthAction('registered');
+        }
+      } else {
+        setLastAuthAction(authMode === 'register' ? 'registered' : 'login');
+      }
     } catch (error) {
-      setAuthStatus(error instanceof Error ? error.message : '登录失败，请稍后重试。');
+      clearOnboardingProfile();
+      const message = error instanceof Error ? error.message : '';
+      setAuthStatus(/PostgreSQL|fetch|network/i.test(message)
+        ? '账号服务暂时不可用，请稍后重试。'
+        : message || '登录失败，请稍后重试。');
     }
   }, [authMode]);
 

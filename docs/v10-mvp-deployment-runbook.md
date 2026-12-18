@@ -17,7 +17,7 @@
 ## 2. 服务器侧：更新代码（人工 SSH）
 
 ```bash
-ssh root@43.128.30.191        # 或所有者惯用入口
+ssh root@YOUR_APP_HOST        # 或所有者惯用入口
 cd <生产检出目录>              # 现有 kaoyan408 checkout
 
 # ⚠️ V6.3 教训：不要用 git pull（代理陈旧 ref），必须显式 refspec

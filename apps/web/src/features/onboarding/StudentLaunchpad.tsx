@@ -204,7 +204,7 @@ export function StudentLaunchpad({
         </div>
         <div className="panel student-insight-card">
           <div className="panel-heading"><div><p className="eyebrow">掌握度趋势</p><h3>近 7 天练习节奏</h3></div><button type="button" className="secondary-action" onClick={() => onNavigate('report')}>查看报告</button></div>
-          <div className="mastery-trend" aria-label="近 7 天掌握度趋势">
+          <div className="mastery-trend" role="group" aria-label="近 7 天掌握度趋势">
             {masteryTrend.length ? masteryTrend.map((item, index) => (
               <span key={index} style={{ height: `${item.value}%` }} title={`${item.label} · 练习 ${item.practiceCount} 题 · 完成任务 ${item.completedTaskCount} 项`} />
             )) : (
@@ -227,7 +227,7 @@ export function StudentLaunchpad({
           <span>{latestPaper ? `${examQuestionCount} 题` : '待生成'} · 180 分钟</span>
         </div>
         <div className="exam-config-grid">
-          <div className="segmented-control" aria-label="试卷类型">
+          <div className="segmented-control" role="group" aria-label="试卷类型">
             <button type="button" className={paperType === '模拟卷' ? 'active' : ''} onClick={() => { setPaperType('模拟卷'); setQuestionCount(40); }}>完整模拟卷</button>
             <button type="button" className={paperType === '专项卷' ? 'active' : ''} onClick={() => { setPaperType('专项卷'); setQuestionCount(15); }}>科目专项卷</button>
           </div>
@@ -248,8 +248,8 @@ export function StudentLaunchpad({
         </button>
         {examResult && latestPaper && examResult.paperId === latestPaper.id ? (
           <div className="exam-completion-summary" role="status">
-            <strong>本次模拟：{examResult.score} 分</strong>
-            <span>正确率 {examResult.accuracyRate}%</span>
+            <strong>{examResult.accuracyRate === null ? '本次模拟：客观题正确率 --（insufficient_data）' : `本次模拟：客观题正确率 ${examResult.accuracyRate}%`}</strong>
+            <span>{examResult.accuracyRate === null ? '暂无有效客观判题（insufficient_data）' : '按客观自动判题统计（不含综合题自评 PROXY）'}</span>
             <span>用时 {Math.max(1, Math.round(examResult.examSession.elapsedSec / 60))} 分钟</span>
             <p>{examResult.nextActions[0] ?? '根据失分知识点安排下一轮复盘。'}</p>
           </div>

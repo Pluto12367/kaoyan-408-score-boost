@@ -5,7 +5,7 @@
 // Usage:
 //   LOGIN_EMAIL=... LOGIN_PASSWORD=... npm run verify:p0-student
 // Env:
-//   APP_URL defaults to http://43.128.30.191/
+//   APP_URL must be set explicitly. P005_VIEW accepts only the local fixture URL.
 //   OUT_DIR defaults to assets/p0-student-loop-check
 //   CHROME_PATH defaults to the Windows Chrome install path.
 
@@ -17,7 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const APP_URL = process.env.APP_URL ?? 'http://43.128.30.191/';
+const APP_URL = process.env.APP_URL;
+if (!APP_URL) throw new Error('Set APP_URL explicitly before running browser checks');
 const LOGIN_EMAIL = process.env.LOGIN_EMAIL ?? '';
 const LOGIN_PASSWORD = process.env.LOGIN_PASSWORD ?? '';
 const OUT_DIR = path.resolve(process.env.OUT_DIR ?? 'assets/p0-student-loop-check');
@@ -28,6 +29,120 @@ let chromeProcess = null;
 let socket = null;
 let messageId = 0;
 const pending = new Map();
+const matrix = process.env.P005_VIEW;
+const reportName = matrix && process.env.P005_INVITE ? 'registration.json' : 'report.json';
+// P005_VIEW=desktop|mobile uses the isolated local build and disposable
+// student. P005_INVITE selects the separate fresh registration journey.
+async function registerLocalStudent() {
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.offsetWidth && b.innerText.includes("注册"))?.click()');
+  await waitFor('document.querySelector(".auth-wizard-fields") !== null',5000,'registration');
+  const next = async label => {
+    const clicked = await evaluate(`(() => {
+      const b = [...document.querySelectorAll("button")].find(b=>b.offsetWidth && b.innerText.trim()===${JSON.stringify(label)});
+      b?.click();return !!b;
+    })()`);
+    if (!clicked) throw new Error('Missing action: ' + label);
+    await wait(500);
+  };
+  const values = [process.env.P005_INVITE, 'P005', 'p005-' + Date.now() + '@integration.test', LOGIN_PASSWORD, LOGIN_PASSWORD];
+  for (const [i,value] of values.entries()) await evaluate(fillInput('.auth-wizard-fields label:nth-child('+(i+1)+') input',value));
+  await next('下一步');
+  await evaluate(fillInput('.auth-wizard-fields input:not([type])','测试院校'));
+  await evaluate(fillInput('.auth-wizard-fields input[type=number]','380'));
+  await next('下一步');
+  await next('下一步');
+  await next('创建学习空间');
+  await wait(4800);
+  if (await evaluate('document.body.innerText.includes("进入学习空间")')) await next('进入学习空间');
+  await wait(1500);
+  await waitFor('document.body.innerText.includes("首次使用")',7000,'onboarding');
+  for (let i=0;i<3;i++) await next('下一步');
+  await next('生成我的学习计划');
+  await wait(2500);
+  await screenshot('first-plan');
+  const ready = await evaluate('!document.body.innerText.includes("首次使用") && document.body.innerText.includes("今日")');
+  check('registration and first plan', ready, matrix);
+  await writeFile(path.join(OUT_DIR, reportName), JSON.stringify({matrix,checks,consoleErrors},null,2));
+  if (!ready) process.exitCode = 1;
+}
+if (matrix && (!['desktop', 'mobile'].includes(matrix) || APP_URL !== 'http://127.0.0.1:4173/' ||
+    !LOGIN_EMAIL.endsWith('@integration.test'))) throw new Error('Local isolated student fixtures required');
+
+async function verifyLocalView() {
+  const nav = '!!document.querySelector("nav.role-navigation, nav.bottom-nav")';
+  await waitFor(nav, 15000, 'student navigation');
+  await wait(1300);
+  await send('Page.reload', { ignoreCache: true });
+  await waitFor(nav, 15000, 'session after reload');
+  await wait(1500);
+  const press = async label => {
+    const ok = await evaluate(`(() => {
+      const b = [...document.querySelectorAll('button')].find(b => b.offsetWidth && !b.disabled && b.innerText.trim() === ${JSON.stringify(label)});
+      b?.click(); return !!b;
+    })()`);
+    check(label, ok, matrix);
+    await wait(900);
+  };
+  for (const title of ['首页','题库','错题','测试','首页']) {
+    const clicked = await evaluate(`(() => {
+      const button = [...document.querySelectorAll('nav button')].find(b => b.offsetWidth && b.innerText.trim() === '${title}');
+      if (!button) return false;
+      button.click(); return true;
+    })()`);
+    check(title, clicked, matrix);
+    await wait(1200);
+    await screenshot(title);
+    const state = await evaluate(`({width: innerWidth, body: document.body.scrollWidth,
+      buttons: [...document.querySelectorAll('button')].filter(b=>b.offsetWidth).map(b=>b.innerText.trim()).filter(Boolean).slice(-20),
+      invalid: /null%|NaN%|undefined%/.test(document.body.innerText)})`);
+    if (!clicked) console.log(title, JSON.stringify(state));
+    check(title + ' rendering', !state.invalid && state.body <= state.width + 1, matrix);
+    if (title === '题库') {
+      await evaluate('document.querySelectorAll(".options button")[1]?.click()');
+      await wait(1500);
+      check('answer feedback', await evaluate('/你的答案|回答正确|回答错误/.test(document.body.innerText)'), matrix);
+      await screenshot('feedback');
+    }
+    if (title === '错题') {
+      await press('重做');
+      check('redo', await evaluate('document.body.innerText.includes("错题重做模式")'), matrix);
+    }
+  }
+  await press('刷新');
+  await evaluate(fillInput('input[type=number][max="50"]','50'));
+  await press('生成并开始考试');
+  await wait(700);
+  const shortage = await evaluate('document.body.innerText.slice(-300)');
+  console.log('inventory', shortage);
+  check('insufficient inventory', /不足|inventory|insufficient|不够|无法组卷/i.test(shortage),matrix);
+  await evaluate(fillInput('input[type=number][max="50"]','1'));
+  await press('生成并开始考试');
+  await wait(1600);
+  await evaluate('document.querySelector(".exam-question-area .option-btn")?.click()');
+  await wait(500);
+  check('selected answer',await evaluate('!!document.querySelector(".option-btn.selected")'),matrix);
+  await press('交卷');
+  await press('确认交卷');
+  await wait(1500);
+  await screenshot('exam');
+  check('exam report',await evaluate('/客观正确率|客观题正确率/.test(document.body.innerText) && document.body.innerText.includes("模考诊断书")'),matrix);
+  await press('退出登录');
+  await waitFor('!!document.querySelector("input[name=email]")',8000,'signed out');
+  await evaluate(fillInput('form input[name="email"]', LOGIN_EMAIL));
+  await evaluate(fillInput('form input[name="password"]', LOGIN_PASSWORD));
+  await send('Network.enable');
+  await send('Network.setBlockedURLs',{urls:['*/auth/login']});
+  await evaluate('document.querySelector("form").requestSubmit()');
+  await wait(1200);
+  check('network failure',await evaluate('/失败|网络|不可用|Failed to fetch|无法连接/.test(document.body.innerText)'),matrix);
+  await send('Network.setBlockedURLs',{urls:[]});
+  await evaluate('document.querySelector("form").requestSubmit()');
+  await waitFor(nav,15000,'re-login');
+  await wait(1400);
+  check('restored profile',await evaluate('document.body.innerText.includes("进程同步")'),matrix);
+  if (checks.some(item => !item.ok)) process.exitCode = 1;
+  await writeFile(path.join(OUT_DIR,'report.json'),JSON.stringify({matrix,checks,consoleErrors},null,2));
+}
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -292,7 +407,8 @@ async function run() {
   chromeProcess = spawn(CHROME, [
     '--headless=new',
     '--disable-gpu',
-    '--no-sandbox',
+    '--disable-background-networking',
+    ...(matrix ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
     '--disable-dev-shm-usage',
     '--window-size=1440,1000',
     `--remote-debugging-port=${remotePort}`,
@@ -322,9 +438,15 @@ async function run() {
     });
 
     await send('Page.enable');
+    if (matrix) {
+      const mobile = matrix === 'mobile';
+      await send('Emulation.setDeviceMetricsOverride', { mobile, width: mobile ? 390 : 1440, height: mobile ? 844 : 1000, deviceScaleFactor: 1 });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+    }
     await send('Runtime.enable');
     await send('Page.navigate', { url: appUrlWithCacheBust() });
     await waitFor(`document.querySelector('input[name="email"]') != null`, 60000, 'login form');
+    if (matrix && process.env.P005_INVITE) return await registerLocalStudent();
     await evaluate(fillInput('form input[name="email"]', LOGIN_EMAIL));
     await evaluate(fillInput('form input[name="password"]', LOGIN_PASSWORD));
     const submitted = await evaluate(`(() => {
@@ -335,6 +457,7 @@ async function run() {
       return true;
     })()`);
     check('login-form-submit', submitted, 'login form submitted');
+    if (matrix) return await verifyLocalView();
     await waitFor(`!!document.querySelector('nav.role-navigation')`, 60000, 'post-login navigation');
     await waitFor(`document.body.innerText.includes('学习中枢') || document.body.innerText.includes('学习总览')`, 90000, 'login-dashboard');
     check('login-dashboard', true, 'student workspace loaded');
@@ -437,7 +560,7 @@ run().catch(async (error) => {
   console.error('FATAL', error && error.stack ? error.stack : error);
   try {
     await mkdir(OUT_DIR, { recursive: true });
-    await writeFile(path.join(OUT_DIR, 'report.json'), JSON.stringify({
+    await writeFile(path.join(OUT_DIR, reportName), JSON.stringify({
       appUrl: APP_URL,
       checks,
       consoleErrors,

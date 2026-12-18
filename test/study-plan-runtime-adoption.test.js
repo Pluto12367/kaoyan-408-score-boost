@@ -41,11 +41,18 @@ class GenerationRepositorySpy {
 
 function createHarness() {
   const database = {
+    // A0.1: transaction-scoped lifecycle lock + complete archive candidate read.
+    $queryRaw: async () => [{ ok: 1 }],
     studyPlan: {
+      findMany: async () => [],
       updateMany: async () => ({ count: 0 }),
     },
+    // A0.1: an interactive transaction client does not expose `$transaction`.
+    // The double therefore hands the callback a view without that member, which
+    // is exactly the shape the plan write guard accepts.
     async $transaction(callback) {
-      return callback(this);
+      const { $transaction, ...tx } = this;
+      return callback(tx);
     },
   };
   const generationRepository = new GenerationRepositorySpy();

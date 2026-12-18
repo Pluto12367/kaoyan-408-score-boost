@@ -19,7 +19,7 @@ export class BetaMetricsService {
 
   async calculate(pendingReviewCount: number) {
     const now = new Date();
-    const todayStart = utcDayStart(now);
+    const todayStart = chinaDayStart(now);
     const sevenDaysAgo = new Date(todayStart.getTime() - 6 * DAY_MS);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * DAY_MS);
 
@@ -28,19 +28,19 @@ export class BetaMetricsService {
       todayCompletedTaskCount, weeklyTasks, reviewSchedules, reviewAttempts, examSessions,
       operationLogs, wrongRecords] = await Promise.all([
       this.prisma.user.findMany({
-        where: { role: UserRole.STUDENT },
+        where: { role: UserRole.STUDENT, id: { not: 'u-001' } },
         select: {
           id: true,
           createdAt: true,
-          operationLogs: {
-            where: { createdAt: { gte: new Date(now.getTime() - 40 * DAY_MS) } },
-            select: { createdAt: true },
-          },
+          practiceRecords: { select: { submittedAt: true } },
+          reviewSchedules: { select: {
+            attempts: { where: { isReview: true }, select: { reviewedAt: true } },
+          } },
         },
       }),
-      this.prisma.user.count({ where: { role: UserRole.STUDENT, onboardingCompletedAt: { not: null } } }),
+      this.prisma.user.count({ where: { role: UserRole.STUDENT, id: { not: 'u-001' }, onboardingCompletedAt: { not: null } } }),
       this.prisma.studyPlan.findMany({
-        where: { user: { role: UserRole.STUDENT }, tasks: { some: { completed: true } } },
+        where: { user: { role: UserRole.STUDENT, id: { not: 'u-001' } }, tasks: { some: { completed: true } } },
         select: { userId: true },
         distinct: ['userId'],
       }),
@@ -72,9 +72,16 @@ export class BetaMetricsService {
     ]);
 
     const studentCount = students.length;
-    const lastSevenDayLogs = operationLogs.filter((log) => log.createdAt >= sevenDaysAgo);
-    const activeStudentIds = new Set(lastSevenDayLogs.map((log) => log.userId).filter((id): id is string => Boolean(id)));
-    const activeLearningDays = new Set(lastSevenDayLogs.filter((log) => log.userId).map((log) => dayKey(log.createdAt)));
+    const lastSevenDayLogs = operationLogs.filter(log => log.createdAt >= sevenDaysAgo);
+    const activeStudentIds = new Set<string>();
+    const activeLearningDays = new Set<string>();
+    for (const student of students) {
+      for (const date of activityDates(student)) {
+        if (date < sevenDaysAgo || date > now) continue;
+        activeStudentIds.add(student.id);
+        activeLearningDays.add(dayKey(date));
+      }
+    }
     const registrationLogs = operationLogs.filter((log) => log.method === 'POST' && log.path === '/auth/register');
     const recoveryLogs = operationLogs.filter((log) => log.method === 'GET' && /^\/sessions\/practice\/[^/]+$/.test(log.path));
     const firstReviewAttempts = new Map<string, boolean>();
@@ -96,11 +103,11 @@ export class BetaMetricsService {
       todayPracticeCount,
       todayCompletedTaskCount,
       completedTaskCount,
-      accuracyRate: percentage(correctPracticeCount, practiceRecordCount).rate ?? 0,
+      accuracyRate: percentage(correctPracticeCount, practiceRecordCount).rate,
       weakPointCount: new Set(wrongPointTitles).size,
       pendingWrongQuestionCount: reviewSchedules.filter((schedule) => schedule.stability !== 'mastered').length,
       pendingReviewCount,
-      averagePracticeTimeSec: Math.round(practiceSummary._avg.timeSpentSec ?? 0),
+      averagePracticeTimeSec: practiceSummary._avg.timeSpentSec === null ? null : Math.round(practiceSummary._avg.timeSpentSec),
       retentionDays: activeLearningDays.size,
       topWeakPoint: mostFrequent(wrongPointTitles),
       core: {
@@ -130,23 +137,37 @@ function isSuccessful(log: { statusCode: number }) {
   return log.statusCode >= 200 && log.statusCode < 300;
 }
 
-function utcDayStart(date: Date) {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+function chinaDayStart(date: Date) {
+  const offset = 8 * 3600_000;
+  return new Date(Math.floor((date.getTime() + offset) / DAY_MS) * DAY_MS - offset);
 }
 
 function dayKey(date: Date) {
-  return utcDayStart(date).toISOString().slice(0, 10);
+  return new Date(date.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
-function retention(users: Array<{ createdAt: Date; operationLogs: Array<{ createdAt: Date }> }>, offsetDays: number, now: Date) {
-  const today = utcDayStart(now).getTime();
+type LearningHistory = {
+  createdAt: Date;
+  practiceRecords: Array<{ submittedAt: Date }>;
+  reviewSchedules: Array<{ attempts: Array<{ reviewedAt: Date }> }>;
+};
+
+function activityDates(user: LearningHistory) {
+  return [
+    ...user.practiceRecords.map(record => record.submittedAt),
+    ...user.reviewSchedules.flatMap(schedule => schedule.attempts.map(attempt => attempt.reviewedAt)),
+  ];
+}
+
+export function retention(users: LearningHistory[], offsetDays: number, now: Date) {
+  const today = chinaDayStart(now).getTime();
   let eligible = 0;
   let retained = 0;
   for (const user of users) {
-    const targetDay = utcDayStart(user.createdAt).getTime() + offsetDays * DAY_MS;
+    const targetDay = chinaDayStart(user.createdAt).getTime() + offsetDays * DAY_MS;
     if (targetDay >= today) continue;
     eligible += 1;
-    if (user.operationLogs.some((log) => utcDayStart(log.createdAt).getTime() === targetDay)) retained += 1;
+    if (activityDates(user).some(date => chinaDayStart(date).getTime() === targetDay)) retained += 1;
   }
   return { eligible, retained };
 }

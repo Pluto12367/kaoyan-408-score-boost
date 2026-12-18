@@ -13,7 +13,7 @@ export function PriorityReviewCard({ item, onOpenReview, onRedo }: PriorityRevie
     <SurfaceCard className="review-center-priority-card" data-testid="review-center-priority">
       <div className="review-center-section-heading">
         <div>
-          <p className="eyebrow">Today&apos;s focus</p>
+          <p className="eyebrow">今日重点</p>
           <h3>今天最该恢复什么</h3>
         </div>
         <span className="review-center-source-badge">{sourceLabel(item?.source)}</span>
@@ -23,7 +23,7 @@ export function PriorityReviewCard({ item, onOpenReview, onRedo }: PriorityRevie
           <div className="review-center-priority-main">
             <div>
               <strong>{item.knowledgePointTitle}</strong>
-              <span>{item.subject} · {item.statusLabel}</span>
+              <span>{subjectLabel(item.subject)} · {item.statusLabel}</span>
             </div>
             <span className="review-center-mastery-label">掌握度 {item.masteryLabel}</span>
           </div>
@@ -54,6 +54,18 @@ function sourceLabel(source: ReviewCenterPriorityItem['source'] | undefined) {
   if (source === 'priority-redo') return '优先重做';
   if (source === 'display-fallback') return '错题展示';
   return '等待数据';
+}
+
+const SUBJECT_LABELS: Record<string, string> = {
+  DATA_STRUCTURE: '数据结构',
+  COMPUTER_ORGANIZATION: '计算机组成原理',
+  OPERATING_SYSTEM: '操作系统',
+  COMPUTER_NETWORK: '计算机网络',
+};
+
+function subjectLabel(subject: string | null | undefined) {
+  if (!subject) return '未归类';
+  return SUBJECT_LABELS[subject] ?? subject;
 }
 
 function formatDate(value: string) {

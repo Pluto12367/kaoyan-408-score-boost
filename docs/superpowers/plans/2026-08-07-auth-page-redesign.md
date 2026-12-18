@@ -4,7 +4,7 @@
 > superpowers:executing-plans 按任务执行本计划。步骤使用 `- [ ]` 复选框跟踪。
 
 **Goal:** 按已批准设计文档，将登录/注册页（auth gate）升级为更专业、简洁、强注册引导的深色科技风，
-并通过现有发布链路部署到云端 `http://43.128.30.191/`。
+并通过现有发布链路部署到云端 `http://YOUR_APP_HOST/`。
 
 **Architecture:** 纯前端展示层改动：`App.tsx` 品牌区 JSX + `AccountPanel.tsx` 表单卡 + `styles.css`
 样式，复用现有 authMode/onToggleMode 数据流与设计 token，不触碰后端与字段逻辑。
@@ -419,7 +419,7 @@ git commit -m "feat(ui): responsive auth gate for mobile"
 
 **Interfaces:**
 - Consumes: Task 1-3 全部改动
-- Produces: 云端 `http://43.128.30.191/` 上线新登录页
+- Produces: 云端 `http://YOUR_APP_HOST/` 上线新登录页
 
 - [ ] **Step 1: 本地全量构建与测试**
 
@@ -449,5 +449,5 @@ Expected: 远程 `origin/codex/deployment-ready` 更新
 
 服务器执行：`git pull origin codex/deployment-ready && ./deploy/tencent-ip/deploy.sh`
 
-Expected: 部署成功；无头浏览器打开 `http://43.128.30.191/`，登录页出现新品牌行/图标标签/
+Expected: 部署成功；无头浏览器打开 `http://YOUR_APP_HOST/`，登录页出现新品牌行/图标标签/
 分段切换；学生与管理账号登录正常；截图确认。

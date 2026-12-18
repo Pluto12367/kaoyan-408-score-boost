@@ -9,7 +9,7 @@ interface ContextualCoachProps {
   prompt?: string;
 }
 
-export function ContextualCoach({ request, title = 'Contextual AI Coach', prompt = '基于当前学习事实，给我一个可执行的复盘建议。' }: ContextualCoachProps) {
+export function ContextualCoach({ request, title = 'AI 教练', prompt = '基于当前学习事实，给我一个可执行的复盘建议。' }: ContextualCoachProps) {
   const [message, setMessage] = useState(request.message ?? '');
   const [response, setResponse] = useState<ContextualCoachResponse | null>(null);
   const [error, setError] = useState('');

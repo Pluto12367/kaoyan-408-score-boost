@@ -61,6 +61,7 @@ export function KnowledgeCatalog({
   const [onlyHighFrequency, setOnlyHighFrequency] = useState(false);
   const [onlyHighImportance, setOnlyHighImportance] = useState(false);
   const [onlyWeak, setOnlyWeak] = useState(false);
+  const [view, setView] = useState<'directory' | 'graph'>('directory');
   const [expansion, setExpansion] = useState<ExpansionCommand>({ version: 0, mode: 'collapse' });
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
   const [selectedActionType, setSelectedActionType] = useState<CatalogFirstScreenActionType | null>(null);
@@ -242,10 +243,10 @@ export function KnowledgeCatalog({
     >
       <header className="knowledge-galaxy-hero">
         <div>
-          <p className="eyebrow">我的 408 知识宇宙</p>
-          <h2>Knowledge Galaxy</h2>
+          <p className="eyebrow">学习 · 知识体系</p>
+          <h2>408 知识体系</h2>
           <p className="knowledge-galaxy-hero-description">
-            探索你的知识掌握状态，从当前学习焦点出发理解、定位并进入练习。
+            按科目、章节和知识点浏览；需要看关系时再打开图谱视图。
           </p>
         </div>
         <div className="knowledge-galaxy-hero-metric">
@@ -270,73 +271,27 @@ export function KnowledgeCatalog({
           </button>
         ))}
       </div>
-      <section className="knowledge-galaxy-overview" aria-labelledby="knowledge-galaxy-overview-title">
-        <div className="knowledge-galaxy-overview-heading">
-          <div>
-            <p className="eyebrow">Student State</p>
-            <h3 id="knowledge-galaxy-overview-title">我的 408 学习状态</h3>
-          </div>
-          <span className="knowledge-galaxy-summary">掌握度来自当前节点学习记录</span>
-        </div>
-        <div className="knowledge-galaxy-subject-grid">
-          {subjectOverview.map((item) => (
-            <SurfaceCard key={item.code} className={`knowledge-galaxy-subject-card${active === item.code ? ' is-active' : ''}`}>
-              <button
-                type="button"
-                className="knowledge-galaxy-subject-card-action"
-                onClick={() => setActive(item.code)}
-              >
-                <ProgressRing
-                  value={item.mastery}
-                  label={item.mastery == null ? '未评估' : `${item.mastery}%`}
-                  size={58}
-                  strokeWidth={5}
-                  tone={item.code === 'DS' ? 'primary' : item.code === 'OS' ? 'warning' : item.code === 'CN' ? 'teal' : 'success'}
-                />
-                <span className="knowledge-galaxy-subject-copy">
-                  <strong>{item.name}</strong>
-                  <span>{item.pointCount} 个节点 · {item.weakCount > 0 ? `${item.weakCount} 个薄弱点` : '暂无薄弱点'}</span>
-                </span>
-              </button>
-            </SurfaceCard>
-          ))}
-        </div>
-      </section>
-      {firstScreenHighlights.length > 0 ? (
-        <div className="catalog-first-screen" aria-label={`${SUBJECT_NAMES[active]}建议先看`}>
-          <div className="catalog-first-screen-heading">
-            <strong>建议先看</strong>
-            <span>{SUBJECT_NAMES[active]} · 按薄弱、高频和闯关状态排序</span>
-          </div>
-          <div className="catalog-first-screen-grid">
-            {firstScreenHighlights.map((highlight) => (
-              <button
-                key={`${highlight.kind}-${highlight.point.id}`}
-                type="button"
-                className={`catalog-first-screen-card catalog-first-screen-${highlight.kind}`}
-                onClick={() => {
-                  setSelectedActionType(highlight.actionType);
-                  setSelectedPointId(highlight.point.id);
-                }}
-              >
-                <span className="catalog-first-screen-type">{highlight.title}</span>
-                <strong>{highlight.point.name}</strong>
-                <span className="catalog-first-screen-reason">{highlight.reason}</span>
-                <span className="catalog-first-screen-status">{highlight.statusLabel}</span>
-                <span className="catalog-first-screen-action" data-action-type={highlight.actionType}>
-                  {highlight.actionLabel}
-                </span>
-                <span className="catalog-first-screen-action-hint">{highlight.actionHint}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
       <div className="knowledge-galaxy-workspace">
-        <aside className="knowledge-galaxy-controls" aria-label="知识宇宙筛选">
+        <aside className="knowledge-galaxy-controls" aria-label="知识目录筛选">
+          <div className="knowledge-view-switch" role="group" aria-label="知识视图">
+            <button
+              type="button"
+              aria-pressed={view === 'directory'}
+              onClick={() => setView('directory')}
+            >
+              目录
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'graph'}
+              onClick={() => setView('graph')}
+            >
+              图谱
+            </button>
+          </div>
           <div className="knowledge-galaxy-control-heading">
             <strong>探索范围</strong>
-            <span>搜索和筛选会同步更新 Galaxy</span>
+            <span>搜索和筛选同时作用于目录与图谱</span>
           </div>
           <div className="catalog-filter-bar">
         <input
@@ -385,52 +340,115 @@ export function KnowledgeCatalog({
         ) : null}
           </div>
         </aside>
-        <main className="knowledge-galaxy-visual" aria-label={`${SUBJECT_NAMES[active]}知识宇宙视图`}>
-          <KnowledgeGalaxy
-            subject={visibleSubject}
-            masteryById={masteryById}
-            knownRelationCount={knownRelationCount}
-            selectedPointId={selectedPointId}
-            onSelectPoint={(point) => {
-              setSelectedActionType(null);
-              setSelectedPointId(point.id);
-            }}
-          />
+        <main className="knowledge-galaxy-visual" aria-label={`${SUBJECT_NAMES[active]}知识视图`}>
+          {view === 'graph' ? (
+            <KnowledgeGalaxy
+              subject={visibleSubject}
+              masteryById={masteryById}
+              knownRelationCount={knownRelationCount}
+              selectedPointId={selectedPointId}
+              onSelectPoint={(point) => {
+                setSelectedActionType(null);
+                setSelectedPointId(point.id);
+              }}
+            />
+          ) : hasResults ? (
+            <section className="knowledge-galaxy-tree-section" aria-labelledby="knowledge-galaxy-tree-title">
+              <div className="knowledge-galaxy-tree-heading">
+                <h3 id="knowledge-galaxy-tree-title">知识目录</h3>
+                <span>点击知识点查看掌握度、前置关系与练习入口</span>
+              </div>
+              <KnowledgeTree
+                key={subject.code}
+                subject={visibleSubject}
+                expansionCommand={expansion}
+                onSelectPoint={(point) => {
+                  setSelectedActionType(null);
+                  setSelectedPointId(point.id);
+                }}
+                masteryById={masteryById}
+              />
+            </section>
+          ) : searchHits.otherSubjects.length > 0 ? (
+            <div className="catalog-search-hint" role="status">
+              <p>“{query.trim()}”在当前科目（{SUBJECT_NAMES[active]}）没有匹配，可在以下科目找到：</p>
+              {searchHits.otherSubjects.map((subjectHit) => (
+                <button
+                  key={subjectHit.code}
+                  type="button"
+                  className="catalog-toggle"
+                  onClick={() => setActive(subjectHit.code as SubjectCode)}
+                >
+                  切换到{subjectHit.name}（{subjectHit.count} 个匹配）
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="empty-state">没有符合条件的知识点</p>
+          )}
         </main>
       </div>
-      <section className="knowledge-galaxy-tree-section" aria-labelledby="knowledge-galaxy-tree-title">
-        <div className="knowledge-galaxy-tree-heading">
-          <h3 id="knowledge-galaxy-tree-title">完整知识目录</h3>
-          <span>用于精确搜索、筛选和展开浏览</span>
+      {firstScreenHighlights.length > 0 ? (
+        <div className="catalog-first-screen" aria-label={`${SUBJECT_NAMES[active]}建议先看`}>
+          <div className="catalog-first-screen-heading">
+            <strong>建议先看</strong>
+            <span>{SUBJECT_NAMES[active]} · 按薄弱、高频和闯关状态排序</span>
+          </div>
+          <div className="catalog-first-screen-grid">
+            {firstScreenHighlights.map((highlight) => (
+              <button
+                key={`${highlight.kind}-${highlight.point.id}`}
+                type="button"
+                className={`catalog-first-screen-card catalog-first-screen-${highlight.kind}`}
+                onClick={() => {
+                  setSelectedActionType(highlight.actionType);
+                  setSelectedPointId(highlight.point.id);
+                }}
+              >
+                <span className="catalog-first-screen-type">{highlight.title}</span>
+                <strong>{highlight.point.name}</strong>
+                <span className="catalog-first-screen-reason">{highlight.reason}</span>
+                <span className="catalog-first-screen-status">{highlight.statusLabel}</span>
+                <span className="catalog-first-screen-action" data-action-type={highlight.actionType}>
+                  {highlight.actionLabel}
+                </span>
+                <span className="catalog-first-screen-action-hint">{highlight.actionHint}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      {hasResults ? (
-        <KnowledgeTree
-          key={subject.code}
-          subject={visibleSubject}
-          expansionCommand={expansion}
-          onSelectPoint={(point) => {
-            setSelectedActionType(null);
-            setSelectedPointId(point.id);
-          }}
-          masteryById={masteryById}
-        />
-      ) : searchHits.otherSubjects.length > 0 ? (
-        <div className="catalog-search-hint" role="status">
-          <p>“{query.trim()}”在当前科目（{SUBJECT_NAMES[active]}）没有匹配，可在以下科目找到：</p>
-          {searchHits.otherSubjects.map((subjectHit) => (
-            <button
-              key={subjectHit.code}
-              type="button"
-              className="catalog-toggle"
-              onClick={() => setActive(subjectHit.code as SubjectCode)}
-            >
-              切换到{subjectHit.name}（{subjectHit.count} 个匹配）
-            </button>
+      ) : null}
+      <section className="knowledge-galaxy-overview" aria-labelledby="knowledge-galaxy-overview-title">
+        <div className="knowledge-galaxy-overview-heading">
+          <div>
+            <p className="eyebrow">四科概览</p>
+            <h3 id="knowledge-galaxy-overview-title">我的 408 学习状态</h3>
+          </div>
+          <span className="knowledge-galaxy-summary">掌握度来自当前节点学习记录</span>
+        </div>
+        <div className="knowledge-galaxy-subject-grid">
+          {subjectOverview.map((item) => (
+            <SurfaceCard key={item.code} className={`knowledge-galaxy-subject-card${active === item.code ? ' is-active' : ''}`}>
+              <button
+                type="button"
+                className="knowledge-galaxy-subject-card-action"
+                onClick={() => setActive(item.code)}
+              >
+                <ProgressRing
+                  value={item.mastery}
+                  label={item.mastery == null ? '未评估' : `${item.mastery}%`}
+                  size={58}
+                  strokeWidth={5}
+                  tone={item.code === 'DS' ? 'primary' : item.code === 'OS' ? 'warning' : item.code === 'CN' ? 'teal' : 'success'}
+                />
+                <span className="knowledge-galaxy-subject-copy">
+                  <strong>{item.name}</strong>
+                  <span>{item.pointCount} 个节点 · {item.weakCount > 0 ? `${item.weakCount} 个薄弱点` : '暂无薄弱点'}</span>
+                </span>
+              </button>
+            </SurfaceCard>
           ))}
         </div>
-      ) : (
-        <p className="empty-state">没有符合条件的知识点</p>
-      )}
       </section>
       <KnowledgePointDetailDrawer
         open={selectedPointId !== null}

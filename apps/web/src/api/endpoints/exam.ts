@@ -14,14 +14,19 @@ export interface ExamReport {
   sessionId: string; userId: string; generatedAt: string;
   summary: {
     totalQuestions: number; answeredCount: number; unansweredCount: number;
-    correctCount: number; accuracyRate: number; totalTimeSec: number;
+    correctCount: number; accuracyRate: number | null; totalTimeSec: number;
     timeLimitSec: number; overtime: boolean;
-    objectiveQuestionCount: number; objectiveCorrectCount: number; objectiveAccuracyRate: number;
+    objectiveQuestionCount: number; objectiveCorrectCount: number; objectiveAccuracyRate: number | null;
+    objectiveAccuracyStatus: 'ready' | 'insufficient_data';
+    objectiveAccuracyReason: string | null;
     subjectiveQuestionCount: number; subjectiveEarnedScore: number; subjectiveMaxScore: number; subjectiveScoreRate: number;
   };
   subjectBreakdown: Array<{
     subject: string; totalQuestions: number; correctCount: number;
-    accuracyRate: number; totalTimeSec: number; avgTimeSec: number;
+    objectiveQuestionCount?: number; objectiveCorrectCount?: number;
+    accuracyRate: number | null; objectiveAccuracyRate?: number | null;
+    objectiveAccuracyStatus?: 'ready' | 'insufficient_data'; objectiveAccuracyReason?: string | null;
+    totalTimeSec: number; avgTimeSec: number;
   }>;
   knowledgePointLosses: Array<{ knowledgePointId: string; title: string; subject: string; wrongCount: number }>;
   unansweredQuestions: Array<{ questionId: string; stem: string }>;
@@ -38,8 +43,10 @@ export interface PostExamReviewTasks {
 }
 
 export interface ScoreHistory {
-  userId: string; totalExams: number; latestAccuracyRate: number;
-  trend: number; trendLabel: string;
+  userId: string; totalExams: number; latestAccuracyRate: number | null;
+  trend: number | null; trendLabel: string;
+  objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+  objectiveAccuracyReason?: string | null;
   history: Array<{
     sessionId: string; date: string; totalQuestions: number;
     correctCount: number; accuracyRate: number; totalTimeMin: number;

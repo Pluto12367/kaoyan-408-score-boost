@@ -1,6 +1,104 @@
 # Current Sprint
 
-> **2026-09-28 体验修复批次 A+B 全量实施完成（D1-D6 六项落地；门禁全绿；CODE READY 未提交；生产部署待 Owner 按增量执行）**：Owner「批准」D-F-1..5 按建议冻结 → 批次 A+B 当日实施。**D1**：`POST /questions/directory-refresh`（admin-only，additive；无 DB 503 显式）+ `import-real-exams.mjs`/`import-questions.mjs` 收尾 `tryRefreshDirectory`（非 dry-run 且 created+updated>0 触发；`DIRECTORY_REFRESH_URL/TOKEN` 可选 env，未配置警告不阻断）。**D2**：TutorPanel `hasActiveQuestion` prop（缺省 true 向后兼容）→ 无题时讲解按钮 disabled + 提示行 + chips 禁用；App→StudentSections→TutorPanel 链（`Boolean(props.currentQuestion?.id)` 派生）；后端无效题 400 契约核验（既有行为，LLM 前拒）。**D3**：`isCacheFresh` 纯函数 + `loadResource` swrMs 选项（题组/复习资源 60s、错题摘要 30s、测评历史 120s）——新鲜直接复用秒开、过期后台静默刷新（不闪 loading、失败保留旧数据）、无 data 原路径。**D4**：练习/测评模式选择题点选 1.2s「已记录」toast（role=status，paper 不显示）。**D5**：today-actions 第四源 `memory_due`（null=服务未启用不产动作；排序复习后错题前；reason 带张数）+ controller 接 `getDueCount` + 面板跳记忆卡。**D6**：约定卡原生 details/summary 默认折叠（「开始使用」后收起）。**门禁（一手）**：体验契约 4/4→13/13（含批次 B 三条）+ today-actions 4→6/6；`npm test` **2729/2729/0/2 exit 0**（基线 2720 +9，NEW REGRESSION=0）；build api/web exit 0。**dev 栈目检**：AI 答疑面板正常渲染（无题禁用态需无题场景，生产 jackchou 复测确认）；demo mock 态答题 toast 场景受限，**D4/D6 的浏览器确认随生产部署后 Owner 复测**（代码路径已由契约钉死）。**生产部署**：纯代码增量（零迁移零 schema），Owner 按 Runbook 执行 `git pull → deploy.sh` 即可；**D1 生效需服务器 `.env.production` 可选追加 `DIRECTORY_REFRESH_URL/TOKEN`**（不配则导入后仍需手动重启，警告会提示）。**批次 C**（移动端巡检）独立另排。任务书+账本未提交（RULE-9）。
+## STUDY-TRUST-001 · PR-001（2026-12-18）
+
+R1–R4 七项审查问题已在工作区修复。构建、全量回归、双实例真实 PostgreSQL + HTTP 并发、故障重启恢复、浏览器重试及专项验证 PASS。PDF 工具用例 SKIPPED（缺 qpdf）。未提交、未部署。Owner 独立验收 UNVERIFIED。[复验报告](qa/2026-12-18/study-trust-001/09-PR-001-R1-R4.md)。
+
+## UI-REDESIGN-001 视觉与交互重构（2026-12-17，Phase 1–3 完成；Owner 已选 C 方向；Phase 4 进行中）
+
+- 范围：前端视觉与交互重构（`apps/web` 样式与展示层），不涉及 Schema、API 契约、评分/掌握度语义、环境变量或生产配置；未提交、未 push、未部署。
+- Owner 决策（本次重构依据）：方向 **C · 专注学习**（C 70% + A 专业极简 20% + B 现代科技 10%）；单一品牌主色 **`#2F5BE0`**；深色作为可选夜间模式，与浅色共享同一 token 结构；知识体系采用**目录优先、图谱辅助**。
+- Phase 1 DONE：真实本地 PostgreSQL（容器 `kaoyan408-dev-pg`，复用既有卷）与真实浏览器（系统 Chrome + CDP）完成 22 页 × 桌面/移动截图与度量，P0–P3 问题清单见 `docs/qa/2026-12-17/ui-redesign/AUDIT-PHASE1.md`；证据 `docs/qa/2026-12-17/ui-audit/`。
+- Phase 2 DONE：`design/ui-redesign-001/`（A / B / C 各 3 屏，静态 HTML 无依赖）。
+- Phase 3 DONE：13 张原型截图 + manifest 见 `docs/qa/2026-12-17/ui-redesign-shots/`；对比与推荐见 `docs/qa/2026-12-17/ui-redesign/PHASE3-COMPARISON.md`。
+- Phase 4 进行中（工作区在途，25 个 `apps/web` 文件未提交）：
+  - 4.0 DONE（设计系统与壳体）：`.qoder/skills/408-product-design/`（SKILL + 10 份 references）；tokens v3（暖纸面 + 品牌蓝 + 明暗两态，`styles.css`）；侧栏品牌精简、账号面板移入 Overlay 抽屉、主题/API 状态退出内容区；topbar 按 section 输出唯一页面 h1；`StudentLoopGuide` 压缩为单行路径条。证据 `docs/qa/2026-12-17/ui-redesign-after/r1-shell/`（11 页 × 2 视口，无名按钮 0、无溢出）。
+  - 4.1 DONE（核心三页）：学习首页（主行动前置、诊断门控、去英文 kicker）、训练室（题干优先两栏、衬线题干、去空栏）、错题复盘（队列先于统计、逾期 tab 自动选中、按钮计数与统计同口径）。证据 `r2-core/`：首页桌面 1750→1308、训练 2707→2048、复盘 6337→5947；移动首内容 902→178。`r1-inspect2/` 确认首页无名按钮 16→0。
+  - 4.2 DONE（知识体系）：目录为默认视图，目录/图谱显式切换，图谱降为辅助视图并保留空态与“以目录为准”说明；四科概览与“建议先看”下沉到目录之后；修复筛选侧栏溢出压住目录行首的作用域样式。知识目录桌面 2,519→1,504px、移动 4,858→3,070px。证据 `r5-knowledge/`。
+  - 4.3 DONE（学习分析，部分达标）：总览 tab 的次要面板收进“更多证据与明细”折叠区；分析页桌面 11,042→9,159px、移动 21,758→17,759px。目标 ≤ 3 屏仍未达到，登记为残留。
+  - 4.4 PARTIAL（其他页面）：登录页改为暖纸面 + 品牌蓝（去紫色渐变/玻璃卡片），表单、按钮、AI 视觉全部走 token；**未改**被 `test/auth-*.test.js` 与 `scripts/verify-ui.mjs` 钉住的文案与 `👋`，需 Owner 批准后改文案与断言。遗忘复习、阶段测评/模拟考、AI 助教、教师端/管理端尚未改造。
+  - 4.5 PENDING（收口）：深色主题真实浏览器验收、对比度测量、键盘/焦点、`aria-live` 反馈。
+- 验证标记（一手 2026-12-17，在途树）：`npm test` 3238 tests / 3236 pass / 0 fail / 2 skipped exit 0（4.2/4.3/登录样式改后重跑）；`npm run build:web` exit 0；真实浏览器截图（r1-shell / r1-inspect2 / r2-core / r3-knowledge / r4-batches / r5-knowledge）22 页无名按钮 0、无横向溢出 = PASS（OBSERVED）。`build:api` 本轮未运行（无 API 改动）；`test:integration:postgres` 本轮未运行（无后端/数据库改动）；深色主题截图与逐像素对比度 = UNVERIFIED。
+- 2026-12-17 首次新学生走查（Qoder 执行，AI 验收非自然用户）：报告 `docs/qa/2026-12-17/ui-redesign/FIRST-STUDENT-WALKTHROUGH-QODER.md`，截图 `first-student-qoder/`；总分 65/100，但硬门禁 **FAIL**——新用户无法完成入学诊断（首页 CTA 指向阶段测评，真正的 OnboardingWizard 只在模拟考试页），`onboardingCompletedAt` 仍为 null、测评历史为 0。该 P0 优先于 Phase 4 剩余视觉批次。
+- 2026-12-17 方案 1 合并 onboarding（见报告 §12）：注册向导改为 3 步（账号 / 考研目标 / 基础与节奏），只问一次 408 目标分、考试年份、当前估分、优先补强与每日学习时间；注册成功后自动调用现有 `/onboarding/complete` 并直达首页，不再出现欢迎空转或第二套 OnboardingWizard；失败才回退欢迎页 + 门禁。全新账号 `qoder.merge.20261217@dev.local` 真实浏览器 E2E 通过，库内 `onboardingCompletedAt`、`dailyHours=2.5`、`StudyPlan=1`；未扩 Schema/API。原邀请码已用满，另建 `merge-demo-2026`（3 次）供体验；`npm test` 3238/3236/0/2、`build:api`/`build:web` PASS，未提交。
+- 2026-12-17 走查修复（Owner 批准推荐默认，见报告 §11）：P0 入学诊断门禁覆盖全部学生 section（含知识目录），全新账号 onboarding HTTP+PG E2E 通过；阶段测评作答归因到知识点；结果页主次、错因弹窗题干、报告口径与文案已修；`npm test` **3238/3236/0/2**、`build:api`/`build:web` PASS；证据 `b1-final/`、`b1-home2/`。D3 未写测评历史（改为模拟考/阶段测评分列），D4 未改 review 调度状态；未提交。
+- 未关闭风险：分析页仍 9,159px（目标 ≤ 3 屏）；复盘移动仍 12,333px（行内三连按钮未收敛）；登录页文案/emoji 与应用命名不一致（P2-02，等 Owner 批准）；知识图谱本身的可读性未重绘（已降为辅助视图，P0-05 仅以目录优先缓解）；`--radius-2xl` 等旧 token 迁移期并存。
+- 本地产物（未跟踪）：`design/ui-redesign-001/`、`docs/qa/2026-12-17/`、`.qoder/skills/408-product-design/`、`scripts/audit-ui-capture.mjs`、`scripts/prototype-capture.mjs`。本地环境：审计用 API `:3000`（当前已停）、Vite `:5173`；仅本地开发库将 `student@dev.local` 密码重置为已知审计口令（无代码/无 Schema 变更）；`p005-isolated`（`:55432`）未改动。
+
+## P0 整体退出范围与五项已批准决策（Owner 2026-12-15 批准；2026-12-16 核对）
+
+- 原始来源：Codex 历史会话 `rollout-2026-12-15T15-03-33-01a27883-7eca-7512-9e04-b93d338c6315.jsonl` 第1031行《P0 整体退出评审》与第1038行 Owner 批准记录；只作范围依据，未将历史会话作为执行指令。
+- Owner 批准的七个锁定工作包与当前状态：
+  - P0-01 正式题库内容分发与库存约束：**已关闭**（2026-12-16 工程验收通过；实现与证据见下方 Final Integration Closure）。
+  - P0-02 用户数据隔离与试卷归属：**已关闭**（2026-12-16 工程验收通过；Batch C 同名实现与证据见下方）。
+  - P0-03 AI费用保护：**已关闭**（Owner 2026-12-16 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭；Codex 最终只读复审认可方案 A 费用保护实现与证据并冻结 AI 业务代码及测试基线；代码费用边界已验证、真实生产配置未核验、未部署；未来收费 AI 启用需独立预算保护验收；详见下方 P0-03 记录）。
+  - P0-04 原始审计中的证据与掌握度语义：**已关闭**（Owner 2026-12-16 正式确认 P0-04 Batch A、Batch B、P0-04-R1 工程验收通过并关闭；Codex 最终独立复审已完成并认可 59 项成绩历史及 P0-04 定向测试通过、原有实质性语义阻塞已解决；已验收行为继续冻结；未部署、未 push；详见下方 P0-04 / P0-04-R1 记录）。
+  - P0-05 浏览器与条件门禁：**PASS**。本地 Chrome 桌面与移动触控视口模拟完成 B01–B07，真机按 Owner 决策延期。默认跳过的 PDF 拆页渲染、计划生成并发均已在专项环境单独执行通过。
+  - P0-06 数据库及题目资源灾备：**PASS**。隔离空库恢复、55 张表内容核对、合成 PDF/题图恢复、登录、读取历史及新增作答通过。规模仅代表测试夹具。
+  - P0-07 Git 与状态账本：本地交付仅含验收脚本、测试及本轮账本。Windows Agent 交接设计与非本轮文件排除，未推送或部署。
+- Owner 已批准五项首发决策：
+  1. 首发定位为可稳定使用的408学习闭环系统，暂不承诺已验证提分。
+  2. 仅分发已明确审批且具备授权依据的题目。
+  3. 学生自建试卷私人可见，明确发布的教师试卷按授权共享。
+  4. 保留具备预算保护的收费AI能力，其他能力暂不公开。
+  5. PDF导入首发暂限管理员受控环境，普通学生不开放。
+- **2026-12-16 P0 工程退出评审通过（CODE READY）**。按上述七包及五项首发决策验收。API/Web 构建 PASS，默认 npm test 3116 项、3114 通过、0 失败、2 条条件测试另行 PASS。跨模块权限、预算及证据边界复用已关闭工作包的专项证据。生产配置、生产灾备能力和真实提分效果均未验证。没有推送或部署。
+
+## P0-03 AI费用保护（2026-12-16，方案 A，Owner 已确认工程验收通过并关闭）
+
+- Owner 已批准：首发公开环境不开放任何收费 AI；`AI_API_KEY` 公开部署保持空配置并保留现有 `AI_BRIDGE` 公开环境关闭机制；远程 Embedding 属于收费 AI，公开环境仅允许本地确定性 Embedding；非公共环境保留已有 AI 能力；Python AI 首发不部署且不启用 `AI_BACKEND=python`；未来公开启用收费 AI 前另行验收用户级共享额度、全局预算、并发、重试、失败调用成本与跨实例保护。
+- 变更（仅 TDD 白名单）：`apps/api/src/rag/embedding-provider.ts` 复用 `isPublicDeployEnv`，公开环境即使配置伪造 `EMBEDDING_API_KEY` 也不构造远程客户端、回退本地确定性 provider；新增 `test/ai-cost-protection.test.js` 覆盖公开环境 AI_BRIDGE null、AI 答疑/追问/contextual coach 模板路径、AI 变式/估分 503 拒绝、Agent 确定性 workflow、Embedding 零外呼与 dev/test mock 兼容；未修改 `AI_BRIDGE`、生产配置、feature flag、Schema、迁移、Python 或评分/掌握度。
+- 证据（一手 2026-12-16）：初始 RED `node --test test/ai-cost-protection.test.js` 7 pass / 1 fail（公开环境伪造 Embedding key 产生 1 次 mock 外呼，期望 0）；GREEN 8/8 PASS；隔离真实 PostgreSQL + HTTP（`P0_03_INTEGRATION=1`）9/9 PASS，mock provider 外呼计数为 0，含 AI 变式/估分 503 拒绝路径与 RAG `local-deterministic-v1`；原有 AI 专项 148/148 PASS；`scripts/integration-ai-estimate.mjs` 9 steps PASS；`build:shared`、API `tsc --noEmit`、`build:api`、`build:web` exit 0。
+- P0-03-R1 测试数据库误连接保护（仅改 `test/ai-cost-protection.test.js`）：新增 `resolveIsolatedTestDatabaseUrl` / `runWithAuthorizedIsolatedDatabase` 纯校验门禁；在任何 `migrate deploy`、PrismaClient 连接或数据写入前，仅允许 `postgresql`/`postgres` 协议、`127.0.0.1:55432/kaoyan408_test`、`schema=public` 且无额外参数/片段；拒绝路径不泄露密码或完整连接串；保留默认测试库与显式 `P0_03_INTEGRATION=1` 机制；未修改原 8 项 AI 断言与业务源码（`embedding-provider.ts` 及 AI 代码保持冻结）。
+- R1 证据（一手 2026-12-16）：RED 9 pass / 1 fail（远程主机被旧路径接受，期望抛错但未抛）；GREEN 10/10 PASS（含合法默认库允许、远程主机/本地非测试库/非授权端口/非授权 schema/缺失字段/非法连接串/非 PostgreSQL 协议/额外重定向参数拒绝，mock 动作证明未启动迁移、未连接、未写入且错误不泄露凭据）；隔离真实 PostgreSQL + HTTP 默认库与显式 `TEST_DATABASE_URL` 覆盖各 11/11 PASS；`npm test` 3092 tests / 3090 pass / 0 fail / 2 skipped（原有两项 skipped 不变）exit 0。
+- 关闭结论（Owner 2026-12-16）：Owner 正式确认 P0-03 及 P0-03-R1 工程验收通过并关闭，冻结现有 AI 费用保护实现及测试基线；代码费用边界已验证；真实生产配置未核验；未部署、未 push；未来公开启用收费 AI 前必须另行验收独立预算保护（用户级共享额度、全局预算、并发、重试、失败调用成本、跨实例保护）。
+
+## P0-04 证据与掌握度语义定点整改（2026-12-16，Owner 已正式确认工程验收通过并关闭）
+
+- 语义结论（Owner 已批准）：`self_assessed` / `ai_assisted_self` 永远不得更新 `UserKnowledgeMastery`、正式 accuracy/recentAccuracy、能力层 correctCount/wrongCount、客观正确率、强观测任务证据、OBSERVED 评分或 Verified Score Gain；客观自动判题保持既有算法；未来教师评分/可信 rubric 评分另行审批；禁止 `AI → OBSERVED` 自动升级；ScoreAnchor paper 保持 `MOCK + accuracy_rate / PROXY`，不升级为 `exam_total/PRIMARY`。
+- Batch A（能力/评分边界）：`packages/shared/src/learning.ts` 新增 `NormalizedGradingMode`、`normalizePracticeGradingMode`、`isObjectiveGradablePractice`、`isObjectiveQuestionType`、`isSubjectiveQuestionType`；`gradePracticeSessionAnswers` / `computeWeaknessReport` / `computeMasteryReport` 只统计客观题，无有效客观分母输出 `null` + `insufficient_data`；`ScoreCenterService.applyAttempts` 严格只接受 `gradingMode === 'objective'`（拒绝缺失/未知/自评来源）；`StudyService.buildPracticeRecord` 按可信题型推导 gradingMode（综合题自评/AI 辅助自评，客观题型 objective，未知不升级）；提交/报告/诊断对空客观分母输出 nullable accuracy 与显式原因；`addMockPaperResultToHistory` 在 null 时跳过；`generatePostExamReviewTasks` 在无客观分母时抛出 `insufficient_data`；学习/任务证据与历史/概览投影增加客观资格过滤。
+- Batch B（消费/展示/契约）：`packages/shared/src/learningProfile.ts`、`learningInsight.ts` 的 nullable accuracy 与趋势守卫；`apps/web` 类型/端点和组件将客观正确率、自评估分、历史旧口径分列，无法给出有效客观分母时显示 `--` / `insufficient_data`，隐藏未校准提分承诺（改称 `规则估算参考`、`练习失分回收记录`、`历史练习正确率趋势（客观题口径）`、`综合题自评参考（PROXY）` 等）；旧 `AssessmentHistoryItem` 保持原样并显式提示“旧口径正确率 X%（可能含自评）”，不伪造 0%、不创建虚假历史/锚点/失分行。
+- 验证证据（一手 2026-12-16）：Batch A/B 定向测试含 `test/p0-04-self-assessment-mastery-boundary.test.js`、`score-center-optimistic-lock.test.js`、`appLogic.test.js`、`mastery-report.test.js`、`practice-multi-kp.test.js`、`p2-kpi-consistency.test.js`、`ai-cost-protection.test.js` 共 73/73 PASS；最新 `npm test` 3103 tests / 3101 pass / 0 fail / 2 skipped（既有两项 skipped 不变）exit 0；`build:shared`、`build:api`、`build:web` exit 0。新增真实 PostgreSQL + HTTP `scripts/integration-p0-04-evidence-boundary.mjs` 7 组 PASS（自评高/低分与 AI 辅助自评零 mastery/snapshot 写入且记录/复练保留；客观路径仍更新 mastery；混合卷客观正确率 1/2=50%、与纯客观对照 mastery 逐字段一致、合法 MOCK accuracy_rate 锚点、OBSERVED/PROXY 失分分列；纯主观卷 accuracy 为 null + `insufficient_data`，无虚假历史/锚点/失分行，会话/报告/诊断可访问且无 150 分估算；401 与跨用户隔离拒绝路径）。
+- 集成回归（一手 2026-12-16）：`integration-question-scoring.mjs`（10 步，25%→33% 客观口径）、`integration-score-loss.mjs`（10 步，20%→0% 客观口径）、`integration-large-question-chain.mjs`（12 阶段 + 1 既有 PENDING F4 rubric consumption；Day3 自评 6/6 不再改变 mastery，校验 retest 前后完整状态与快照/记录数）、`integration-real-exam-import.mjs`（fresh isolated test DB 26 步，47 题中 40 客观分母=0% 并保留随机/综合分列）、`integration-ai-estimate.mjs`（9 步）、`integration-postgres.mjs`（exit 0）、`integration-clean-account-loop.mjs`（15 阶段 + 1 既有 PENDING Gate15）、`integration-score-recovery.mjs`（6 步）、`integration-mock-loss-trend.mjs`（6 步）、`integration-error-diagnosis.mjs`（7 步）全部 PASS；真实收费模型调用 0；测试夹具冲突与 `integration-real-exam-import` 需 fresh test DB 的既有跨套件残留问题已按隔离库处理。
+- 历史/兼容与遗留：不清洗、不回填、不重算历史掌握度或旧汇总；无法区分的旧汇总保留 legacy 提示/`insufficient_data`；`exam-score-history.adapter.ts` 的旧非空历史契约已由下方 P0-04-R1 改为 nullable 趋势与客观分母口径；`isObjectiveQuestionType` 兼容既有夹具/内容别名（含 `单选题`/`多选题`），报告层仅在 `gradingMode` 缺失且可信题型为客观时保持旧记录兼容，`applyAttempts` 严格准入未放宽。P1 延期：冷启动中性先验/默认正确率、推荐排序、retention 遗忘校准、独立自评掌握度体系、可信教师评分体系、真实提分长期校准、纯主观独立失分账本。P0-03 冻结哈希（`embedding-provider.ts`、`test/ai-cost-protection.test.js`）核对未变。
+- 交付与关闭结论：Batch A、Batch B、P0-04-R1 已由 Owner 正式确认工程验收通过并关闭；Codex 最终独立复审确认原有实质性语义阻塞已解决，并在替代门禁下复验 59 项成绩历史及 P0-04 定向测试通过（替代门禁未覆盖默认测试子进程隔离维度）；已验收行为继续冻结（自评/AI 辅助自评不进入正式掌握度；客观正确率仅统计可信客观判题记录；保留自评作答/复练价值与 PROXY 失分；OBSERVED/PROXY 分列；纯主观不生成虚假数值成绩；缺证正确率与趋势返回 null；单次考试不产生虚假趋势；正确率变化按百分点表达；无法证明来源的历史不得升级为客观能力证据；未经校准的估算不得宣传为已验证提分）；Owner 独立能力验收状态未验收、不得虚报；未提交/push/部署；P0-05 限定只读复核待处理，整体 P0 仍为 PARTIAL。
+- 交付状态（Batch A+B 阶段历史记录）：未执行 Git 提交/push/部署；未触碰白名单外业务文件、Schema/迁移、推荐/评分/掌握度核心算法或历史数据；Untracked 的 `.qoder-credits/`、`docs/career/*`、`docs/development/AGENT-HANDOFF-AUTOMATION-001.md` 未触碰；两份文档中的 Windows Agent 交接设计 hunks 保留为未暂存；后续已按 P0-04-R1 及正式关闭记录完成验收（见上方关闭结论）。
+
+## P0-04-R1 成绩历史口径一致性限定整改（2026-12-16，Codex 最终独立复审通过，Owner 已正式确认工程验收通过并关闭）
+
+- 状态：Codex 已完成 P0-04 Batch A+B 独立复审（核心掌握度写入资格、自评隔离、AI 辅助自评隔离及主要报告整改通过），授权执行 P0-04-R1 最终限定整改。本轮仅处理成绩历史客观资格、分母、缺证、趋势及直接显示口径；P0-04-R1 已完成，Codex 最终独立复审通过（59 项成绩历史及 P0-04 定向测试通过、原有实质性语义阻塞解决，采用替代门禁方式逐文件 `node --test`，未覆盖默认测试子进程隔离维度）；Owner 已正式确认 P0-04 Batch A、Batch B、P0-04-R1 工程验收通过并关闭；P0-04 已关闭，整体 P0 仍为 PARTIAL；Owner 独立能力验收状态不得虚报；未提交、未 push、未部署、未连接生产库。
+- 追认白名单偏差（记录，不再扩大）：追认上一轮已存在的五个文件 P0-04 nullable 及直接展示适配改动——`apps/web/src/features/onboarding/StudentLaunchpad.tsx`、`apps/web/src/features/report/LearningProfilePanel.tsx`、`apps/web/src/features/teacher/TeacherWorkspace.tsx`、`apps/web/src/features/teacher/useTeacherActions.ts`、`packages/shared/src/learningInsight.ts`；其中 `LearningProfilePanel.tsx` 与 `learningInsight.ts` 本轮未再修改。
+- 本轮业务修改（仅批准白名单）：`apps/api/src/study/exam-score-history.adapter.ts`、`apps/api/src/study/exam-score-history.projection.service.ts`、`apps/api/src/study/study.service.ts`（仅 legacy `getExamScoreHistory` 口径一致化）、`apps/web/src/api/endpoints/exam.ts`、`apps/web/src/components/ExamReport.tsx`、`apps/web/src/features/onboarding/StudentLaunchpad.tsx`、`apps/web/src/features/teacher/TeacherWorkspace.tsx`、`apps/web/src/features/teacher/useTeacherActions.ts`；未修改 `exam-score-history.snapshot.ts`、已通过的掌握度算法、评分算法、失分账本与能力准入规则。
+- R1-01 空历史与趋势：无有效客观考试记录时 `latestAccuracyRate = null`、`trend = null`、`trendLabel` 含 `insufficient_data`、`objectiveAccuracyStatus = 'insufficient_data'` + 显式原因，不再显示 0% 或“与上次持平”；仅一次有效客观考试显示真实最近正确率、`trend = null`、`trendLabel = '暂无可比较历史'`；两次及以上按真实差异计算，趋势文案改为“较上次提升/下降 X 个百分点”（禁用考试提分表述）；仅两次合法正确率相同才显示“与上次持平”；真实客观题全错保留真实 0%。
+- R1-02 客观题型一致性：投影与 legacy 服务统一复用 shared `isObjectiveQuestionType`（选择题、单选题、多选题、判断题、SINGLE_CHOICE、MULTIPLE_CHOICE、JUDGEMENT），禁止综合题、自评、AI 辅助自评归为客观题；一致性由测试钉死。
+- R1-03 历史快照缺失：禁止将全部 `questionIds` 无条件作为客观分母；仅当存在可信带题型快照并按快照题型推导客观成员时生成数值历史；未作答客观题仍计入分母（不通过仅统计答对记录抬高正确率）；无快照、无题型快照或纯自评/AI 自评历史标记为 `insufficient_data`，不生成虚假 0% 或虚假趋势；不进行数据清洗、批量回填或掌握度重算；旧记录保留。
+- 直接展示语义：`StudentLaunchpad` 的模拟结果改为客观题正确率百分比（不再把 `score` 包装成实际得分）；`TeacherWorkspace` 移除“客观题得分”展示，改为客观题正确率与客观题答对数；`useTeacherActions` 提交提示改为客观题正确率百分比；`ExamReport` 历史趋势改为“最近客观题正确率”、说明仅统计可信客观题分母、趋势单位为百分点且不代表已验证提分。
+- 测试证据（仅批准测试白名单）：更新 `test/exam-score-history-adapter.test.js`、`test/exam-score-history-legacy-parity.test.js`、`test/exam-score-history-projection.test.js`、`test/p0-04-self-assessment-mastery-boundary.test.js`，扩展 `scripts/integration-p0-04-evidence-boundary.mjs`；覆盖 12 条强制反例（空历史；单次客观考试；两次相同；两次不同；单选题答对 100%；多选题与 MULTIPLE_CHOICE；纯主观自评；纯 AI 辅助自评；无快照纯自评；混合卷分母含未作答客观题；客观全错真实 0%；缺证历史不伪造趋势）。未修改 `test/exam-score-history-query.test.js`、`snapshot-contract` 或 `controller-wiring` 断言。
+- 验证门禁（一手 2026-12-16）：成绩历史相关测试 49/49 PASS；历史 + P0-04 定向 59/59 PASS；`npm test` **3116 tests / 3114 pass / 0 fail / 2 skipped** exit 0（既有两项 skipped 不变）；API/Web `tsc --noEmit`、`build:shared`、`build:api`、`build:web` exit 0；真实 PostgreSQL + HTTP `scripts/integration-p0-04-evidence-boundary.mjs` 8 组 PASS（含 GET /exam/score-history：纯主观与无快照 legacy 自评历史无虚假数值行且 `latestAccuracyRate`/`trend` 为 null；单次合法客观考试正确率真实、trend 不可用；混合试卷历史客观正确率 50% 与对应考试报告一致；401 与跨用户隔离无回归）；`integration-mock-loss-trend.mjs` 6 步 PASS（score-history 消费方回归）；P0-03 冻结哈希未变；`git diff --check` exit 0。
+- 边界与下一步：未改 Schema/迁移/生产配置/算法核心/其他工作包；未启动 P0-05 实施；未执行 Git 提交、push 或部署；未触碰 `.qoder-credits/`、`docs/career/*`、`docs/development/AGENT-HANDOFF-AUTOMATION-001.md`；两份文档既有 Windows Agent 交接设计 hunks 保持未暂存。P0-04 Batch A/B/R1 已关闭；后续按 Owner 指令处理 P0-05 限定只读复核，不自动启动 P0-06 或部署。
+
+## P0-01/P0-02 Final Integration Closure（2026-12-16，Owner 已确认工程验收通过并关闭）
+
+- Owner 已正式确认 P0-01/P0-02 工程验收通过并关闭；本次关闭仅指 P0-01/P0-02，不代表整个 P0 完成，408 上线审计整改第一批仍为 PARTIAL，双端新版本复验仍为 UNVERIFIED。
+- Owner 已批准七脚本最小夹具适配；仅修改 `scripts/integration-clean-account-loop.mjs`、`scripts/integration-error-diagnosis.mjs`、`scripts/integration-large-question-chain.mjs`、`scripts/integration-mock-loss-trend.mjs`、`scripts/integration-question-scoring.mjs`、`scripts/integration-score-loss.mjs`、`scripts/integration-score-recovery.mjs`。业务源码、Schema、迁移、Shared、评分/掌握度、计划保护及其他测试未改；本轮为验收后本地提交基线，未部署。
+- 夹具：隔离测试库中原子创建 Paper + 可信 draft RuntimeState；真实管理员登录调用 `POST /papers/:paperId/publish`（`scope=all_students`）；两处版本化 PATCH 脚本在真实审批后将 fixture paper 快照同步到新 current ID；cleanup 仅删除本脚本精确 publication key。原有断言/题量/失败路径保持不变。
+- 门禁（一手）：七脚本 `node --check` PASS，真实 PostgreSQL + HTTP 全部 exit 0；A-01 8/8、文件 23/23；Batch C 29/29；专项回归 316/316；Gate 2C-1 81/81；`test:integration:postgres`、fresh-DB `test:integration:real-exam-import`、`batch-submit-concurrency`、`ai-estimate` exit 0；`npm test` 3082 tests / 3080 pass / 0 fail / 2 skipped（原有两项 skipped 不变）exit 0；API `tsc --noEmit`、`build:api`、`build:web` exit 0。
+- 冻结资产哈希与本轮前一致；测试环境已清理。遗留真实风险：既有 `submitPaper` 多步写入非单一 SQL 事务的中途故障部分写入技术债（本轮未重构）；`integration-real-exam-import` 需在无兄弟套件残留的 fresh test DB 运行（非产品缺陷）。
+
+## 408 上线审计整改（2026-12-14）
+
+- Owner 已批准按批实施 P0/P1，历史题保留明确审批，其余待核暂缓发布。当前 PARTIAL，未部署。公开环境按审核记录过滤题目，缺审批可能导致无题。不得以测试审批代替内容授权。
+- 本批涉及 API、Web、shared、集成及回归用例。待完成正式内容分发全链、库存约束、数据隔离、费用控制、双端复验和灾备演练。工程门禁见当日学习记录。
+
+## 当前迁移任务（2026-11-25）
+
+- **PY-M6 可靠性五项实施（2026-12-13，CODE READY 待 Owner 评审；分支 `feature/python-ai-service`）**：Agent deadline 取消传播（`asyncio.timeout_at` + 工具级 timeout）、`X-User-Assertion` 收紧 `/agent/run` 身份（请求体移除 `userId`）、Retry-After/重试总预算（TS/Python 双侧，`X-Timeout-Ms`）、RAG holdout 隔离评测（排除 holdout 题 chunk + 近重复同片）、JSONL Trace + 回放。门禁（一手 2026-12-13）：pytest **228 passed / 5 skipped**、ruff **PASS**（修复 1×E501）、`build:api`/`build:web` **PASS**、`npm test` **2767/2769/0/2 skipped**；真实跨服务 E2E **UNVERIFIED**、PostgreSQL 集成 **BLOCKED**（Docker 未启动）。遗留：`budgetMs` 与 `createUserAssertion` 尚无生产调用方（接线缺口）；新增 Node 测试 import `apps/api/dist`，干净环境需先 `build:api`。设计/实施见 [可靠性设计](superpowers/specs/2026-12-08-python-ai-reliability-design.md)。
+- M0 只读审计已交付。Owner 已批准启动 M6-b1 模型传输接入，代码修改尚未开始。
+- 当前步骤为模块导读和第一道动手练习。完成后进入方案评审，代码实施与流量切换按各自的 Owner 门禁执行。
+- [学习与开发记录](project-learning/学习与开发记录.md) 保存各模块的练习、贡献、测试和独立验收。
+- **WF-M2 规则收敛与备份（2026-11-25，基线 PASS）**：AGENTS.md 增加 Orca 主入口、`PY-M*` / `WF-M*` 编号、贡献三栏与文档计数规则；§1 旧分支快照改为指针；CLAUDE / PROJECT_CONTEXT / ARCHITECTURE 计数更新为 **54 model / 41 迁移 / 411 测试**（本轮实测）；`AGENT_TASK_STATE.md` 归档；`docs/career` 建立索引并声明主项目 = 408；关键文档已按清单 `git add`（未提交）；AI 面试小助手打 tag `pre-m2-20261125`（未推送）；在途代码未动。基线：`npm test` **2752 / 2754 / 0 / 2，exit 0**（2026-11-25，155.8s；日志 `docs/qa/2026-11-25/npm-test-baseline.log`）。
+
+> **2026-10-13 测试时间炸弹修复（recommendation-exposure backlog；CODE READY 未提交）**：`RecommendationExposureService.getFunnel` 注入可控时钟 `now: Date = new Date()`（沿用仓库既有模式，生产默认不变）；测试从固定 2026-09-10 日期改为固定锚点传入，消除跨 30 天窗口后必然过期的问题，并新增「窗口外推荐被过滤」回归测试。**门禁（一手）**：定向 8/8 PASS；`npm test` **2730/2732/0/2 skipped exit 0**（较 2026-09-28 基线 2729/2729 增 1 条回归测试）；build:api/build:web exit 0。**范围**：仅测试时钟注入与服务默认参数，零 schema、零业务语义变更。：Owner「批准」D-F-1..5 按建议冻结 → 批次 A+B 当日实施。**D1**：`POST /questions/directory-refresh`（admin-only，additive；无 DB 503 显式）+ `import-real-exams.mjs`/`import-questions.mjs` 收尾 `tryRefreshDirectory`（非 dry-run 且 created+updated>0 触发；`DIRECTORY_REFRESH_URL/TOKEN` 可选 env，未配置警告不阻断）。**D2**：TutorPanel `hasActiveQuestion` prop（缺省 true 向后兼容）→ 无题时讲解按钮 disabled + 提示行 + chips 禁用；App→StudentSections→TutorPanel 链（`Boolean(props.currentQuestion?.id)` 派生）；后端无效题 400 契约核验（既有行为，LLM 前拒）。**D3**：`isCacheFresh` 纯函数 + `loadResource` swrMs 选项（题组/复习资源 60s、错题摘要 30s、测评历史 120s）——新鲜直接复用秒开、过期后台静默刷新（不闪 loading、失败保留旧数据）、无 data 原路径。**D4**：练习/测评模式选择题点选 1.2s「已记录」toast（role=status，paper 不显示）。**D5**：today-actions 第四源 `memory_due`（null=服务未启用不产动作；排序复习后错题前；reason 带张数）+ controller 接 `getDueCount` + 面板跳记忆卡。**D6**：约定卡原生 details/summary 默认折叠（「开始使用」后收起）。**门禁（一手）**：体验契约 4/4→13/13（含批次 B 三条）+ today-actions 4→6/6；`npm test` **2729/2729/0/2 exit 0**（基线 2720 +9，NEW REGRESSION=0）；build api/web exit 0。**dev 栈目检**：AI 答疑面板正常渲染（无题禁用态需无题场景，生产 jackchou 复测确认）；demo mock 态答题 toast 场景受限，**D4/D6 的浏览器确认随生产部署后 Owner 复测**（代码路径已由契约钉死）。**生产部署**：纯代码增量（零迁移零 schema），Owner 按 Runbook 执行 `git pull → deploy.sh` 即可；**D1 生效需服务器 `.env.production` 可选追加 `DIRECTORY_REFRESH_URL/TOKEN`**（不配则导入后仍需手动重启，警告会提示）。**批次 C**（移动端巡检）独立另排。任务书+账本未提交（RULE-9）。
 
 > **2026-09-28 体验修复落地级详细设计交付（D1-D7 补入任务书；全部停在 Design Gate；零代码变更）**：Owner 指令对 P1-①/P1-②/O-1..O-5 做详细设计。三次审计修正：①刷新端点改挂 `QuestionsController`（`POST /questions/directory-refresh`，复用既有 admin-only 先例而非新开 /admin 控制器）；**记忆卡导入器不接题目目录刷新**（不相关不调用，仅 real-exams 与通用题导入器两处接线，env 可选 token 零依赖可用）；②AI 答疑无题判定改**显式 prop `hasActiveQuestion`**（App 计算 `Boolean(currentQuestion?.id)`，不猜内部状态；后端 400 已有无慢路径仅补契约）；③O-2 范围收敛到 ExamSession（PracticePanel 已有即时反馈链，不重复做）。交付内容（任务书「落地级详细设计」章节，文件:行号级）：D1 端点契约（201/401/403/503）+导入器 tryRefreshDirectory 伪码（失败仅警告+重启提示）；D2 TutorPanel disabled+提示线框+向后兼容缺省；D3 **loadResource 加 swrMs 参数**（overview 120s/practiceSet 60s/其余 30s，后台静默刷新失败保留旧数据，零新依赖）+ shouldServeFromCache 纯函数；D4 微反馈（仅 !isPaperMode，1.2s role=status toast，学习模式不叠加）；D5 today-actions 第四源（`memoryCards.dueCount`，getDueCount 已在 :146；排序 review_due 后 wrong_due 前；TDD 4→7 例）；D6 原生 details/summary 折叠（零 JS 状态）；D7 移动端巡检执行单（8 分区×3 断点，产出缺陷清单文档）。实施批次 A(~1d)/B(~2.5d)/C(~0.5d)，每批 RULE-01 全链。**待 Owner 批 D-F-1..5**；批前不实施。未提交（RULE-9）。
 
@@ -8,9 +106,9 @@
 
 > **2026-09-28 生产真题库补导完成（18 年 846 题 DEPLOYED；生产审计 Verdict: READY (18/18 years READY)，与 dev 完全对齐）**
 
-> **2026-09-28 生产部署 DEPLOYED AND VERIFIED（Owner 外部观测四项确认状态正常；迁移 37→41 四条 + 记忆卡 168 张 + V14 全部代码已上生产；真题内容 DEFERRED 幂等可补）**：Owner 浏览器外部观测确认「状态正常」——首页双卡（今天做什么/提分账本空态）、记忆卡出卡自评、真题空态、三入口均符合预期，**升级 DEPLOYED → DEPLOYED AND VERIFIED**（RULE-13 终态，依据=Owner 一手外部观测）。生产现状：腾讯云 http://43.128.30.191 ，三容器 healthy，迁移 37→41 四条应用，记忆卡 168 张可用，真题 0 题（年份卡显式「未收录」= 诚实空态）。**遗留登记**：①真题导入（幂等可补，命令含 --uploaded-by 已交付 Owner，补完审计转 READY 18/18）；②AI_API_KEY 未配置（AI 估分按钮显式降级，配置后激活）；③服务器 detached HEAD 教训与「导入器不在镜像内需 docker cp」两坑应补进下版 Runbook。**下一阶段起点**：真实用户作答数据 → 提分账本/失分趋势从空态转实测 → PRIMARY 校准样本从 0 起积累（Verified Score Gain 前置）。
+> **2026-09-28 生产部署 DEPLOYED AND VERIFIED（Owner 外部观测四项确认状态正常；迁移 37→41 四条 + 记忆卡 168 张 + V14 全部代码已上生产；真题内容 DEFERRED 幂等可补）**：Owner 浏览器外部观测确认「状态正常」——首页双卡（今天做什么/提分账本空态）、记忆卡出卡自评、真题空态、三入口均符合预期，**升级 DEPLOYED → DEPLOYED AND VERIFIED**（RULE-13 终态，依据=Owner 一手外部观测）。生产现状：腾讯云 http://YOUR_APP_HOST ，三容器 healthy，迁移 37→41 四条应用，记忆卡 168 张可用，真题 0 题（年份卡显式「未收录」= 诚实空态）。**遗留登记**：①真题导入（幂等可补，命令含 --uploaded-by 已交付 Owner，补完审计转 READY 18/18）；②AI_API_KEY 未配置（AI 估分按钮显式降级，配置后激活）；③服务器 detached HEAD 教训与「导入器不在镜像内需 docker cp」两坑应补进下版 Runbook。**下一阶段起点**：真实用户作答数据 → 提分账本/失分趋势从空态转实测 → PRIMARY 校准样本从 0 起积累（Verified Score Gain 前置）。
 
-> **2026-09-28 生产部署执行完成（Owner 服务器一手操作；迁移 37→41 四条 + 记忆卡 168 张 DEPLOYED；真题内容 DEFERRED；代码 DEPLOYED，浏览器外部观测待 Owner 确认）**：Owner 在腾讯云服务器（VM-0-5-ubuntu，http://43.128.30.191 ）按 Runbook v13 + 本轮增量逐条执行。**执行记录**：①服务器仓库原为 detached HEAD `b62903d`（旧生产基线）→ `git checkout -B feature/v3-product-refactor origin/...` 对齐至 **`768d8d29`**（工作区干净零损失）；②`deploy.sh` 重跑成功：备份 `kaoyan408-20260928T071846Z.dump` → 镜像重建 → 容器启动自动 `prisma migrate deploy` → seed（1296 节点/5 卷 235 题）→ 三容器 healthy；③`_prisma_migrations` 实证 **38/39/40/41 四条全部应用**（生产原在 37，连 38 也未应用过——V13 runbook 的"已应用 38"分支不适用）；④记忆卡三批导入 **created=48/60/60=168**，全行 reviewedBy=zhoujiale(Owner) + rightsConfirmed=true。**真题内容 DEPLOYMENT DEFERRED**：Owner 决定暂缓——导入循环两次被拦（`lib/csv.mjs` 依赖未随 docker cp 拷贝 → 衈 `scripts/lib` 后修复；`--uploaded-by` 必填参数在 Owner 命令清单中遗漏 → 18 年全部在校验阶段拒绝、**零写入零副作用**，审计诚实报 0/18 NOT READY）；修正后的完整命令（含 --uploaded-by）已交付 Owner，**导入器幂等、随时可补**，补完重跑审计即转 READY (18/18)。**冒烟（一手）**：curl 判别器 **9×401 + health 200** 全 PASS（7 个 coach 端点含 today-actions/recovery-evidence + memory-cards/session 守卫生效 = 新代码在生产运行；legacy health 无回归）。**浏览器外部观测四项（首页双卡/记忆卡出卡自评/真题空态/三入口）由 Owner 浏览器进行中**——完成确认后状态升 **DEPLOYED AND VERIFIED**。**过程如实**：镜像首次重建仍缺新迁移（服务器仓库旧）→ checkout -B 修复；导入脚本依赖 `scripts/lib` 需随 docker cp 一并拷入（Dockerfile 仅内置 4 个 seed 脚本，导入器不在镜像内——后续 runbook 应补记）。**生产新增配置**：`.env.production` 可选 `AI_API_KEY`（不配 = AI 估分按钮显式降级）+ `AI_ESTIMATE_DAILY_LIMIT`（默认 20）。**账本性质**：本条为 Owner 服务器操作的事实记录（DEPLOYED 依据=curl 判别器一手输出）；未提交（RULE-9，等 Owner 指令）。
+> **2026-09-28 生产部署执行完成（Owner 服务器一手操作；迁移 37→41 四条 + 记忆卡 168 张 DEPLOYED；真题内容 DEFERRED；代码 DEPLOYED，浏览器外部观测待 Owner 确认）**：Owner 在腾讯云服务器（VM-0-5-ubuntu，http://YOUR_APP_HOST ）按 Runbook v13 + 本轮增量逐条执行。**执行记录**：①服务器仓库原为 detached HEAD `b62903d`（旧生产基线）→ `git checkout -B feature/v3-product-refactor origin/...` 对齐至 **`768d8d29`**（工作区干净零损失）；②`deploy.sh` 重跑成功：备份 `kaoyan408-20260928T071846Z.dump` → 镜像重建 → 容器启动自动 `prisma migrate deploy` → seed（1296 节点/5 卷 235 题）→ 三容器 healthy；③`_prisma_migrations` 实证 **38/39/40/41 四条全部应用**（生产原在 37，连 38 也未应用过——V13 runbook 的"已应用 38"分支不适用）；④记忆卡三批导入 **created=48/60/60=168**，全行 reviewedBy=zhoujiale(Owner) + rightsConfirmed=true。**真题内容 DEPLOYMENT DEFERRED**：Owner 决定暂缓——导入循环两次被拦（`lib/csv.mjs` 依赖未随 docker cp 拷贝 → 衈 `scripts/lib` 后修复；`--uploaded-by` 必填参数在 Owner 命令清单中遗漏 → 18 年全部在校验阶段拒绝、**零写入零副作用**，审计诚实报 0/18 NOT READY）；修正后的完整命令（含 --uploaded-by）已交付 Owner，**导入器幂等、随时可补**，补完重跑审计即转 READY (18/18)。**冒烟（一手）**：curl 判别器 **9×401 + health 200** 全 PASS（7 个 coach 端点含 today-actions/recovery-evidence + memory-cards/session 守卫生效 = 新代码在生产运行；legacy health 无回归）。**浏览器外部观测四项（首页双卡/记忆卡出卡自评/真题空态/三入口）由 Owner 浏览器进行中**——完成确认后状态升 **DEPLOYED AND VERIFIED**。**过程如实**：镜像首次重建仍缺新迁移（服务器仓库旧）→ checkout -B 修复；导入脚本依赖 `scripts/lib` 需随 docker cp 一并拷入（Dockerfile 仅内置 4 个 seed 脚本，导入器不在镜像内——后续 runbook 应补记）。**生产新增配置**：`.env.production` 可选 `AI_API_KEY`（不配 = AI 估分按钮显式降级）+ `AI_ESTIMATE_DAILY_LIMIT`（默认 20）。**账本性质**：本条为 Owner 服务器操作的事实记录（DEPLOYED 依据=curl 判别器一手输出）；未提交（RULE-9，等 Owner 指令）。
 
 > **2026-09-28 差异化批次全量交付（D-S + ②AI估分 + ③今天做什么 + ①提分账本；Owner 批准全按建议冻结；门禁全绿 + 真实数据目检 PASS；已提交 `cad68f1e`）**：四件套一次交付，零 schema 变更。**D-S 自评刻度**：`ExamSession` 三处 0-10 硬编码 → `selfScoreScale(question)=maxScore??10`（未定价显式标注「按 10 分制」，输入 max/分母/JS 钳制三重），契约 3/3。**②AI 大题估分**：shared `ai-estimate.ts`（提示词数据块隔离防注入 + AI 只判 matched 布尔、分值由 rubric 确定性推导 + 严格解析缺/错/坏全拒）4/4；`POST /questions/:id/ai-estimate`（404/400/503/429 全拒绝路径 + **成功才计费**的日限额）；前端交卷自评行「AI 帮我估」→ 逐采分点 ✓/✗ + 建议分 → 「采用」标注 `ai_assisted_self` 经既有链落账（`gradingMode` 白名单透传：DTO→hook→session→record→失分账本 `ai_rubric`→结构性 PROXY）；**E2E 9 步 PASSED**（真实 PG + mock LLM；含零分数写断言、注入防御观测、503 三态、429）。**③今天做什么**：shared `today-actions.ts`（处方 READY>复习>错题排序、每源≤2、limit 3、reason 只拼证据原文、nothingReason 诚实空态）4/4；`GET /coach/today-actions`；首页动作卡（内存完成态）；真实数据渲染：处方 2 步（原因「该考点 2 题复发」）+ 到期复习 8 题。**①提分账本**：shared `recovery-claim.ts`（两层口径：同题追回随失分 lossKind / 未定价只计数金额 null / minSamples=3 不足即 insufficient_data 零金额输出）6/6；`GET /coach/recovery-evidence`（节点名解析下钻）；首页卡空态「复测样本不足（0/3）——系统会在这里记下你追回的每一分」+ RULE-11 固定脚注。**门禁（一手）**：四文件 17/17；`npm test` **2720/2720/0/2 skipped exit 0**（+17，NEW REGRESSION=0；task18 harness 白名单补 TodayActionsPanel/ScoreLedgerCard stub）；build:api/build:web exit 0；**真实数据目检**（dev 栈 postgres 源）：双面板渲染 + 错误显式展示（演示模式 Failed to fetch 无静默兜底，符合设计）+ AI 估分按钮仅远端会话启用。**过程修正（如实）**：①E2E 脚本被一次误写 shell 命令整文件覆盖 → 从对话历史完整重建；②限额初版「预扣」使失败调用也耗次数 → 修正为成功才计费（学生未获价值不消耗）；③`gradingMode` 透传链发现 SubmitLearningSessionDto 缺字段被 ValidationPipe whitelist 剥离 → 补 `@IsIn(['ai_assisted_self'])`；④ScoreLossItem 只从 paper 链派生 → E2E 落账断言改 practiceRecord.gradingMode 列（账本 PROXY 映射由 shared 单测 + integration-score-anchor 覆盖）；⑤Docker Desktop 中途退出 → 重启恢复，测试库/dev 库均正常。**检查环境已清**（5174/临时配置）；dev API 已加载全部新端点。**待 Owner**：~~本批提交指令~~ 已提交 **`cad68f1e`**（38 文件）并随账本推送；生产部署 DEPLOYMENT PENDING（现含迁移 40/41 + 本批零迁移内容）。
 
@@ -299,14 +397,11 @@ C1 (MASTERY_SEMANTICS)      LOCKED / OFF
 
 ## 1. 当前阶段与目标
 
-> **本节 2026-09-08 校正**（外部接管审计 P0-2 修复）：以下为当前事实；§2-9 为 2026-09-05 时代的历史快照，仅作归档参考，与顶部账本冲突时以账本为准。
+> 2026-11-25 收敛：原 2026-09-08 快照已过时，分支/HEAD/基线不再在本节重复维护。当前状态、在途文件与基线**只以本文件顶部账本与 §9 为准**。
+> 最近一次核对：`feature/python-ai-service` @ `729e120d`（2026-11-25，`git rev-parse`）。
 
-- **分支**：`feature/v3-product-refactor`；**HEAD 随账本最新条目**（见 git log；本节不再维护具体哈希以免再次漂移）。
-- **当前 Mission**：**V12 — Score Improvement Engine**（2026-09-10 所有者确认并授予自主长程模式）。唯一评价标准 = 把"练习闭环"升级为"**提分证据闭环**"：每个学习决策可解释、每次干预可验证、能力变化可对照到分数口径（宪法与路线见 `docs/v12-0-score-improvement-audit.md` §7/§8）。
-- **进度**：**V12-M1 ✅ M2a ✅ M2b ✅ M3（审计 + 影子）✅ M4 ✅ M5 ✅** —— EB-1/EB-2/EB-3/EB-4/EB-5 全部处置：证据层（活动/证据/能力三层语义）+ 推荐曝光遥测与只读漏斗 + 证据账本前端 + 复习语义矩阵与只读影子 + 机会模型（反黑箱、缺数据拒绝出分）+ 分数校准（预测/证据/实测严格分离）。**V12 之后的当前主线见本文件顶部账本（G1 / S1 / S2），本节 §1 的 "下一步" 为 2026-09-10 时点快照。** 门禁基线的唯一权威口径见 §9「测试基线口径」（本条 `2185/2183/0/2` 为该时点历史值，非当前基线）。历史 LE/V10 线：F1 真题对标 ✅；F2 模考诊断 ✅；F3 遗忘防线 M1 影子基线 ✅；F4 content-blocked。V11 M1-M4 全部 code-complete 且已推送 origin。
-- **交付状态**：**本地与 origin 同步**（截至 V12-M4 已推送 `fe878b9`；M5 提交后需再次核对）；**生产部署 DEFERRED（所有者门控）**——生产运行 `43b715e` 前后构建，V11-M2/M3/M4 端点未上线（404，V12-0 路由探测实证），server steps 见 `docs/v11-final-release-server-steps.md`。**（本节为 2026-09-10 时点快照；当前部署状态见本文件顶部 2026-09-12 S1+S2/G1 条目。）**
-- **一句话目标**：诊断 → 学习 → 训练 → 测评 → 修复 → 再学习 的完整提分闭环，每个变更以六指标之一结算。
-- **Phase 3.6.2B-1/B-2/3.6.2C/3.6.3**：Event Contract v1 已冻结（`docs/event-contract.md`）；`UserEvent.eventKey` nullable 字段与 `(userId,eventKey)` 唯一索引已实现；Feedback writer 已使用数据库唯一冲突回读；`POST /events` 仅接受 telemetry allowlist，`plan.generated` 通过 CanonicalEventWriterService 写入。
+- 当前主线：Python AI 服务 **M6-b1「模型传输接入」**（模块导读与练习阶段，代码未开始；编号 `PY-M6-b1`）。
+- 历史 V12 线（已完成）与更早 Sprint 记录保留在 §2 及 `docs/DEVELOPMENT_LOG.md`，本节不再复述。
 
 ---
 
@@ -604,3 +699,67 @@ npm run db:test:up && npm run test:integration:postgres && npm run db:test:down
 规则细节见 `AGENTS.md` §11 RULE-02 / RULE-04 / RULE-15；完整门禁目录见 `docs/development/verification-gates.md`；流程见 `docs/development/development-protocol.md`。
 
 任何失败：先定位（输入契约 / candidate 映射 / task 富化），禁止改断言凑绿，禁止直接改 shared 引擎。禁止弱化既有断言。
+
+## 2026-12-14 · Windows Agent 交接设计
+
+[AGENT-HANDOFF-AUTOMATION-001](development/AGENT-HANDOFF-AUTOMATION-001.md) 仅设计待评审，监听、通知和自动接管均未启用。
+
+## 2026-12-16 · PRODUCT-REASSESSMENT-001 前端产品重构
+
+- 状态：B0–B7 已完成本地可执行验收（B0/B2/B3/B5 部分项为 IMPLEMENTED，其余 VERIFIED）；B7 桌面/移动 57 项检查 0 失败。
+- 变更范围：仅前端展示层与主题/导航契约测试；无 Prisma Schema/迁移、无掌握度/推荐权重/证据/权限语义改动。
+- 验证：全量 `npm test` 3121 tests / 3119 pass / 0 fail / 2 skipped；`npm run build:web` PASS；`npm run build:api` PASS；`npm run verify:ui` PASS。
+- 证据与待办：见 [docs/product-reassessment/ACCEPTANCE.md](product-reassessment/ACCEPTANCE.md) 与 [TASKS.md](product-reassessment/TASKS.md)；真机、人工视觉、目标环境与生产验证仍 UNVERIFIED。
+- **后续发现（2026-12-16 提分导向审计登记）**：B3.3/B5.1 收敛首页重复"下一步"时移除了 `TodayActionsPanel` 的唯一渲染点（`StudentSections.tsx:330` @ `42be17dc` → 无 importer @ `04b810c9`），使 `GET /coach/today-actions` 四源合并动作与原因串在 UI 不可达；面板、shared 纯函数、端点与测试均完整保留，属展示层断链而非能力删除。B7 的 57 项检查未覆盖该面板，故未被拦截。
+
+## 2026-12-16 · 提分导向功能审计与评分（只读）
+
+- 状态：已交付 [docs/audit/2026-12-16-score-oriented-feature-audit.md](audit/2026-12-16-score-oriented-feature-audit.md)。零代码/Schema/迁移/配置改动，无 Git 写操作，未部署，未调用收费模型。
+- 范围：29 个功能组按六维评分（提分杠杆 30% / 知识掌握 20% / 自主学习 20% / 交付完成度 15% / 证据诚实度 10% / AI 有效性 5%），并对调度面、错题复习、真题数据屏、综合题链路、AI 助教面、提分证据面六组展开到功能点。
+- **所有评分均为 PROXY 设计判断**：`Verified Score Gain / 30d` 未实现、PRIMARY 校准样本 = 0，本轮未运行任何构建/测试/集成门禁（V1–V5 SKIPPED，V9 UNVERIFIED）。
+- 本轮一手新发现：①`TodayActionsPanel` 孤儿化（git 双提交核验，见上条）；②`training-prescription.service.ts:26` 源码注释证实处方只读、不创建 StudyTask（Gate 15 仍未接线）；③`score-center/service.ts:199` `const retention = 1` 硬编码仍在，复习后遗忘风险被永久压为 0；④综合题 `GET /questions/:id/rubric` 与 `POST /questions/:id/subjective-attempt` 无前端消费方，留痕机制建成即闲置；⑤教师录题与管理端配置写入仍为硬编码 demo payload；⑥公开环境 `AI_BRIDGE` 恒为 null，与"AI 辅助学习"的产品目标存在显式冲突。
+- 待 Owner 裁决：报告 §5.6 的 AI 定位三选项（A 维持关闭并重新定位 / B 估分优先开通 / C 全量开通），建议 B；§5.2 R1-b（处方→任务）与 R1-c（冷启动去伪造）属 RULE-14 Owner Gate，未批准不得启动。
+
+## 2026-12-17 · LEARNING-LOOP-001 学习闭环重构设计（停在 Design Gate）
+
+- 状态：已交付 [docs/learning-loop-redesign-2026-12-17.md](learning-loop-redesign-2026-12-17.md)。零代码/Schema/迁移/配置改动，无 Git 写操作，未部署，未调用收费模型。
+- 范围：汇总 2026-12-16 审计与本轮四次讨论（学习闭环建议、AI 场景、教师端去留、用户上传资料）的全部结论，并给出 B1–B6 六批次设计。B1（交付已建成能力）为落地级、B2（调度面语义）为契约级、B3–B6 为决策级。
+- 核心设计判断：①AI 拿表达权与候选生成权，规则拿决策权与门禁权，可测试约束为「AI 每个断言必须映射回一个 reason code 或证据记录，映射不上即丢弃」；②AI 价值分四通道（A 内容生产 / B 学生实时 / C 系统自身 / D 教师管理），通道 A 不被 P0-03 锁且杠杆最高；③教师端「删入口不删角色」——保留 `teacher` role、`TeacherStudentAuthorization` 与 `teacher_graded`（PRIMARY 三层之一），零 Schema 变更；④用户上传资料拆为四形态，做成绩导入与私人笔记→自建卡，单独立项资料 RAG，明确不做学生上传题目；⑤贯穿原则：用户上传的东西只有进入遗忘曲线才有提分价值。
+- 新增一手核实：`learning.ts:22-42` 错因仅 8 个固定标签 + 8 句与题目无关的固定建议；`optionAnalyses Json?` 字段已存在（`schema.prisma:445`）但内容覆盖不足；综合题 rubric 展示必须**交卷后**（Owner 已批准「交卷前隐藏评分解析」边界）。
+- 待 Owner 裁决 12 项（见文档第五部分）：AI 定位三选项（建议 B 估分优先）、通道 A 审核策略 S1/S2/S3（建议 S2 分层抽检，否则退 S3）、B2C vs B2B、冷启动去伪造、Gate 15、retention 实算、FSRS 接线、配额持久化（DB vs Redis）、自建卡 Schema 字段、资料 RAG 三前提、B1-b 入口位置、B2-c 是否拆分实施。
+- **可立即启动且无需批准**：B1-a（「今天做什么」接回首页依据层）、B1-c（综合题交卷后采分点展示 + 作答留痕，不依赖 AI）、B2-d-1（retention 只读影子）。B1-b 建议先确认第 11 项。
+- 依赖顺序硬约束：**B1-b 必须先于 B3**（砍教师端会失去 `TEACHER_GRADED`，需先让成绩导入成为一等公民）；**B2-a 必须先于 B2-c 的 NO_BASELINE 分支**（冷启动未去伪造则该分支被假薄弱理由绕过）；**B2-d-1 影子必须先于 B2-d-2 替换硬编码**（否则只是把一个错误常数换成另一个未标定估计）。
+
+## 2026-12-17 · LEARNING-LOOP-001 实施（B1 完成 / B2 部分 / B3 未开始）
+
+- Owner 已批准四项决策：本轮范围 **B1+B2+B3**、教师端 **删入口不删角色**、AI 定位 **B 估分优先**、通道 A 审核 **S2 分层抽检**（后两项属 B4/B5，未实施）。实施偏差与证据见 [设计文档第七部分](learning-loop-redesign-2026-12-17.md)。
+- **已完成（代码 + 测试）**：
+  - **B1-a** 「今天做什么」接回首页，挂在 `PrimaryLearningActionCard` 的 `evidenceSlot` 内（原生 `<details>`，零 JS 状态，CTA 之前）。同时修复**自诞生即存在的缺陷**：`practice_set` 曾以空数组启动 `freePracticeContext`（→ 0 题）。additive 补完契约：`PrescriptionAvailabilityIds` + `PrescriptionLadderStep.questionIds` + `TodayActionLaunch.questionIds`；`countAvailable` 改为返回 `{counts, ids}`（它早已解析出真实 ID 只是丢弃）。面板修正失效段名 `'wrong'`→`'wrong-book'`、按钮降为 `secondary-action`、空题单禁用并显式说明。
+  - **B1-b** 成绩导入提为一等公民：表单从 `DiagnosticSummary` 抽为 `AssessmentHistoryImportForm`，模考报告页底部新增「这次是真实考试吗？」入口；显式声明系统内模考不会自动记为真实成绩。
+  - **B1-c** 综合题采分点**交卷后**可见（兑现 `ExamSession.tsx:452` 既有承诺）：新增只读 `fetchRubric`，仅在 `showSubmitConfirm` 且 `isAnswered` 分支挂载；`matchAny`（离线评分器机读关键词）在 endpoint 边界逐字段剥离；`hasRubric=false` 显式说明。**作答留痕已落地为 PROXY 弱证据**（Owner 决定 2026-12-17）：新增 `EvidenceKind = 'rubric_matched'`（weak / `canInfluenceMastery: false`），分类器在该标记下**先于** `observedAttempts > 0` 的 strong 分支返回；`LearningEvidenceService.recordRubricMatchedAttempt` 替换 `submitAttempt` 原用的 `recordObservedPerformance`；前端自评分失焦留痕（每题一次、失败不阻塞交卷）。该证据**永不**进入 patterns/diagnosis/score-loss/mastery，集成脚本 canary 继续钉住该不变量。
+  - **B2-a**（理由抑制部分）`:53-54` 的中性先验 `?? 0.5 / ?? 0.55` 会令 `:127-128` 对**从未练过的节点**必然触发 `LOW_MASTERY`（0.5<0.55）与 `LOW_ACCURACY`（0.55<0.65）。改为 `hasEvidence = user != null && user.attempts > 0` 门禁两条理由；**score 与 breakdown 逐位不变**（未切换排序货币）。有真实证据的薄弱仍照常报告。
+  - **B2-c** 新增纯模块 `packages/shared/src/guidance/study-readiness.ts`：八分支有序决策表（STUCK→NO_BASELINE→NO_PLAN_TODAY→REVIEW_DUE→NEAR_EXAM→PRESCRIPTION→HAS_TASK→ALL_DONE），带 `reason` + `evidenceRefs` 与 STUCK 滞回；`TodayMissionContract` additive 增 `readiness`；首页无任务时由状态机给出正面指引，取代空白主行动位。
+  - **B2-a（配额部分，后续补完）** 收敛三处漂移的 focus 判定：新增 shared 单一来源 `resolvePracticeSetFocus`（`recommendation.ts`），`RecommendationFocus` 增中性字面量 `'冷启动摸底'`；`recommendation.service.ts:269` 无作答返回 `null` 而非伪造 55；适配器改为**纯展示**（不再接受 `stage`/正确率、`questionSetFocus` 必填），因其有既有「dependency-free」架构契约（`test/practice-set-adapter.test.js` 用 require 抛错钉死），不能在适配器内 import 运行时函数。
+  - **B3 教师端「删入口，不删角色」**：`teacherItems` 缩减为只读学情报告；`defaultRoleSection('teacher')` 改为 `'report'`（旧深链 `#/teacher` 由既有 `useRoleSectionNavigation` 回退机制自动落到 report，无需新代码）；删除不可达的「AI 辅助（建设中）」占位分支。保留清单逐项由测试钉死：`UserRole` 含 teacher、`TeacherStudentAuthorization` 表/外键/唯一约束、`teacher_graded`/`teacher_entry`/`teacher_verified_mock`、`@Roles('teacher','admin')`、班级分析角色约束。**实施前更正**：`AdminWorkspace` 的 teacher 段实际只渲染用户/授权面板，**不渲染** TeacherWorkspace（此前审计与报告记载有误）。
+- **未完成 / 取消（含理由）**：
+  - **B2-d-1 取消**：`buildReviewShadow` 已计算 `retention_7d` / `retention_14d` / `intervalBuckets`，`GET /coach/review-shadow` 已存在 —— 新建即违反 RULE-09。真实缺口是该端点**无前端消费方**。
+  - **B2-b（Gate 15 处方→任务）已完成**（Owner 决策 A：只富化不新增）：新增 shared 纯函数 `enrichTaskDraftWithPrescription`（仅当处方目标节点已在当日推荐候选中，用阶梯中第一个 READY 且题数>0 的步修正题量/用时；minutes 为 null 保留原值）；`TASK_DRAFT` 增可选 `questionCount`；`recommendation.service` 的 `taskDrafts` 经富化后进入既有 canonical writer 链路（`questionCount: draft.questionCount ?? (MOCK ? 30 : 8)`），`actionDrafts` 与任务 1:1 绑定不变。**不为处方节点新增任务、不改 score/reasonCodes/action/title**。模块拓扑：`StudyModule` 已 import `ScoreCenterModule`，反向即环，故把三个无状态只读投影（`ErrorPatternService`/`ErrorDiagnosisService`/`TrainingPrescriptionService`）注册进 `ScoreCenterModule`，避免 `forwardRef`；否决了"只接 learning-loop-trigger"方案（用户手动重新生成计划走的是 `score-center/routes.ts`，两条路径不一致）。DI 以启动应用验证：真实 PostgreSQL 集成 `ok: true`。
+  - **B2-d-2 证据已取得，结论为暂不替换**：新增只读脚本 `scripts/review-retention-shadow-report.mjs`（查询形状与 `review-shadow.service.ts` 逐字段一致，判定复用 `buildReviewShadow`，不新建投影）。隔离测试库实测：ReviewAttempt 5 条，但 `retention_7d` 与 `retention_14d` 的 `eligible` **均为 0**，`confidence=insufficient_data`。缺口不是总样本量，而是**「复习后 2–17 天再练同一题」这对观测不存在**；阻塞在真实用户持续使用数周，而非工程。顺带修正两处单位事实：`buildReviewShadow` 输出为 0–100 整数百分比（非 0..1），`maxDays=-1` 是「无上界」哨兵。
+  - **B3 清理债已清除**：`TeacherWorkspace` 降为约 100 行纯只读学情报告（删除内容作者界面含 AI 变式与试卷面板、`activeSection` prop 与分支）；App 删除 269 行 authoring handler + 3 个状态 + `teacherQuestionList` + 6 个失效导入；**`useTeacherActions.ts` 整文件删除**（核实零 importer，完整死代码）；`useRoleWorkspaceData` 不再为任何角色拉取 `/questions`（删后无消费方）。**刻意保留** `latestPaper`/`paperSession`/`paperResult`（学生按年真题卷与模拟考试共用）。
+  - **状态机输入已接线 2/3**：新增只读端点 `GET /coach/study-readiness`（仅学生，`StudentContextQueryService.getReadinessFacts`），提供 `objectiveAttemptCount`（`practiceRecord.count({ gradingMode: 'objective' })`，**不复用**未过滤的 `practice.totalCount`）与 `examDate`（canonical `User.examDate`）；无库时双 `null`，前端 `?? null` 保持未知。首页已消费，计数型 `NO_BASELINE` 与 `NEAR_EXAM` 现在可触发。**`prescriptionReadySteps` 有意不接**：唯一来源 `/coach/training-prescription` 与首页 `today-actions` 的重查询重复，且该分支与 `HAS_TASK` 仅差标签。**顺带修语义缺陷**：`PRESCRIPTION` 原排在 `ALL_DONE` 之前会顶掉诚实收工，现要求 `pendingTasks > 0`，并加测试钉死。
+  - **B1-c 作答留痕已完成（PROXY 弱证据）**：见上条记录；共享契约、服务端写入路径、前端留痕与集成 canary 文案均已同步。
+- **门禁（一手 2026-12-17，最终）**：`npm test` **3238 / 3236 pass / 0 fail / 2 skipped**（基线 3121 + 净增 117，NEW REGRESSION = 0）；`build:shared`、`build:api`、`build:web` exit 0；真实 PostgreSQL + HTTP `npm run test:integration:postgres` **ok: true / source: postgresql**；`integration-large-question-chain.mjs` **12 阶段 PASS + 1 已决定 PENDING**（F4 弱证据隔离 canary）。均复用既有 `p005-isolated` 容器（55432）；配额、B2-b、B3 清理、状态机接线、B1-c 证据层级后各复跑；B2-b 那次同时证明 `ScoreCenterModule` 新注册 provider 可被 Nest 解析，接线那次证明新路由可启动。
+- **本轮净增测试 117 条**：B1-a 14、B1-c 9、B1-b 7、B2-c 30+1、B2-a 冷启动 12、B3 10、B2-a 配额 8、B2-b 12、状态机接线 6、B1-c 证据层级 8。
+- **断言更新（RULE-02 单列，共 10 处）**：
+  1. `test/plan-adjustment.test.js:69` — 原把成绩导入的标题/端点调用/成功文案钉在 `DiagnosticSummary.tsx` 文件内；B1-b 抽取后断言跟随移动，**语义逐字未变**，并新增一条断言钉住诊断面板仍挂载该表单（加强而非弱化）。
+  2. `test/practice-set-adapter.test.js` 的 "fallback branch mirrors legacy stage/accuracy" — 该回退行为已**迁移**到 shared 的 `resolvePracticeSetFocus`；断言改为钉死"适配器不再持有阈值与阶段分支"，映射规则（含 0.55 边界）由新测试覆盖，覆盖点未减少。
+  3. `test/teacher-placeholder-sections.test.js` 的 P3-1「teacher AI 辅助 is an honest under-construction page」— B3 已删除该不可达占位段，断言改为钉死"教师端不存在任何 AI 入口（既非假功能也非占位）"并禁止接线假 AI 流程，约束更强。
+  4. `test/teacher-placeholder-sections.test.js` 的「App passes the active section」— 教师端只剩一个页面后不再传 `activeSection`；改为钉「只传 classAnalytics + retry，且不再传任何 authoring prop」。
+  5. 同文件「teacher 学情报告 section」— 改为钉「不再接受 section prop、不再分支、渲染班级学情报告」。
+  6. `test/ai-variant.test.js`「teacher UI offers generate/preview/confirm」— 改为钉「client 仍暴露 generate/confirm，但**教师 UI 不得再提供变式入口**」。
+  7. `test/p0-04-self-assessment-mastery-boundary.test.js` — 教师端不再展示试卷结果，故改为钉「不含客观题得分、不渲染 paper-result-panel」；删除对已删文件 `useTeacherActions.ts` 的断言（原断言测的是从未可达的死代码）。**约束未放松**：P0-04 语义仍由学生端断言与后端集成覆盖。
+  8. `test/learning-loop-b1-rubric-visibility.test.js` 的「端点模块只读：不得发起任何写请求」— 该条是 B1-c 首批的**批次范围**约束；Owner 决定把作答留痕定为 PROXY 弱证据后，改为钉「唯一的 POST 是显式命名的 `submitSubjectiveAttempt`，rubric 读取保持纯 GET」。
+  9. `test/large-question-service.test.js` — 夹具原本只 stub `recordObservedPerformance`；改为 stub `recordRubricMatchedAttempt` 并**记录方法名**，同时新增断言「必须走弱证据路径，不得记为 observed performance」。这是加强而非弱化：若实现回退到强路径会直接抛错。
+  10. `test/learning-evidence.test.js` 的 taxonomy 测试 — `practice.answered` 现有两个变体（strong / rubric_matched-weak），故把按 `action` 的判断改为按 `action/kind`，并显式钉住 `rubric_matched` 不影响掌握度。覆盖意图不变、精度更高。
+- **残留风险（如实）**：①`GET /questions/:id/rubric` 对任何已认证学生开放，「交卷前隐藏」是**前端门禁**（已测），直接 HTTP 仍可取得；②`RubricCriterion.matchAny` 仍随响应下发（客户端已剥离，网络层未剥）；③`fallbackReasons` 仍含 `LOW_MASTERY` 填充码（文档声明永不进 `reasons`）；④依据层在首页挂载即发起一次请求（`<details>` 折叠时内容仍在 DOM）。
+- **未提交、未 push、未部署**（RULE-9，等 Owner 指令）。

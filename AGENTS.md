@@ -57,6 +57,26 @@
 
 - 所有 Agent 开始工作前必须读取 `docs/current-sprint.md`（项目唯一常青状态入口：当前阶段、进行中任务、在途文件归属、地雷清单）。完成一个阶段后由当值 Agent 更新该文件。
 
+### 10.1 Agent 环境下的开发与能力培养（当前主入口：Orca）
+
+- 本项目的开发、技术学习、面试准备、练习和能力验收统一在当前主 Agent 环境（当前为 Orca；Codex 保留为备用）内完成。每个重要模块依次执行：导读 → 学习 → 练习 → 方案评审 → 开发 → 测试 → 独立能力验收。工程交付继续遵循 §11 的审计、Design Gate 和验证门禁。
+- 模块导读包含业务作用、涉及的技术、现有 TypeScript 实现的核心调用链、Python 目标方案、Owner 需亲自掌握的知识点和建议先完成的练习。
+- A 类（核心业务、数据库、并发）：Agent 讲解设计和约束，提供必要骨架。Owner 尝试实现关键部分，Agent 审查并补充。
+- B 类（API、RAG、Agent、测试）：Agent 可以给示例或实现，须解释调用链、异常处理和调试方法。Owner 解释关键路径并完成约定的练习。
+- C 类（重复性 CRUD、配置、文档）：Agent 可以主做，交付时提供修改摘要、影响范围和验收方法。
+- 重要模块完成工程测试后，整理面试清单，覆盖基础概念、核心原理、项目应用、常见问题、参考答案、代码实践题、易错点和无 AI 验收题。先保留 Owner 原答，再记录参考答案和反馈。
+- 独立能力验收期间暂停推进下一模块。Owner 用自己的话解释模块、阅读并说明关键代码、独立完成一个小修改、解释技术选型并回答相关面试题。遇到卡点，先针对性讲解，再用同类问题复验。
+- 每次会话开始时，按启动清单读取当前冲刺与学习记录。每次重要任务结束或中途交接时，按模块追加学习和开发记录，注明证据、贡献归属、未掌握项及下一步。工程门禁和独立能力验收分别记录。`docs/current-sprint.md` 只维护当前状态。
+- 企业求职能力以 [岗位能力矩阵](docs/career/COMPETENCY_MATRIX.md) 为准。求职或重要模块会话读取 [学习进度](docs/career/INTERVIEW_PROGRESS.md)。导读、练习、面试准备和独立验收引用对应知识点 ID，实际项目贡献记入项目学习与开发记录。求职知识进度、项目工程进度和 408 考研复习分别维护。
+- Python AI 服务边界：对 PostgreSQL 只读；Prisma 是唯一 Schema 管理者；`AI_BACKEND` 默认 `local`；M6-a 的 `AI_BRIDGE` provider 在 M6-b 之前没有消费者，不得表述为“集成完成”。
+
+### 10.2 迁移编号、贡献归属与文档计数
+
+- 两套编号不得混用：Python AI 迁移使用 `PY-M0`…`PY-M6`；工作流迁移使用 `WF-M0`…`WF-M2`。工具入口（Orca / Codex / DSH）变化不改变编号。
+- 每个模块必须分别记录：Owner 独立完成、AI 辅助完成、AI 生成但 Owner 尚未理解。未记录不得在简历、面试或进度汇报中声称掌握。
+- 文档中的 model / 迁移 / 测试文件等计数必须由命令生成或在写入当日复核，并标注核对日期；禁止手抄旧值。
+- 工具入口不改变本文件的规则效力；任何入口都必须先读本文件与启动契约。
+
 ## §11 Development Protocol Red Lines
 
 本节是硬规则摘要（不可协商）。**详细流程**见 `docs/development/development-protocol.md`；**门禁目录**见 `docs/development/verification-gates.md`；**语义契约**见 `docs/development/score-mastery-evidence-semantics.md` 与 `docs/development/observed-derived-proxy.md`。
@@ -222,18 +242,22 @@ UNVERIFIED 完全未检查
 
 > `AGENTS.md` = HOW（规则）
 > `docs/current-sprint.md` = WHERE / STATUS（状态）
+> `docs/project-learning/学习与开发记录.md` = LEARNED（学习 / 贡献 / 验收）
+> `docs/career/` = JOB（岗位能力与求职进度）
 
 ## Agent Startup Contract
 
 每个新 Agent / 新会话接管项目时，必须按顺序读取：
 
 1. `AGENTS.md`（本文件）
-2. `docs/current-sprint.md`
+2. `docs/current-sprint.md`，然后读取 `docs/project-learning/学习与开发记录.md` 的最新条目。
 3. `docs/PROJECT_CONTEXT.md` 与 `docs/ARCHITECTURE.md`（架构与技术地图）
 4. 与当前任务直接相关的 architecture / design 文档
 5. 涉及开发流程 → `docs/development/development-protocol.md`
 6. 涉及验证 → `docs/development/verification-gates.md`
 7. 涉及 Score / Mastery / Evidence → `docs/development/score-mastery-evidence-semantics.md` 与 `docs/development/observed-derived-proxy.md`
+8. 涉及求职 / 面试 → `docs/career/INTERVIEW_PROGRESS.md` 与 `docs/career/COMPETENCY_MATRIX.md`
+9. 涉及 Python AI 迁移 → `docs/migration/08_MIGRATION_PROGRESS.md`
 
 然后在首次工作报告中输出（**只报告本任务实际适用的规范与边界，不复述全部规则**）：
 

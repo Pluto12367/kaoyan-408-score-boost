@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchTodayPlan } from '../../api/endpoints/onboarding';
 import { generateScoreCenterPlan } from '../../api/endpoints/score-center';
 import { RecommendationCard } from './RecommendationCard';
@@ -8,6 +8,19 @@ import { subjectCopy } from './reason-copy';
 import type { ScoreCenterItem, ScoreCenterPlan } from './types';
 
 const MINUTE_OPTIONS = [30, 60, 120, 180] as const;
+
+// FOLLOW-UP-04: the server only accepts a canonical UUID token as the manual
+// requestKey. crypto.randomUUID() already returns one; the fallback keeps the
+// same shape (version 4 / RFC variant) when only getRandomValues() exists.
+function createManualRequestKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 // S1-I0 (INV-3): this component used to INVENT an exam date (`${year}-12-20`) and
 // send it to the planner, which then used it as `daysToExam`. The exam timeline is
@@ -21,12 +34,21 @@ export function TodaysScoreCenter() {
   const [minutes, setMinutes] = useState<30 | 60 | 120 | 180>(120);
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [explainItem, setExplainItem] = useState<ScoreCenterItem | null>(null);
+  // A ref is the synchronous guard; the `generating` state alone cannot stop a
+  // second click that lands in the same render tick before React disables it.
+  const generatingRef = useRef(false);
+  // Keeps the identifier of an operation whose outcome is not known yet, so a
+  // retry of the same duration after a network failure is idempotent. It is
+  // cleared on success (or an explicit reload), so the next deliberate
+  // generation gets a fresh identifier even when the parameters are identical.
+  const pendingRequestRef = useRef<{ minutes: 30 | 60 | 120 | 180; requestKey: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const today = await fetchTodayPlan();
+      if (!generatingRef.current) pendingRequestRef.current = null;
       setPlan(today.scoreCenter ?? null);
       if (today.scoreCenter?.availableMinutes) {
         setMinutes(today.scoreCenter.availableMinutes as 30 | 60 | 120 | 180);
@@ -43,17 +65,25 @@ export function TodaysScoreCenter() {
   }, [load]);
 
   const generate = useCallback(async (nextMinutes: 30 | 60 | 120 | 180) => {
+    if (generatingRef.current) return;
+    generatingRef.current = true;
     setGenerating(true);
     setError('');
+    const pending = pendingRequestRef.current;
+    const requestKey = pending?.minutes === nextMinutes ? pending.requestKey : createManualRequestKey();
+    pendingRequestRef.current = { minutes: nextMinutes, requestKey };
     try {
       const next = await generateScoreCenterPlan({
         availableMinutes: nextMinutes,
+        requestKey,
       });
+      pendingRequestRef.current = null;
       setPlan(next);
       setMinutes(nextMinutes);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '今日提分计划生成失败，请重试。');
     } finally {
+      generatingRef.current = false;
       setGenerating(false);
     }
   }, []);

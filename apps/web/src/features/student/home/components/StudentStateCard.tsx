@@ -20,7 +20,7 @@ function MasteryRing({ subject, index }: { subject: DashboardSubjectViewModel; i
 
 export function StudentStateCard({ model, onNavigate }: { model: DashboardViewModel; onNavigate: () => void }) {
   return <section className="dashboard-section dashboard-state-section" aria-label="知识掌握情况">
-    <div className="dashboard-section-heading"><div><span className="dashboard-kicker">Student State</span><h3>408 四科掌握情况</h3></div><button type="button" className="dashboard-text-button" onClick={onNavigate}>查看详细地图 <TrendingUp size={14} /></button></div>
+    <div className="dashboard-section-heading"><div><span className="dashboard-kicker">四科状态</span><h3>408 四科掌握情况</h3></div><button type="button" className="dashboard-text-button" onClick={onNavigate}>查看详细地图 <TrendingUp size={14} /></button></div>
     <div className="dashboard-state-summary"><strong>{model.averageMastery ?? '--'}<small>%</small></strong><span>综合掌握度<br /><em>基于当前学习记录</em></span></div>
     <div className="dashboard-subject-grid">
       {model.subjects.map((subject, index) => <motion.article className={`dashboard-subject-card dashboard-accent-${accents[index]}`} key={subject.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.06 }}>

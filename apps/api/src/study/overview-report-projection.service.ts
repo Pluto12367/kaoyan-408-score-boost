@@ -139,7 +139,7 @@ export interface OverviewProjectionInput {
   userId: string;
   asOf: Date | string;
   goalFacts?: Partial<OverviewGoalFacts> | null;
-  practiceRecords?: Array<Partial<Omit<OverviewPracticeFact, 'submittedAt'>> & Pick<OverviewPracticeFact, 'id' | 'questionId' | 'knowledgePointId' | 'correct'> & { submittedAt: Date | string }>;
+  practiceRecords?: Array<Partial<Omit<OverviewPracticeFact, 'submittedAt'>> & Pick<OverviewPracticeFact, 'id' | 'questionId' | 'knowledgePointId' | 'correct'> & { submittedAt: Date | string; gradingMode?: string | null }>;
   knowledgePoints?: Array<Partial<OverviewKnowledgePointFact> & Pick<OverviewKnowledgePointFact, 'id'>>;
   masteryRows?: MasteryInput[];
   assessments?: Array<{ id: string; sessionId?: string | null; score: number; accuracyRate?: number | null; submittedAt: Date | string }>;
@@ -154,7 +154,7 @@ export function buildOverviewReportProjection(input: OverviewProjectionInput): O
   const asOf = new Date(input.asOf);
   const asOfIso = asOf.toISOString();
   const windows = buildWindows(asOf);
-  const records = (input.practiceRecords ?? []).map((record) => ({
+  const records = (input.practiceRecords ?? []).filter((record) => isReportedObjectiveRecord(record.gradingMode)).map((record) => ({
     id: record.id,
     questionId: record.questionId,
     knowledgePointId: record.knowledgePointId,
@@ -272,7 +272,7 @@ export class OverviewReportProjectionService {
     if (!process.env.DATABASE_URL) return buildOverviewReportProjection({ userId, asOf });
     const [user, practiceRows, points, masteryRows, assessments, wrongReviews, schedules, attempts, tasks] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId }, select: { targetScore: true, currentScore: true, remainingDays: true, studyStage: true, weakestSubject: true } }),
-      this.prisma.practiceRecord.findMany({ where: { userId, submittedAt: { lte: asOf } }, select: { id: true, questionId: true, knowledgePointId: true, submittedAt: true, correct: true, timeSpentSec: true, expectedTimeSec: true, mistakeReason: true } }),
+      this.prisma.practiceRecord.findMany({ where: { userId, submittedAt: { lte: asOf } }, select: { id: true, questionId: true, knowledgePointId: true, submittedAt: true, correct: true, timeSpentSec: true, expectedTimeSec: true, mistakeReason: true, gradingMode: true } }),
       this.prisma.knowledgePoint.findMany({ select: { id: true, subject: true, chapter: true, title: true, importance: true, frequency: true, prerequisites: true } }),
       this.prisma.userKnowledgeMastery.findMany({ where: { userId }, include: { knowledgeNode: { select: { name: true, subject: true, parent: { select: { name: true, parent: { select: { name: true } } } } } } } }),
       this.prisma.assessmentHistoryItem.findMany({ where: { userId, submittedAt: { lte: asOf } }, select: { id: true, sessionId: true, score: true, accuracyRate: true, submittedAt: true } }),
@@ -294,6 +294,12 @@ export class OverviewReportProjectionService {
       actions: tasks.map((task) => ({ id: task.id, actionType: actionType(task.mode), title: task.title, knowledgeNodeId: task.knowledgeNodeId ?? undefined, knowledgePointId: task.knowledgePointId, reasonCodes: Array.isArray(task.reasonCodes) ? task.reasonCodes as string[] : [], source: 'study_task' as const, status: task.completed ? 'completed' as const : 'available' as const })),
     });
   }
+}
+
+function isReportedObjectiveRecord(mode?: string | null): boolean {
+  // Historical rows created before grading provenance existed carry null here;
+  // they remain legacy-eligible. Explicit self/AI/unknown sources never do.
+  return mode == null || mode === 'objective' || mode === 'automatic';
 }
 
 function buildWindows(asOf: Date): Record<OverviewWindowKey, OverviewWindow> {

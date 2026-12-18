@@ -28,7 +28,13 @@ export class AiTutorLogRepository {
   }): Promise<AiTutorLogRecord | null> {
     if (!this.enabled) return null;
     return toRecord(await this.prisma.aiTutorLog.create({
-      data: { ...input, reviewed: false },
+      data: {
+        userId: input.userId,
+        questionId: input.questionId,
+        prompt: input.prompt === 'confirm-ai-variant' ? 'confirm-ai-variant' : '[redacted]',
+        response: input.response.startsWith('ERROR:') ? 'ERROR: [redacted]' : '[redacted]',
+        reviewed: false,
+      },
     }));
   }
 }

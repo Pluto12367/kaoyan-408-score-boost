@@ -2,8 +2,8 @@ import { useTheme } from '../hooks/useTheme';
 import { THEME_OPTIONS } from '../theme/themePreference';
 
 /**
- * 顶栏主题切换：A 深色 / B 极简 / C 标准。
- * 只切换 CSS 变量主题，不触碰任何业务状态。
+ * 顶栏主题切换：浅色 / 深色 / 跟随系统。
+ * 只切换 CSS 变量主题与偏好，不触碰任何业务状态。
  */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();

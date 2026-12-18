@@ -113,9 +113,8 @@ test('first-screen highlights fall back to useful high-frequency points when a s
   assert.deepEqual(
     highlights.map((item) => [item.kind, item.point.id]),
     [
-      ['weak', 'DS-hot-a'],
-      ['highFrequency', 'DS-hot-b'],
-      ['quest', 'DS-hot-c'],
+      ['highFrequency', 'DS-hot-a'],
+      ['quest', 'DS-hot-b'],
     ],
   );
 });
@@ -142,7 +141,8 @@ test('weak first-screen fallback never recommends a mastered point when unmaster
     },
   });
 
-  assert.equal(highlights[0].kind, 'weak');
+  assert.equal(highlights[0].kind, 'highFrequency');
+  assert.ok(highlights.every(item => item.kind !== 'weak'));
   assert.equal(highlights[0].point.id, 'DS-unlearned-hot');
   assert.notEqual(highlights[0].statusLabel, '已掌握');
 });

@@ -220,14 +220,14 @@
 | 项 | 内容 |
 |---|---|
 | **目的** | 确认学生看到的主 WHY **不含**考频/趋势等非证据文案，且无 evidenced 理由时显示"证据不足" |
-| **命令（UI）** | 打开 `http://43.128.30.191` → 用学生账号登录 → 首页「今天的主行动」卡 → 看「为什么推荐（你的学习证据）」与「排序参考（考试统计，不是你的学习证据）」是否**分开两块** |
-| **命令（API）** | `curl -s -H "authorization: Bearer <STUDENT_TOKEN>" http://43.128.30.191/api/today/plan` |
+| **命令（UI）** | 打开 `http://YOUR_APP_HOST` → 用学生账号登录 → 首页「今天的主行动」卡 → 看「为什么推荐（你的学习证据）」与「排序参考（考试统计，不是你的学习证据）」是否**分开两块** |
+| **命令（API）** | `curl -s -H "authorization: Bearer <STUDENT_TOKEN>" http://YOUR_APP_HOST/api/today/plan` |
 | **预期输出** | UI：只有一块「为什么推荐（你的学习证据）」，其条目为 `掌握度偏低 / 正确率偏低 / 反复出错 / 到期复习` 之一；若无证据，则卡片显示 `当前证据不足：…`。API：每个 `priorityTasks[].reason` 为中文自然句或 `当前证据不足…`；**不得**出现 `LOW_MASTERY` 这类英文码、`recommendation:` 机器串、或 `近3年高频考点 / 考频上升 / 前置知识未掌握 / 临近考试 / 考频证据不足` 这些非证据文案 |
 | **PASS** | 上述两条同时成立 |
 | **FAIL** | 出现英文码/机器串/非证据文案 → **回滚**并报告（这是本次加固的核心不变量） |
 | **回滚** | §6 |
 
-> 单行自检（把 token 与域名替换）：`curl -s -H "authorization: Bearer $T" http://43.128.30.191/api/today/plan | grep -Eo '"(reason)":"[^"]*"' | grep -E 'LOW_|HIGH_|recommendation:|近3年高频考点|考频上升|临近考试|考频证据不足' && echo WHY_LEAK || echo WHY_CLEAN` → 期望 `WHY_CLEAN`。
+> 单行自检（把 token 与域名替换）：`curl -s -H "authorization: Bearer $T" http://YOUR_APP_HOST/api/today/plan | grep -Eo '"(reason)":"[^"]*"' | grep -E 'LOW_|HIGH_|recommendation:|近3年高频考点|考频上升|临近考试|考频证据不足' && echo WHY_LEAK || echo WHY_CLEAN` → 期望 `WHY_CLEAN`。
 
 ### 步骤 4.2 — Today Mission：只有一个 PRIMARY
 
@@ -280,7 +280,7 @@
 | **目的** | 考试日期可设置，且「距离考试 X 天」由 examDate 派生（不是手填 remainingDays） |
 | **命令（UI）** | 报告页 → 「我的考试日期」卡：设置一个未来日期并保存 |
 | **预期输出** | 保存后该卡显示 `已保存：距离考试 N 天`；同时「成绩锚点」卡的 `考试日期` 变为刚设置的日期 |
-| **命令（API 校验）** | `curl -s -X POST -H "authorization: Bearer $T" -H 'content-type: application/json' -d '{"examDate":"2020-01-01"}' http://43.128.30.191/api/coach/exam-date -o /dev/null -w '%{http_code}\n'` → 期望 `400`（过去日期被拒） |
+| **命令（API 校验）** | `curl -s -X POST -H "authorization: Bearer $T" -H 'content-type: application/json' -d '{"examDate":"2020-01-01"}' http://YOUR_APP_HOST/api/coach/exam-date -o /dev/null -w '%{http_code}\n'` → 期望 `400`（过去日期被拒） |
 | **PASS** | UI 保存成功且天数派生正确；过去日期返回 `400` |
 | **FAIL** | 保存报错或天数与日期不符 → 报告 |
 | **回滚** | 不需要 |
@@ -290,7 +290,7 @@
 | 项 | 内容 |
 |---|---|
 | **目的** | 确认浏览器拿到的是本次构建的前端（不是 nginx/浏览器缓存旧文件） |
-| **命令** | `curl -s http://43.128.30.191/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js' | head -1` |
+| **命令** | `curl -s http://YOUR_APP_HOST/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js' | head -1` |
 | **预期输出** | 一个 `assets/index-<hash>.js` 名称。**记录该 hash**，与部署前记录的 hash 比较 |
 | **PASS** | hash 与部署前不同（本次含 `apps/web` 改动） |
 | **FAIL** | 完全相同 → 前端未重建；检查 `gateway` 镜像是否为全 CACHED（若 `apps/web` 确实有变更则应重新构建） |
@@ -326,7 +326,7 @@
 | 项 | 内容 |
 |---|---|
 | **目的** | 确认生产回到部署前状态 |
-| **命令** | `cd ~/kaoyan-408-score-boost && git rev-parse HEAD && curl -fsS http://43.128.30.191/health` |
+| **命令** | `cd ~/kaoyan-408-score-boost && git rev-parse HEAD && curl -fsS http://YOUR_APP_HOST/health` |
 | **预期输出** | HEAD == 步骤 0.1 记录的旧 SHA；health `status:"ok"` |
 | **PASS** | 两者均符合 |
 | **FAIL** | 仍不健康 → 人工介入查 `docker compose logs --tail=200 app` |
@@ -339,13 +339,13 @@
 部署前生产实测（外部 HTTP，未经登录）：
 
 ```text
-GET http://43.128.30.191/health
+GET http://YOUR_APP_HOST/health
   → {"status":"ok","operational":{"database":"connected","aiProvider":"configured",
      "embeddingProvider":"configured","overall":"ok"},"service":"kaoyan-408-api",
      "version":"1.0.0","dataSource":"postgresql","uptimeSec":16240,
      "checks":{"database":"connected"},"timestamp":"2026-09-12T11:15:21.424Z"}
 
-GET http://43.128.30.191/            → SPA bundle: assets/index-DlQrn1Hi.js
+GET http://YOUR_APP_HOST/            → SPA bundle: assets/index-DlQrn1Hi.js
 GET /api/coach/practice-patterns     → 404   ← G1 端点尚未部署（部署后必须变 401）
 GET /api/coach/transfer-probes       → 401   ← S2 已部署
 GET /api/coach/score-evidence        → 401   ← S1 已部署
@@ -371,14 +371,14 @@ GET /api/coach/score-evidence        → 401   ← S1 已部署
 
 | 症状 | 最可能原因 | 处置 |
 |---|---|---|
-| `deploy.sh` 报 `PUBLIC_IP is invalid.` | `.env.production` 里 `PUBLIC_IP` 为空/私网地址 | 修正为 `43.128.30.191` 后重跑（脚本会重新备份） |
+| `deploy.sh` 报 `PUBLIC_IP is invalid.` | `.env.production` 里 `PUBLIC_IP` 为空/私网地址 | 修正为 `YOUR_APP_HOST` 后重跑（脚本会重新备份） |
 | `Existing PostgreSQL container is not running and healthy; refusing deployment` | postgres 挂了 | **不要绕过**；先 `docker compose ps postgres` + `logs postgres`，恢复健康后再部署 |
 | `A PostgreSQL data volume exists without a discoverable PostgreSQL container` | 卷在但容器丢失 | **不要绕过**（脚本有意拒绝）；人工确认卷归属后再决定 |
 | `Gateway health check did not succeed within 60 seconds` | app 未起来（迁移失败/配置错误） | `docker compose --env-file .env.production -f compose.production.yml logs --tail=200 app`；修因后重跑 |
 | `gateway` 容器起不来 | `Dockerfile.web` 构建失败 | 本地已 `build:web` exit 0；服务器磁盘/网络问题可能性大 |
 | health 返回 `dataSource:"memory-api"` | 容器内 `DATABASE_URL` 为空 | 说明 compose 环境未注入；检查 `--env-file .env.production` 是否被省略 |
 | 页面 404 / 空 | nginx SPA 回退失效 | `nginx.conf` 有 `try_files $uri $uri/ /index.html`（`nginx.conf:27-28`）；查 gateway 日志 |
-| 无法用 `https://43.128.30.191` | **预期行为**：nginx 只有 `listen 80`（`nginx.conf:2`），443 虽在 compose 发布但无 TLS server 块 | 用 **http**；HTTPS 需另配（`docs/deploy-to-tencent-ip.md` §9） |
+| 无法用 `https://YOUR_APP_HOST` | **预期行为**：nginx 只有 `listen 80`（`nginx.conf:2`），443 虽在 compose 发布但无 TLS server 块 | 用 **http**；HTTPS 需另配（`docs/deploy-to-tencent-ip.md` §9） |
 
 ---
 

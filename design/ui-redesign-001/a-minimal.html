@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>方向 A · 专业极简 — 408 提分系统原型</title>
+<style>
+  :root {
+    --paper: #fbfbf8;
+    --ink: #14181d;
+    --ink-2: #3c444c;
+    --muted: #6b7280;
+    --line: #e3e2da;
+    --line-strong: #c9c7bc;
+    --accent: #0e6b5c;
+    --accent-ink: #0a4f44;
+    --accent-soft: #e8f1ed;
+    --warn: #a3540b;
+    --danger: #9f2d2d;
+    --serif: "Iowan Old Style", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --mono: "Cascadia Code", "SF Mono", Consolas, monospace;
+    --max: 1160px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.65 var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ---- top bar ---- */
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-in {
+    max-width: var(--max); margin: 0 auto; padding: 0 32px;
+    height: 64px; display: flex; align-items: center; gap: 40px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; }
+  .brand b { font: 600 17px/1 var(--serif); letter-spacing: .01em; }
+  .brand span { font-size: 11px; letter-spacing: .18em; color: var(--muted); }
+  nav.main { display: flex; gap: 4px; margin-left: 8px; }
+  nav.main a {
+    text-decoration: none; padding: 8px 14px; font-size: 14px; color: var(--ink-2);
+    border-radius: 3px;
+  }
+  nav.main a:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  nav.main a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); border-radius: 0; }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .ai-link {
+    text-decoration: none; font-size: 13px; color: var(--accent-ink);
+    border: 1px solid var(--line-strong); padding: 7px 12px; border-radius: 3px;
+  }
+  .ai-link:hover { border-color: var(--accent); }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong);
+    display: grid; place-items: center; font: 600 12px/1 var(--sans); background: #fff;
+  }
+
+  /* ---- screen framework ---- */
+  main { flex: 1; width: 100%; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 56px 32px 96px; }
+
+  h1.page {
+    font: 500 clamp(30px, 3.4vw, 46px)/1.22 var(--serif);
+    letter-spacing: -.01em; margin: 0 0 10px;
+  }
+  .lede { color: var(--muted); margin: 0; max-width: 56ch; }
+  .meta-line { font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; margin: 0 0 18px; }
+  .hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 72px; margin-top: 40px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; gap: 48px; } }
+
+  /* ---- home: editorial task list ---- */
+  .section-label {
+    display: flex; align-items: baseline; justify-content: space-between;
+    font-size: 12px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); margin-bottom: 0;
+  }
+  .task-list { list-style: none; margin: 0; padding: 0; }
+  .task {
+    display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 18px;
+    padding: 26px 0; border-bottom: 1px solid var(--line); align-items: start;
+  }
+  .task .num { font: 400 13px/1 var(--mono); color: var(--muted); padding-top: 8px; }
+  .task h2 { font: 500 21px/1.35 var(--serif); margin: 0 0 4px; }
+  .task p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .task .when { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 14px; }
+  .task .go {
+    margin-top: 2px; border: 1px solid var(--ink); background: transparent; color: var(--ink);
+    padding: 9px 16px; border-radius: 2px; font-size: 13.5px; white-space: nowrap;
+  }
+  .task .go:hover { background: var(--ink); color: var(--paper); }
+  .task.primary .go { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .task.primary .go:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+  .task.done h2 { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .task.done .num { color: var(--accent); }
+  .task .tick { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line-strong); border-radius: 50%; margin-right: 10px; vertical-align: -3px; font-size: 12px; color: var(--accent); }
+
+  /* ---- aside ---- */
+  aside.rail { border-left: 1px solid var(--line); padding-left: 32px; }
+  @media (max-width: 900px) { aside.rail { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 32px; } }
+  .rail h3 { font: 600 12px/1 var(--sans); letter-spacing: .16em; color: var(--muted); text-transform: uppercase; margin: 0 0 20px; }
+  .meter { margin-bottom: 18px; }
+  .meter .row { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 7px; }
+  .meter .row b { font-weight: 600; font-family: var(--mono); font-size: 12.5px; }
+  .bar { height: 2px; background: var(--line); position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+  .bar.accent i { background: var(--accent); }
+  .rail-block { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 24px; }
+  .rail-big { font: 400 34px/1.1 var(--serif); margin: 0; }
+  .rail-big small { font: 400 13px/1 var(--sans); color: var(--muted); margin-left: 8px; }
+  .rail-link { display: inline-block; margin-top: 10px; font-size: 13.5px; color: var(--accent-ink); text-underline-offset: 3px; }
+  .dots { display: flex; gap: 4px; margin-top: 16px; flex-wrap: wrap; }
+  .dots i { width: 12px; height: 12px; border: 1px solid var(--line-strong); display: block; }
+  .dots i.on { background: var(--accent); border-color: var(--accent); }
+  .dots i.miss { background: var(--line); }
+
+  /* ---- recent mistakes ---- */
+  table.min { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.min th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; padding: 0 12px 10px 0; border-bottom: 1px solid var(--line-strong); }
+  table.min td { padding: 15px 12px 15px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.min td:last-child, table.min th:last-child { text-align: right; padding-right: 0; }
+  .tag { font-size: 11.5px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-2); white-space: nowrap; }
+  .tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .link-actions a { font-size: 13px; color: var(--ink-2); text-underline-offset: 3px; margin-left: 14px; }
+  .link-actions a:hover { color: var(--accent-ink); }
+
+  /* ---- practice ---- */
+  .session-bar {
+    max-width: var(--max); margin: 0 auto; padding: 18px 32px 0;
+    display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--muted);
+  }
+  .session-bar .sep { width: 1px; height: 14px; background: var(--line-strong); }
+  .session-bar b { color: var(--ink); font-family: var(--mono); font-weight: 500; }
+  .session-bar .timer { margin-left: auto; font-family: var(--mono); font-size: 14px; color: var(--ink); }
+  .q-wrap { max-width: 820px; margin: 0 auto; padding: 48px 32px 120px; }
+  .q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line-strong); padding-bottom: 16px; }
+  .q-head .crumbs { font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+  .q-head .idx { font: 400 13px/1 var(--mono); color: var(--muted); }
+  .stem { font: 400 19px/1.85 var(--serif); margin: 36px 0 30px; }
+  .opts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .opts li { border-bottom: 1px solid var(--line); }
+  .opts label {
+    display: grid; grid-template-columns: 34px minmax(0,1fr) auto; gap: 16px; align-items: center;
+    padding: 17px 4px; cursor: pointer;
+  }
+  .opts label:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+  .opts .letter { font: 400 13px/1 var(--mono); color: var(--muted); }
+  .opts .text { font-size: 16px; }
+  .opts .status { font-size: 12px; color: var(--muted); min-width: 44px; text-align: right; }
+  .opts input { position: absolute; opacity: 0; pointer-events: none; }
+  .opts li.sel { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+  .opts li.sel .letter { color: var(--accent-ink); }
+  .opts li.right { background: #eef5ee; box-shadow: inset 2px 0 0 #2f6b3a; }
+  .opts li.wrong { background: #f7ecec; box-shadow: inset 2px 0 0 var(--danger); }
+  .q-foot { display: flex; align-items: center; gap: 12px; margin-top: 30px; }
+  .btn {
+    border: 1px solid var(--ink); background: var(--ink); color: #fff;
+    padding: 11px 22px; border-radius: 2px; font-size: 14px;
+  }
+  .btn:hover { background: #000; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+  .btn.ghost:hover { border-color: var(--ink); }
+  .btn.accent { background: var(--accent); border-color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .q-foot .spacer { flex: 1; }
+  .feedback { margin-top: 34px; border-top: 1px solid var(--line-strong); padding-top: 24px; display: none; }
+  .feedback.show { display: block; }
+  .feedback .verdict { font: 500 20px/1.4 var(--serif); margin: 0 0 4px; }
+  .feedback .verdict.ok { color: #2f6b3a; }
+  .feedback .verdict.bad { color: var(--danger); }
+  .feedback .why { color: var(--ink-2); margin: 10px 0 0; font-size: 14.5px; }
+  .feedback .next { margin-top: 18px; display: flex; gap: 10px; }
+  .kp-row { display: flex; gap: 8px; align-items: center; margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+  .kp-row .tag { background: #fff; }
+
+  /* ---- review ---- */
+  .review-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-top: 36px; }
+  .review-head .stat { display: flex; gap: 40px; }
+  .review-head .stat div { text-align: right; }
+  .review-head .stat b { display: block; font: 400 26px/1.1 var(--serif); }
+  .review-head .stat span { font-size: 12px; color: var(--muted); }
+  .filters { display: flex; gap: 18px; margin: 30px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
+  .filters button {
+    background: none; border: 0; padding: 4px 0; font-size: 13.5px; color: var(--muted);
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+  .filters button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .filters .count { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: 5px; }
+  .group-title { font: 600 12px/1 var(--sans); letter-spacing: .14em; color: var(--muted); margin: 34px 0 0; text-transform: uppercase; }
+  .qrow {
+    display: grid; grid-template-columns: minmax(0,1fr) 120px 190px; gap: 24px;
+    padding: 24px 0; border-bottom: 1px solid var(--line); align-items: center;
+  }
+  @media (max-width: 760px) { .qrow { grid-template-columns: 1fr; gap: 12px; } }
+  .qrow h3 { font: 500 16.5px/1.55 var(--serif); margin: 0 0 6px; }
+  .qrow .sub { font-size: 12.5px; color: var(--muted); }
+  .qrow .delta { font-size: 13px; }
+  .qrow .delta b { font-family: var(--mono); color: var(--danger); font-weight: 500; }
+  .qrow .acts { text-align: right; white-space: nowrap; }
+  .qrow .acts a { font-size: 13px; margin-left: 14px; color: var(--ink-2); text-underline-offset: 3px; }
+  .qrow .acts a.primary { color: var(--accent-ink); font-weight: 600; }
+  .empty-note { font-size: 13px; color: var(--muted); padding: 20px 0; }
+
+  /* ---- prototype switcher ---- */
+  .switcher {
+    display: flex; align-items: center; gap: 4px; min-height: 38px;
+    background: #14181d; color: #f4f4ef; padding: 0 17px; font-size: 12px;
+  }
+  .switcher span.tag { color: #9aa0a6; letter-spacing: .08em; margin-right: 10px; white-space: nowrap; }
+  .switcher button {
+    border: 0; background: transparent; color: #cfd4d9; padding: 5px 12px; border-radius: 999px; font-size: 12px;
+  }
+  .switcher button[aria-selected="true"] { background: #f4f4ef; color: #14181d; font-weight: 600; }
+  .switcher a { color: #9aa0a6; text-decoration: none; padding: 5px 6px 5px 12px; border-left: 1px solid #3a4046; margin-left: 6px; font-size: 12px; }
+  @media (max-width: 640px) { .switcher { padding: 0 10px; } .switcher span.tag { display: none; } }
+  @media (max-width: 720px) {
+    .top-in { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px 16px 0; gap: 6px 16px; }
+    .brand span { display: none; }
+    nav.main { order: 3; width: 100%; margin: 0; padding: 2px 0 8px; overflow-x: auto; }
+    nav.main a { white-space: nowrap; padding: 8px 11px; }
+    .top-right { gap: 10px; }
+    .ai-link { display: none; }
+    .wrap { padding: 32px 16px 88px; }
+    .task { grid-template-columns: 28px minmax(0, 1fr); }
+    .task .go { grid-column: 2; justify-self: start; margin-top: 10px; }
+    .task .when { flex-wrap: wrap; row-gap: 2px; }
+    .review-head { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .review-head .stat { gap: 30px; }
+    .session-bar { flex-wrap: wrap; padding: 14px 16px 0; row-gap: 6px; }
+    .q-wrap { padding: 28px 16px 100px; }
+    .stem { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<nav class="switcher" role="tablist" aria-label="原型页面切换">
+  <span class="tag">原型 · 方向 A · 专业极简</span>
+  <button role="tab" aria-selected="true" data-view="home">学习首页</button>
+  <button role="tab" aria-selected="false" data-view="practice">训练室</button>
+  <button role="tab" aria-selected="false" data-view="review">错题复盘</button>
+  <a href="index.html">返回对比</a>
+</nav>
+<div class="shell">
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="index.html"><b>408</b><span>提分系统</span></a>
+      <nav class="main" aria-label="主导航">
+        <a href="#home" data-goto="home" aria-current="page">首页</a>
+        <a href="#learn" data-goto="home">学习</a>
+        <a href="#practice" data-goto="practice">训练</a>
+        <a href="#review" data-goto="review">复习</a>
+        <a href="#report" data-goto="home">分析</a>
+      </nav>
+      <div class="top-right">
+        <a class="ai-link" href="#ai">AI 助教</a>
+        <span class="avatar" aria-label="林知远">林</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ 学习首页 ============ -->
+    <section class="view active" id="view-home" aria-labelledby="h-home">
+      <div class="wrap">
+        <p class="meta-line">2026 年 12 月 17 日 · 周三 · 距离考试 3 天</p>
+        <h1 class="page" id="h-home">今天，把树的遍历走完。</h1>
+        <p class="lede">3 件事，约 70 分钟。先做最有把握涨分的一件，其余按节奏推进。</p>
+
+        <div class="layout">
+          <div>
+            <div class="section-label"><span>今日清单</span><span>3 / 3 待完成</span></div>
+            <ol class="task-list">
+              <li class="task primary">
+                <span class="num">01</span>
+                <div>
+                  <h2>树的遍历专项 · 20 题</h2>
+                  <p>先做这一件：先行、中序、后序与层序的判断，是你最近失分最集中的考点。</p>
+                  <div class="when"><span>数据结构</span><span>约 35 分钟</span><span>近 7 天正确率 71%</span></div>
+                </div>
+                <button class="go" data-goto="practice">开始训练</button>
+              </li>
+              <li class="task">
+                <span class="num">02</span>
+                <div>
+                  <h2>错题复盘 · 8 项</h2>
+                  <p>3 项已逾期。用「重做 → 变式 → 记忆卡」把错因关掉。</p>
+                  <div class="when"><span>跨科目</span><span>约 25 分钟</span></div>
+                </div>
+                <button class="go" data-goto="review">去复盘</button>
+              </li>
+              <li class="task done">
+                <span class="num">03</span>
+                <div>
+                  <h2><span class="tick" aria-hidden="true">✓</span>TCP 拥塞控制 · 记忆卡 12 张</h2>
+                  <p>已完成。明天 09:00 到期复习。</p>
+                  <div class="when"><span>计算机网络</span><span>用时 9 分钟</span></div>
+                </div>
+                <button class="go ghost" disabled>已完成</button>
+              </li>
+            </ol>
+
+            <hr class="hr" />
+
+            <div class="section-label"><span>最近错题</span><span><a class="rail-link" href="#review" data-goto="review">查看全部 47 项</a></span></div>
+            <table class="min">
+              <thead>
+                <tr><th>题目</th><th>错因</th><th>掌握度</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>树的遍历应用 · 由前序与中序还原二叉树</td>
+                  <td><span class="tag warn">概念混淆</span></td>
+                  <td>−3%</td>
+                  <td class="link-actions"><a href="#review" data-goto="review">复盘</a></td>
+                </tr>
+                <tr>
+                  <td>页表与快表 · 有效访问时间计算</td>
+                  <td><span class="tag">计算失误</span></td>
+                  <td>−2%</td>
+                  <td class="link-actions"><a href="#review" data-goto="review">复盘</a></td>
+                </tr>
+                <tr>
+                  <td>TCP 拥塞窗口 · 慢开始阈值判断</td>
+                  <td><span class="tag">审题遗漏</span></td>
+                  <td>−1%</td>
+                  <td class="link-actions"><a href="#review" data-goto="review">复盘</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <aside class="rail" aria-label="学习状态">
+            <h3>掌握度</h3>
+            <div class="meter">
+              <div class="row"><span>数据结构</span><b>68%</b></div>
+              <div class="bar accent"><i style="width:68%"></i></div>
+            </div>
+            <div class="meter">
+              <div class="row"><span>计算机组成原理</span><b>54%</b></div>
+              <div class="bar"><i style="width:54%"></i></div>
+            </div>
+            <div class="meter">
+              <div class="row"><span>操作系统</span><b>61%</b></div>
+              <div class="bar"><i style="width:61%"></i></div>
+            </div>
+            <div class="meter">
+              <div class="row"><span>计算机网络</span><b>47%</b></div>
+              <div class="bar"><i style="width:47%"></i></div>
+            </div>
+
+            <div class="rail-block">
+              <h3>到期复习</h3>
+              <p class="rail-big">8<small>项 · 其中 3 项逾期</small></p>
+              <a class="rail-link" href="#review" data-goto="review">开始复盘 →</a>
+            </div>
+
+            <div class="rail-block">
+              <h3>连续学习</h3>
+              <p class="rail-big">12<small>天</small></p>
+              <div class="dots" aria-label="最近 14 天学习记录">
+                <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+                <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="miss"></i><i></i>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 训练室 ============ -->
+    <section class="view" id="view-practice" aria-labelledby="h-practice">
+      <div class="session-bar">
+        <span>训练中 · 数据结构 / 树的遍历</span><span class="sep"></span>
+        <span>第 <b>3</b> / 20 题</span><span class="sep"></span>
+        <span>本组已答对 <b>2</b></span>
+        <span class="timer" id="timer">24:18</span>
+      </div>
+      <div class="q-wrap">
+        <h1 class="page" id="h-practice" style="font-size:18px;font-weight:600;font-family:var(--sans);margin:0 0 6px">顺序表的插入与删除</h1>
+        <div class="q-head">
+          <span class="crumbs">数据结构 · 线性表 · 难度 中</span>
+          <span class="idx">Q03</span>
+        </div>
+
+        <p class="stem">
+          在长度为 <i>n</i> 的顺序表中（存储空间充足），下列哪些操作<strong>必然</strong>导致元素移动次数与 <i>n</i> 同阶？<br />
+          I. 表头插入一个元素　II. 表尾插入一个元素　III. 表头删除一个元素　IV. 表尾删除一个元素
+        </p>
+
+        <ul class="opts" role="radiogroup" aria-label="选项">
+          <li><label><input type="radio" name="q3" value="A" /><span class="letter">A</span><span class="text">I、II</span><span class="status"></span></label></li>
+          <li><label><input type="radio" name="q3" value="B" /><span class="letter">B</span><span class="text">I、III</span><span class="status"></span></label></li>
+          <li><label><input type="radio" name="q3" value="C" /><span class="letter">C</span><span class="text">II、IV</span><span class="status"></span></label></li>
+          <li><label><input type="radio" name="q3" value="D" /><span class="letter">D</span><span class="text">仅 I</span><span class="status"></span></label></li>
+        </ul>
+
+        <div class="kp-row"><span>考点</span><span class="tag">顺序表</span><span class="tag">时间复杂度</span><span class="tag">插入与删除</span></div>
+
+        <div class="q-foot">
+          <button class="btn accent" id="submit">提交答案</button>
+          <button class="btn ghost">标记待查</button>
+          <span class="spacer"></span>
+          <button class="btn ghost">跳过本题</button>
+        </div>
+
+        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ============ 错题复盘 ============ -->
+    <section class="view" id="view-review" aria-labelledby="h-review">
+      <div class="wrap">
+        <p class="meta-line">复习 · 错题复盘</p>
+        <div class="review-head">
+          <h1 class="page" id="h-review" style="margin:0">把错因一个个关掉。</h1>
+          <div class="stat">
+            <div><b>8</b><span>待复盘</span></div>
+            <div><b>3</b><span>已逾期</span></div>
+            <div><b>25</b><span>预计分钟</span></div>
+          </div>
+        </div>
+        <p class="lede" style="margin-top:10px">按「先逾期、后概念」排序。每项先重做原题，再决定是否做变式。</p>
+
+        <div class="filters" role="group" aria-label="按错因筛选">
+          <button aria-pressed="true">全部<span class="count">8</span></button>
+          <button aria-pressed="false">概念混淆<span class="count">3</span></button>
+          <button aria-pressed="false">计算失误<span class="count">3</span></button>
+          <button aria-pressed="false">审题遗漏<span class="count">2</span></button>
+        </div>
+
+        <p class="group-title">已逾期 · 优先处理</p>
+        <div class="qrow">
+          <div>
+            <h3>由前序与中序序列还原二叉树，并写出后序序列</h3>
+            <div class="sub">数据结构 · 树的遍历 · 错过 2 次 · 上次 2026-12-14</div>
+          </div>
+          <div class="delta">掌握度 <b>−3%</b></div>
+          <div class="acts"><a href="#" class="primary">重做原题</a><a href="#">变式</a><a href="#">记忆卡</a></div>
+        </div>
+        <div class="qrow">
+          <div>
+            <h3>两级页表下，访问一个虚地址的平均访问时间</h3>
+            <div class="sub">计算机组成原理 · 存储系统 · 错过 1 次 · 上次 2026-12-12</div>
+          </div>
+          <div class="delta">掌握度 <b>−2%</b></div>
+          <div class="acts"><a href="#" class="primary">重做原题</a><a href="#">变式</a><a href="#">记忆卡</a></div>
+        </div>
+
+        <p class="group-title">概念混淆</p>
+        <div class="qrow">
+          <div>
+            <h3>快速排序最坏时间复杂度及其退化条件</h3>
+            <div class="sub">数据结构 · 排序 · 错过 3 次 · 上次 2026-12-10</div>
+          </div>
+          <div class="delta">掌握度 <b>−4%</b></div>
+          <div class="acts"><a href="#" class="primary">重做原题</a><a href="#">变式</a><a href="#">记忆卡</a></div>
+        </div>
+
+        <p class="group-title">计算失误</p>
+        <div class="qrow">
+          <div>
+            <h3>TCP 慢开始与拥塞避免的窗口变化过程</h3>
+            <div class="sub">计算机网络 · 传输层 · 错过 1 次 · 上次 2026-12-15</div>
+          </div>
+          <div class="delta">掌握度 <b>−1%</b></div>
+          <div class="acts"><a href="#" class="primary">重做原题</a><a href="#">变式</a><a href="#">记忆卡</a></div>
+        </div>
+
+        <p class="empty-note">其余 4 项将在完成以上内容后按序出现。一次只处理一屏，避免队列焦虑。</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const views = ['home', 'practice', 'review'];
+  const goto = (view) => {
+    if (!views.includes(view)) return;
+    document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === 'view-' + view));
+    document.querySelectorAll('.switcher [data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+    document.querySelectorAll('nav.main a').forEach((a) => {
+      const target = a.dataset.goto;
+      a.setAttribute('aria-current', String(target === view || (view === 'home' && target === 'home')));
+    });
+    window.scrollTo({ top: 0 });
+    location.hash = view;
+  };
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-goto], [data-view]');
+    if (!btn) return;
+    e.preventDefault();
+    goto(btn.dataset.goto || btn.dataset.view);
+  });
+  if (['practice', 'review'].includes(location.hash.slice(1))) goto(location.hash.slice(1));
+
+  // practice interaction
+  const opts = document.querySelectorAll('.opts li');
+  let selected = null;
+  opts.forEach((li) => {
+    li.addEventListener('click', () => {
+      opts.forEach((x) => x.classList.remove('sel'));
+      li.classList.add('sel');
+      selected = li.querySelector('input').value;
+    });
+  });
+  const feedback = document.getElementById('feedback');
+  document.getElementById('submit').addEventListener('click', () => {
+    if (!selected) { feedback.className = 'feedback show'; feedback.innerHTML = '<p class="why">请先选择一个答案。</p>'; return; }
+    opts.forEach((li) => {
+      const v = li.querySelector('input').value;
+      if (v === 'D') li.classList.add('right');
+      if (v === selected && v !== 'D') li.classList.add('wrong');
+      li.querySelector('.status').textContent = v === 'D' ? '正确' : (v === selected ? '你选了' : '');
+    });
+    const ok = selected === 'D';
+    feedback.className = 'feedback show';
+    feedback.innerHTML =
+      '<p class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '正确。' : '正确答案是 D。') + '用时 1 分 42 秒</p>' +
+      '<p class="why">表头插入需要后移 n 个元素，表头删除需要前移 n−1 个元素，二者都是 O(n)。表尾插入在容量足够时是 O(1)；表尾删除无需移动。因此只有 I 必然与 n 同阶。</p>' +
+      '<div class="next"><button class="btn accent">下一题</button><button class="btn ghost">看同考点变式</button></div>';
+    document.getElementById('submit').disabled = true;
+  });
+
+  // timer
+  let t = 24 * 60 + 18;
+  setInterval(() => {
+    if (t <= 0) return; t -= 1;
+    document.getElementById('timer').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }, 1000);
+</script>
+</body>
+</html>

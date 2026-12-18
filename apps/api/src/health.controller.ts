@@ -1,4 +1,5 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Public } from './auth/roles.decorator';
 import { PrismaService } from './prisma/prisma.service';
 import { buildOperationalHealth, validateStartupConfiguration } from './operations/startup-validation';
 
@@ -9,6 +10,7 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
+  @Public()
   async getHealth() {
     const checks: Record<string, string> = {};
 

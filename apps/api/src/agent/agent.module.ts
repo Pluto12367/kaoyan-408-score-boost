@@ -38,9 +38,11 @@ import { ExamQuestionRepository } from './exam-question.repository';
 import { LearningMemoryService } from './learning-memory.service';
 import { createAgentLlmFromEnv } from './agent-llm';
 import type { AgentLlm } from './study-agent.service';
+import { AiBridgeModule } from '../ai-bridge/ai-bridge.module';
+import type { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 
 @Module({
-  imports: [PrismaModule, AuthModule, QuestionsModule, ScoreCenterModule, RagModule],
+  imports: [PrismaModule, AuthModule, QuestionsModule, ScoreCenterModule, RagModule, AiBridgeModule],
   controllers: [AgentController],
   providers: [
     // Read-model chain for getStudentContext / getWrongQuestions tools
@@ -67,7 +69,8 @@ import type { AgentLlm } from './study-agent.service';
     },
     {
       provide: 'AGENT_LLM',
-      useFactory: (): AgentLlm | null => createAgentLlmFromEnv(),
+      useFactory: (bridge: AiBridgeService | null): AgentLlm | null => createAgentLlmFromEnv(bridge),
+      inject: ['AI_BRIDGE'],
     },
     {
       provide: StudyAgentService,

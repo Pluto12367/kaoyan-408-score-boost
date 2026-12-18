@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Logger,
@@ -9,6 +10,7 @@ import {
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -16,7 +18,8 @@ import type { UserProfile } from '@kaoyan408/shared';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { RoleGuard } from '../auth/role.guard';
 import { Roles } from '../auth/roles.decorator';
-import { ScoreCenterService } from './service';
+import { isPlanWriteGuardError } from '../study/plan-write-guard';
+import { isValidManualRequestKey, ScoreCenterService } from './service';
 
 const ALLOWED_MINUTES = new Set([30, 60, 120, 180]);
 
@@ -83,11 +86,17 @@ export class ScoreCenterController {
   @Roles('student', 'teacher', 'admin')
   async generate(
     @CurrentUser() user: UserProfile,
-    @Body() body: { targetExamDate?: string; availableMinutes?: number },
+    @Body() body: { targetExamDate?: string; availableMinutes?: number; requestKey?: unknown },
     @Res({ passthrough: true }) res: Response,
   ) {
     if (typeof body.availableMinutes !== 'number' || !ALLOWED_MINUTES.has(body.availableMinutes)) {
       throw new BadRequestException('INVALID_AVAILABLE_MINUTES');
+    }
+    // FOLLOW-UP-04: requestKey is optional for legacy clients, but when present
+    // it must already be one canonical UUID token. Rejecting before any service
+    // call guarantees an invalid identifier performs zero writes.
+    if (body.requestKey !== undefined && !isValidManualRequestKey(body.requestKey)) {
+      throw new BadRequestException('INVALID_REQUEST_KEY');
     }
     // S1-I0 (INV-3 / API-5): the exam timeline is resolved server-side from the
     // canonical source (`User.examDate`). A client-supplied value is IGNORED,
@@ -102,8 +111,22 @@ export class ScoreCenterController {
     try {
       return await this.scoreCenterService.generateDailyPlan(user.id, {
         availableMinutes: body.availableMinutes as 30 | 60 | 120 | 180,
+        requestKey: body.requestKey,
       });
     } catch (error) {
+      // A0.1: plan-lifecycle safety rejections are NOT generation failures. They
+      // must reach the client with their own status instead of being downgraded
+      // into a 200 "stale plan" response that would hide a conflict.
+      if (isPlanWriteGuardError(error)) {
+        this.logger.warn(`plan_write_guard_rejected: ${error.code}`);
+        if (error.status === 503) {
+          throw new ServiceUnavailableException(error.code);
+        }
+        if (error.status === 409) {
+          throw new ConflictException(error.code);
+        }
+        throw error;
+      }
       this.logger.error(
         'Score-center plan generation failed, falling back to the last valid plan',
         error instanceof Error ? error.stack : String(error),

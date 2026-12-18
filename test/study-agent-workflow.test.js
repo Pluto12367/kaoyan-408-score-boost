@@ -191,19 +191,13 @@ test('DeepSeekAgentLlm maps agent turns to OpenAI tool protocol', async () => {
   assert.equal(response.content, '分析完成');
 });
 
-test('createAgentLlmFromEnv returns null without AI_API_KEY and an adapter with key', () => {
-  const previous = process.env.AI_API_KEY;
-  delete process.env.AI_API_KEY;
-  try {
-    assert.equal(createAgentLlmFromEnv(), null);
-    process.env.AI_API_KEY = 'sk-test';
-    const adapter = createAgentLlmFromEnv();
-    assert.ok(adapter instanceof DeepSeekAgentLlm);
-    assert.ok(adapter.name.startsWith('agent-llm:'));
-  } finally {
-    if (previous === undefined) delete process.env.AI_API_KEY;
-    else process.env.AI_API_KEY = previous;
-  }
+test('createAgentLlmFromEnv returns null without a bridge and an adapter with one', () => {
+  assert.equal(createAgentLlmFromEnv(), null);
+  assert.equal(createAgentLlmFromEnv(null), null);
+  const bridge = { chatCompletions: async () => null };
+  const adapter = createAgentLlmFromEnv(bridge);
+  assert.ok(adapter instanceof DeepSeekAgentLlm);
+  assert.ok(adapter.name.startsWith('agent-llm:'));
 });
 
 test('DeepSeekClient request body carries tools only when provided (backward compatible)', async () => {

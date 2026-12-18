@@ -38,7 +38,16 @@ export type LearningActionType =
  * `recall_outcome` — a recall/redo was observed and graded.
  * `objective_performance` — graded attempts were observed.
  */
-export type EvidenceKind = 'none' | 'self_reported' | 'recall_outcome' | 'objective_performance';
+export type EvidenceKind =
+  | 'none'
+  | 'self_reported'
+  | 'recall_outcome'
+  | 'objective_performance'
+  /**
+   * LEARNING-LOOP-001 B1-c：规则按评分点关键词匹配作答文本得到的分数。
+   * 学生把术语粘进作答框即可命中 —— 属于 PROXY，**永不**参与能力推断。
+   */
+  | 'rubric_matched';
 
 export type EvidenceStrength = 'none' | 'weak' | 'strong';
 
@@ -53,6 +62,12 @@ export interface LearningActionFacts {
   /** Whether a recall/redo outcome was actually observed. */
   readonly recallObserved?: boolean;
   readonly recallCorrect?: boolean;
+  /**
+   * LEARNING-LOOP-001 B1-c：本次"作答"的分数来自 rubric 关键词匹配，而非
+   * 客观判题，也不是学生自报。为 true 时分类器给出 `rubric_matched` / weak /
+   * 不影响掌握度。
+   */
+  readonly rubricMatched?: boolean;
   readonly minutesSpent?: number | null;
   readonly selfRating?: number | null;
 }
@@ -155,6 +170,15 @@ export const LEARNING_ACTION_TAXONOMY: readonly LearningActionVerdict[] = [
     basis: '已判分的练习事实是可观测表现，构成强证据，可支撑能力推断。',
   },
   {
+    action: 'practice.answered',
+    kind: 'rubric_matched',
+    strength: 'weak',
+    isActivity: true,
+    isEvidence: true,
+    canInfluenceMastery: false,
+    basis: '规则按评分点关键词匹配作答文本，可被术语堆砌命中；属于 PROXY 弱证据，可作复习参考，不支撑能力推断。',
+  },
+  {
     action: 'task.completed',
     kind: 'self_reported',
     strength: 'weak',
@@ -211,6 +235,12 @@ export function classifyLearningAction(facts: LearningActionFacts): LearningActi
       canInfluenceMastery: false,
       basis: '复习记录了结果声明，但未观测到实际重做结果，不构成学习证据。',
     };
+  }
+
+  // LEARNING-LOOP-001 B1-c：rubric 关键词匹配必须先于"已观测表现"分支判断，
+  // 否则它会被归为 strong 并允许影响掌握度 —— 而它的分数可被术语堆砌命中。
+  if (facts.rubricMatched === true) {
+    return verdictFor(facts.action, 'rubric_matched', 'weak', false);
   }
 
   if (observedAttempts > 0) {

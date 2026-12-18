@@ -55,13 +55,15 @@ function createHarness(options = {}) {
   return new RecommendationExposureService(actions, userEvents);
 }
 
+const FIXED_NOW = new Date('2026-09-10T03:00:00.000Z');
+
 test('joins recommendation facts with exposure telemetry into a funnel', async () => {
   const service = createHarness({
     actions: [actionRow()],
     events: [eventRow('recommendation.exposed', { taskId: 'task-1', surface: 'today_mission' })],
   });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.generated, 1);
   assert.equal(result.funnel.summary.exposed, 1);
@@ -72,7 +74,7 @@ test('joins recommendation facts with exposure telemetry into a funnel', async (
 test('without exposure telemetry the funnel reports unknown rather than zero', async () => {
   const service = createHarness({ actions: [actionRow()], events: [] });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.exposureTelemetryAvailable, false);
   assert.equal(result.funnel.summary.exposed, null);
@@ -88,7 +90,7 @@ test('viewed observations are matched separately from exposure', async () => {
     ],
   });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.exposed, 1);
   assert.equal(result.funnel.summary.viewed, 1);
@@ -110,7 +112,7 @@ test('server-side started and completed facts flow through without telemetry', a
     events: [],
   });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.generated, 2);
   assert.equal(result.funnel.summary.started, 1);
@@ -127,14 +129,24 @@ test('malformed telemetry payloads are skipped instead of counted', async () => 
     ],
   });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.exposed, 1, 'only the row carrying an identity counts');
 });
 
 test('the funnel is honestly absent when the store is unavailable', async () => {
   const service = createHarness({ enabled: false });
-  assert.equal(await service.getFunnel('u1', {}), null);
+  assert.equal(await service.getFunnel('u1', {}, FIXED_NOW), null);
+});
+
+test('recommendations older than the window are filtered from the funnel', async () => {
+  const service = createHarness({
+    actions: [actionRow({ id: 'a-old', createdAt: new Date('2026-08-01T00:00:00.000Z') })],
+  });
+
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
+  assert.ok(result);
+  assert.equal(result.funnel.summary.generated, 0);
 });
 
 test('the service never claims exposure beyond what telemetry reported', async () => {
@@ -143,7 +155,7 @@ test('the service never claims exposure beyond what telemetry reported', async (
     events: [eventRow('recommendation.exposed', { taskId: 't1' })],
   });
 
-  const result = await service.getFunnel('u1', {});
+  const result = await service.getFunnel('u1', {}, FIXED_NOW);
   assert.ok(result);
   assert.equal(result.funnel.summary.exposed, 1);
   assert.equal(result.funnel.rows.find((row) => row.actionId === 'a2').stages.exposed, false);

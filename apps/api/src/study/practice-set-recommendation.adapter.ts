@@ -10,6 +10,9 @@ export const PRACTICE_SET_FOCUS_COPY: Record<RecommendationFocus, { title: strin
   '真题错题回炉训练': { title: '真题错题回炉训练', focus: '近年真题、错题重做、限时复盘' },
   '高频基础考点补强': { title: '高频基础考点补强', focus: '例题理解、概念复述、基础题组' },
   '薄弱专题突破': { title: '薄弱专题突破', focus: '相似考点辨析、变式题组、错因复盘' },
+  // LEARNING-LOOP-001 B2-a：尚无客观作答证据。文案中性 —— 说明这是建立基线，
+  // 不给出"你基础弱"的结论（RULE-06）。
+  '冷启动摸底': { title: '冷启动摸底', focus: '基础题组、概念复述、建立基线' },
 };
 
 export interface PracticeSetTopWeakPoint {
@@ -69,21 +72,20 @@ export function buildCanonicalPracticeSetIdentity(input: {
 }
 
 /**
- * practice-set 文案组装。分支优先级：引擎 QUESTION_SET.focus（优先）→
- * (stage, overallAccuracyRate) 回退分支（legacy 口径）。
+ * practice-set 文案组装。**只做展示，不做判定。**
+ *
+ * LEARNING-LOOP-001 B2-a 收敛：本适配器此前自行按正确率阈值推导 focus，而引擎
+ * 与服务端各自实现了同一规则（单位还不同）—— 同一决策三份实现、两个默认值。
+ * 现在 focus 由调用方传入，判定唯一来源是 shared 的 `resolvePracticeSetFocus`。
+ *
+ * 这也是本模块既有架构契约（"adapter must be dependency-free"，由
+ * test/practice-set-adapter.test.js 钉死）的要求：不得引入运行时依赖。
  */
 export function buildPracticeSetCopy(input: {
-  stage: string;
-  overallAccuracyRate: number;
-  questionSetFocus: RecommendationFocus | null;
+  questionSetFocus: RecommendationFocus;
   topWeakPoint: PracticeSetTopWeakPoint | null;
 }): { title: string; focus: string; reason: string } {
-  const focus: RecommendationFocus = input.questionSetFocus
-    ?? (input.stage === '冲刺'
-      ? '真题错题回炉训练'
-      : input.overallAccuracyRate < 55
-        ? '高频基础考点补强'
-        : '薄弱专题突破');
+  const focus: RecommendationFocus = input.questionSetFocus;
   const copy = PRACTICE_SET_FOCUS_COPY[focus];
   /**
    * G1 Release Hardening (A1, EVIDENCED_REASON-only): the fallback used to say

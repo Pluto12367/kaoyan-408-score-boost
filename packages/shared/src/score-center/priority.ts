@@ -87,11 +87,18 @@ export function calculatePriority(
   );
 
   const forgettingValue = forgetting;
+  // LEARNING-LOOP-001 B2-a（RULE-06 null ≠ 0）：上面的 `?? 0.5` / `?? 0.55` 只是
+  // EMA 的中性起点，不是关于这个学生的事实。由它派生的能力类理由必须被抑制 ——
+  // 否则从未练过的节点会同时满足 `0.5 < 0.55` 与 `0.55 < 0.65`，被判定为
+  // "掌握度低 + 正确率低" 并打印到学生的「为什么推荐」里。
+  // 分数与 breakdown 逐位不变：本改动只抑制理由码，不切换排序货币（RULE-14）。
+  const hasEvidence = user != null && user.attempts > 0;
   const reasonsResult = buildReasons(
     evidence,
     { mastery, recentAccuracy, wrongCount, forgetting: forgettingValue },
     context.daysToExam,
     breakdown,
+    hasEvidence,
   );
 
   return {
@@ -117,6 +124,11 @@ function buildReasons(
   user: { mastery: number; recentAccuracy: number; wrongCount: number; forgetting: number },
   daysToExam: number,
   breakdown: PriorityBreakdown,
+  /**
+   * 是否存在关于该学生的客观作答证据（有掌握度行且 attempts > 0）。
+   * false 时，`user` 里的数值只是中性先验，不得据此产生能力类理由。
+   */
+  hasEvidence: boolean,
 ): {
   reasons: PriorityReasonCode[];
   reasonDetails: PriorityReasonDetail[];
@@ -124,8 +136,8 @@ function buildReasons(
 } {
   const reasons: PriorityReasonCode[] = [];
   if (evidence.recent3Y.frequency >= 4) reasons.push('HIGH_RECENT_FREQUENCY');
-  if (user.mastery < 0.55) reasons.push('LOW_MASTERY');
-  if (user.recentAccuracy < 0.65) reasons.push('LOW_ACCURACY');
+  if (hasEvidence && user.mastery < 0.55) reasons.push('LOW_MASTERY');
+  if (hasEvidence && user.recentAccuracy < 0.65) reasons.push('LOW_ACCURACY');
   if (user.wrongCount >= 3) reasons.push('REPEATED_WRONG');
   if (user.forgetting >= 0.55) reasons.push('REVIEW_DUE');
   if (evidence.trend.direction === 'RISING') reasons.push('RISING_TREND');

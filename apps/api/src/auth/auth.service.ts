@@ -9,6 +9,7 @@ import { UserRole as PrismaUserRole } from '@prisma/client';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { UserProfile, UserRole } from '@kaoyan408/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPublicDeployEnv, resolveRuntimeSecret } from './auth-environment';
 import { hashPassword, validatePassword, verifyPassword } from './password';
 import { InvitationService } from './invitation.service';
 const accessTokenLifetimeSec = 15 * 60;
@@ -72,7 +73,7 @@ export class AuthService {
   }
 
   demoLogin(role: UserRole = 'student') {
-    if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DEMO_AUTH !== 'true') {
+    if (isPublicDeployEnv() || process.env.ALLOW_DEMO_AUTH !== 'true') {
       throw new ForbiddenException('Demo authentication is disabled');
     }
     const user = demoUsers[role] ?? demoUsers.student;
@@ -238,10 +239,11 @@ function hashToken(value: string) {
 }
 
 function jwtSecret() {
-  const secret = process.env.JWT_SECRET;
-  if (secret) return secret;
-  if (process.env.NODE_ENV === 'production') throw new Error('JWT_SECRET is required in production');
-  return 'development-only-change-this-secret';
+  return resolveRuntimeSecret({
+    envKeys: ['JWT_SECRET'],
+    devFallback: 'development-only-change-this-secret',
+    missingMessage: 'JWT_SECRET is required in non-development environments',
+  });
 }
 
 function isUserRole(value: string): value is UserRole {

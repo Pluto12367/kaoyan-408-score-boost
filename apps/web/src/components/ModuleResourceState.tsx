@@ -13,7 +13,7 @@ export function ModuleResourceMeta<T>({ resource, onRetry }: { resource: ModuleR
       {resource.state === 'loading' ? <LoaderCircle size={14} className="spin" /> : null}
       {resource.state === 'error' ? <AlertCircle size={14} /> : null}
       <span>
-        {resource.state === 'ready' ? `API 数据${syncedAt ? ` · ${syncedAt} 同步` : ''}` : null}
+        {resource.state === 'ready' ? `已更新${syncedAt ? ` · ${syncedAt}` : ''}` : null}
         {resource.state === 'mock' ? '本地演示数据' : null}
         {resource.state === 'loading' ? '正在同步' : null}
         {resource.state === 'error' ? '同步失败，保留上次数据' : null}

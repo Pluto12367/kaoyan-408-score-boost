@@ -11,6 +11,9 @@ async function loadRepository() {
   const module = { exports: {} };
   Function('require', 'module', 'exports', output)((specifier) => {
     if (specifier.includes('@prisma/client') || specifier.includes('@kaoyan408/shared')) return {};
+    // A0.1: the plan-write guard is a dependency-free module of this repository
+    // (no Nest/Prisma surface), so loading the repository must not be blocked.
+    if (specifier.includes('plan-write-guard')) return {};
     throw new Error(`Unexpected dependency: ${specifier}`);
   }, module, module.exports);
   return module.exports;

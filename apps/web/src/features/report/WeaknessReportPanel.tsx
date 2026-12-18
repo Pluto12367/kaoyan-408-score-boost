@@ -3,7 +3,7 @@ import type { WeaknessReport } from '@kaoyan408/shared';
 export function WeaknessReportPanel({ report }: { report: WeaknessReport }) {
   return (
     <article id="report" className="panel">
-      <p className="eyebrow">提分报告</p>
+      <p className="eyebrow">学习报告</p>
       <h3>{report.summary}</h3>
       <div className="weak-list">
         {report.weakPoints.map((point) => (

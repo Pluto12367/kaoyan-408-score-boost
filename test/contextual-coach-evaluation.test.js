@@ -39,7 +39,7 @@ function fullContext(type = 'question') {
 
 test('valid model output reaches the service with the model source', async () => {
   const service = new AiTutorService({ create: async () => undefined });
-  service.client = {
+  service.bridge = {
     chatCompletions: async () => ({ content: JSON.stringify(validDraft), model: 'test-model' }),
   };
   const result = await service.contextualCoach('user-1', fullContext());

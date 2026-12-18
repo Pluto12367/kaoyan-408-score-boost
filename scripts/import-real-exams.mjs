@@ -416,6 +416,13 @@ async function main() {
     let batchId = null;
 
     await prisma.$transaction(async (tx) => {
+      // Same transaction-scoped lock key as QuestionsService.mutateReviewItems:
+      // the importer process and a running API can never lose each other's
+      // question review decisions when both update RuntimeState.questionReviewItems.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'question-review-items:v1'}::text))::text`;
+      const reviewState = await tx.runtimeState.findUnique({ where: { key: 'questionReviewItems' } });
+      const reviewItems = Array.isArray(reviewState?.value) ? [...reviewState.value] : [];
+      let pendingReviewCount = 0;
       const writes = [];
       for (const question of questions) {
         const existing = await tx.question.findFirst({
@@ -545,6 +552,27 @@ async function main() {
           source: NODE_TAG_SOURCE,
         }));
         await tx.questionKnowledgeNodeTag.createMany({ data: roles });
+
+        // A new actual Question version is pending per-version review. Batch
+        // rights/reviewer text is import audit only and is never copied here as
+        // a reviewerId/reviewedAt. Existing historical items (including the old
+        // version on --replace) are preserved verbatim.
+        const reviewItemId = `review-question-${questionId}`;
+        if (!reviewItems.some((item) => item && item.id === reviewItemId)) {
+          reviewItems.push({
+            id: reviewItemId,
+            contentType: 'question',
+            relatedId: questionId,
+            title: question.stem,
+            summary: `历史真题导入，绑定 ${question.knowledgePointIds.length} 个知识点，来源：${question.source}`,
+            status: 'pending',
+            riskLevel: 'medium',
+            reviewReason: '历史真题导入需要逐题确认题干、答案、解析、题型与知识点绑定。',
+            suggestedAction: '检查标准答案、解析步骤、难度、题型及知识点绑定；确认无误后通过审核。',
+            createdAt: new Date().toISOString(),
+          });
+          pendingReviewCount += 1;
+        }
       }
 
       if (batchId) {
@@ -553,12 +581,19 @@ async function main() {
           data: { statusCounts: { created, updated, skipped } },
         });
       }
+      if (pendingReviewCount > 0) {
+        await tx.runtimeState.upsert({
+          where: { key: 'questionReviewItems' },
+          create: { key: 'questionReviewItems', value: reviewItems },
+          update: { value: reviewItems },
+        });
+      }
     });
 
     console.log(`\nImport complete. created=${created} updated=${updated} skipped=${skipped} batch=${batchId ?? 'none (all skipped)'}`);
     // V14 体验批次 A（D-F-1 批准）：真实写入后自动刷新 API 内存目录——
     // 否则学生目录（GET /questions）看不到新题，需重启容器。失败仅警告不阻断（导入已成功）。
-    if (!dryRun && created + updated > 0) {
+    if (!args.dryRun && created + updated > 0) {
       await tryRefreshDirectory();
     }
   } finally {

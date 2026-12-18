@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiBridgeModule } from '../ai-bridge/ai-bridge.module';
 import { AuthModule } from '../auth/auth.module';
 import { QuestionsController, TeacherQuestionsController } from './questions.controller';
 import { QuestionsService } from './questions.service';
@@ -31,7 +32,7 @@ import { TencentPageOcrProvider } from './import/providers/tencent-page-ocr.prov
 import { ImportCleanupService } from './import/import-cleanup.service';
 
 @Module({
-  imports: [AuthModule, PrismaModule],
+  imports: [AuthModule, PrismaModule, AiBridgeModule],
   controllers: [
     QuestionsController,
     TeacherQuestionsController,

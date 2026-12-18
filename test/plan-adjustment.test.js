@@ -70,8 +70,13 @@ test('stage 2: DiagnosticSummary offers history-score import wired to the API', 
   const dashboard = await source('apps/web/src/api/endpoints/dashboard.ts');
   assert.match(dashboard, /export async function importAssessmentHistory\(/, 'client should expose importAssessmentHistory');
 
+  // LEARNING-LOOP-001 B1-b：表单已抽成可复用组件（模考报告页同样挂载），
+  // 因此断言跟随抽取移动 —— 语义逐字未变，且额外钉住诊断面板仍然挂载它。
+  const form = await source('apps/web/src/features/diagnostic/AssessmentHistoryImportForm.tsx');
+  assert.match(form, /历史成绩导入（可选）/, 'history import form should keep its heading');
+  assert.match(form, /await importAssessmentHistory\(\{ title, score, totalScore \}\)/, 'import should call the endpoint');
+  assert.match(form, /评估历史已更新/, 'success copy should reference the assessment history');
+
   const diagnostic = await source('apps/web/src/features/diagnostic/DiagnosticSummary.tsx');
-  assert.match(diagnostic, /历史成绩导入（可选）/, 'diagnostic panel should offer history import');
-  assert.match(diagnostic, /await importAssessmentHistory\(\{ title, score, totalScore \}\)/, 'import should call the endpoint');
-  assert.match(diagnostic, /评估历史已更新/, 'success copy should reference the assessment history');
+  assert.match(diagnostic, /<AssessmentHistoryImportForm/, 'diagnostic panel should still mount the history import form');
 });

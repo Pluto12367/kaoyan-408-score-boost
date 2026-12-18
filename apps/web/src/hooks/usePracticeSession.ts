@@ -385,8 +385,13 @@ export function usePracticeSession(opts: UsePracticeSessionOptions) {
           sessionId: current.id,
           completed: true,
           totalQuestions: current.totalQuestions,
+          objectiveQuestionCount: grading.objectiveQuestionCount,
           correctCount: grading.correctCount,
+          objectiveCorrectCount: grading.correctCount,
           accuracyRate: grading.accuracyRate,
+          objectiveAccuracyRate: grading.accuracyRate,
+          objectiveAccuracyStatus: grading.accuracyRate === null ? 'insufficient_data' : 'ready',
+          objectiveAccuracyReason: grading.accuracyRate === null ? 'insufficient_data:no_objective_questions' : null,
           totalActiveMs,
           records: grading.records,
         };

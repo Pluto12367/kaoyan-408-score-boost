@@ -6,6 +6,7 @@ import {
   REVIEW_INTERVAL_DAYS,
   type ErrorDiagnosisRow,
   type PrescriptionAvailability,
+  type PrescriptionAvailabilityIds,
   type TrainingPrescription,
 } from '@kaoyan408/shared';
 import { ErrorDiagnosisService } from './error-diagnosis.service';
@@ -113,7 +114,8 @@ export class TrainingPrescriptionService {
       windowDays: diagnosis.window.days,
       finding: selected,
       masteryState,
-      available: availability,
+      available: availability.counts,
+      availableIds: availability.ids,
       // Honest capability probe: AI variants require a configured provider and
       // teacher confirmation before a student can answer them.
       variantAvailable: Boolean(process.env.AI_API_KEY),
@@ -135,9 +137,13 @@ export class TrainingPrescriptionService {
     return findings[0] ?? null;
   }
 
-  /** Real, current-bank counts for the finding's node (and subtype when known). */
-  private async countAvailable(nodeId: string, questionSubtype: string): Promise<PrescriptionAvailability> {
+  /** Real, current-bank counts + the IDs behind them for the finding's node. */
+  private async countAvailable(
+    nodeId: string,
+    questionSubtype: string,
+  ): Promise<{ counts: PrescriptionAvailability; ids: PrescriptionAvailabilityIds }> {
     const prisma = this.prisma!;
+    const emptyIds: PrescriptionAvailabilityIds = { basic: [], medium: [], hard: [], sameSubtype: [] };
     const [directTags, bridgeMaps] = await Promise.all([
       prisma.questionKnowledgeNodeTag.findMany({
         where: { knowledgeNodeId: nodeId },
@@ -161,23 +167,29 @@ export class TrainingPrescriptionService {
       ...directTags.map((row) => row.questionId),
       ...viaKnowledgePoints.map((row) => row.questionId),
     ])];
-    if (questionIds.length === 0) return { basic: 0, medium: 0, hard: 0, sameSubtype: 0 };
+    if (questionIds.length === 0) {
+      return { counts: { basic: 0, medium: 0, hard: 0, sameSubtype: 0 }, ids: emptyIds };
+    }
 
     const questions = await prisma.question.findMany({
       where: { id: { in: questionIds }, isCurrent: true },
       take: MAX_TAG_ROWS,
-      select: { difficulty: true, questionSubtype: true },
+      select: { id: true, difficulty: true, questionSubtype: true },
     });
     const matchesSubtype = (subtype: string | null) =>
       questionSubtype === 'unknown' || subtype === questionSubtype;
     const counts: PrescriptionAvailability = { basic: 0, medium: 0, hard: 0, sameSubtype: 0 };
+    const ids: { basic: string[]; medium: string[]; hard: string[]; sameSubtype: string[] } = {
+      basic: [], medium: [], hard: [], sameSubtype: [],
+    };
     for (const question of questions) {
       if (!matchesSubtype(question.questionSubtype)) continue;
       counts.sameSubtype += 1;
-      if (question.difficulty === 'BASIC') counts.basic += 1;
-      else if (question.difficulty === 'MEDIUM') counts.medium += 1;
-      else if (question.difficulty === 'HARD') counts.hard += 1;
+      ids.sameSubtype.push(question.id);
+      if (question.difficulty === 'BASIC') { counts.basic += 1; ids.basic.push(question.id); }
+      else if (question.difficulty === 'MEDIUM') { counts.medium += 1; ids.medium.push(question.id); }
+      else if (question.difficulty === 'HARD') { counts.hard += 1; ids.hard.push(question.id); }
     }
-    return counts;
+    return { counts, ids };
   }
 }

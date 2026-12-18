@@ -106,7 +106,7 @@ export function KnowledgePointDetailDrawer({
     ? '去练习'
     : actionDataPending
       ? '题库加载中'
-      : '暂无题库题';
+      : detailError ? '题库加载失败' : '暂无题库题';
   const practiceActionHint = hasRelatedQuestions
     ? ''
     : actionDataPending
@@ -121,7 +121,7 @@ export function KnowledgePointDetailDrawer({
     ? '开始闯关'
     : actionDataPending
       ? '题库加载中'
-      : '暂无闯关题';
+      : detailError ? '题库加载失败' : '暂无闯关题';
   const questUnavailableHint = actionDataPending
     ? '正在加载关联题库，加载完成后会开放闯关入口。'
     : detailError
@@ -201,7 +201,7 @@ export function KnowledgePointDetailDrawer({
 
         <ContextualCoach
           request={{ contextType: 'knowledge_node', knowledgeNodeId: point.id }}
-          title="知识节点 Contextual AI Coach"
+          title="知识节点 AI 教练"
           prompt="这个知识点为什么容易薄弱？请结合掌握度和学习证据给出复习方式。"
         />
 

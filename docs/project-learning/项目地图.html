@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="408 智能提分系统的角色功能、业务链路和源码入口地图">
+  <title>408 智能提分系统 · 项目地图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f7f8f5;
+      --surface: #fff;
+      --ink: #142823;
+      --muted: #4b5d55;
+      --rule: #d6ded8;
+      --green: #245746;
+      --green-bg: #eaf3ed;
+      --amber: #774514;
+      --amber-bg: #fbf0de;
+      --slate-bg: #eef0f3;
+      font: 16px/1.56 system-ui, "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      color: var(--ink);
+      background: var(--page);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-padding: 1.1rem; }
+    body { margin: 0; }
+    a { color: var(--green); text-underline-offset: .17em; }
+    a:hover { text-decoration-thickness: .13em; }
+    :focus-visible { outline: 3px solid #316e58; outline-offset: 4px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { font-size: clamp(2rem, 5.25vw, 3.55rem); }
+    h2 { font-size: clamp(1.45rem, 3vw, 1.9rem); }
+    h3 { font-size: 1.12rem; }
+    code { font: .86em/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .wrap { width: min(100% - 2.5rem, 75rem); margin-inline: auto; }
+    .hero { background: #193e33; color: #fff; padding: 2.35rem 0 1.6rem; }
+    .meta { font-size: .83rem; color: #cee2d7; margin-bottom: .7rem; }
+    .intro { color: #e0eee5; font-size: 1.04rem; margin: .72rem 0 1.2rem; }
+    .hero nav { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .hero nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.6rem;
+      padding: .36rem .8rem;
+      border: 1px solid #739589;
+      border-radius: .4rem;
+      color: #fff;
+      text-decoration: none;
+    }
+    .hero nav a:hover { background: #2a594b; }
+    .hero :focus-visible { outline-color: #c8ead9; }
+    main { padding: 1.8rem 0 2.8rem; }
+    main > section + section { margin-top: 2.1rem; }
+    .heading { margin-bottom: .75rem; }
+    .note { color: var(--muted); margin-top: .25rem; font-size: .92rem; }
+    .roles, .two-columns { display: grid; gap: .9rem; align-items: start; }
+    .roles { grid-template-columns: 1.18fr 1fr 1fr; }
+    .two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: .7rem; min-width: 0; }
+    .panel-head {
+      padding: .85rem .95rem;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .menu-count { color: var(--green); font-size: .84rem; }
+    .items { list-style: none; padding: 0; margin: 0; }
+    .items > li + li { border-top: 1px solid var(--rule); }
+    details > summary {
+      padding: .66rem .95rem;
+      cursor: pointer;
+      font-weight: 640;
+    }
+    details > summary:hover { background: var(--green-bg); }
+    details > summary::marker { color: var(--green); }
+    .detail { padding: 0 .95rem .72rem; color: var(--muted); font-size: .92rem; }
+    .sources { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .32rem; font-size: .83rem; }
+    .status {
+      display: inline-block;
+      margin-left: .45rem;
+      padding: .06rem .4rem;
+      border-radius: .3rem;
+      font-size: .75rem;
+      font-weight: 600;
+      vertical-align: .1em;
+    }
+    .warn { color: var(--amber); background: var(--amber-bg); }
+    .quiet { color: #3f4b5c; background: var(--slate-bg); }
+    .diagram-panel { padding: .92rem; }
+    .diagram-panel h3 { margin-bottom: .72rem; }
+    .flow {
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: .75rem;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .flow > li {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      padding: .6rem .62rem;
+      background: var(--green-bg);
+      border-radius: .42rem;
+      font-size: .88rem;
+    }
+    .flow > li + li::before {
+      content: "→" / "";
+      position: absolute;
+      left: -.73rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--green);
+      font-weight: 700;
+    }
+    .flow strong, .flow code { display: block; }
+    .flow strong:first-child { font-weight: 680; }
+    .tech .flow { gap: 1.18rem; }
+    .tech .flow > li + li::before { left: -.95rem; }
+    .companion {
+      border-top: 1px solid var(--rule);
+      margin-top: .92rem;
+      padding-top: .92rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .85rem;
+    }
+    .companion > div { background: var(--slate-bg); padding: .72rem .8rem; border-radius: .42rem; }
+    .companion p { margin-top: .28rem; color: var(--muted); font-size: .91rem; }
+    .footnotes { margin-top: 2.1rem; border-top: 1px solid var(--rule); padding-top: .8rem; }
+    @media (max-width: 56rem) {
+      .roles { grid-template-columns: 1fr 1fr; }
+      .student { grid-column: 1 / -1; }
+      .student .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .student .items > li { border-bottom: 1px solid var(--rule); border-top: 0; }
+    }
+    @media (max-width: 39rem) {
+      .wrap { width: calc(100% - 1.5rem); }
+      .hero { padding-top: 1.35rem; }
+      .roles, .two-columns, .companion, .student .items { grid-template-columns: 1fr; }
+      .student { grid-column: auto; }
+      .flow, .tech .flow { flex-direction: column; gap: 1.05rem; }
+      .flow > li + li::before, .tech .flow > li + li::before {
+        content: "↓" / "";
+        left: .55rem;
+        top: -1.05rem;
+        transform: none;
+      }
+    }
+    @media print {
+      .hero { padding: 0 0 .8rem; background: none; color: var(--ink); }
+      .hero .meta, .hero .intro { color: var(--muted); }
+      .hero nav { display: none; }
+      .wrap { width: 100%; }
+      .panel { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="meta">源码核对 · 2026-11-25 · <code>feature/python-ai-service @ 729e120d</code></p>
+      <h1>408 智能提分系统</h1>
+      <p class="intro">项目地图 · 三类角色的功能入口、业务链路和技术边界</p>
+      <nav aria-label="地图目录">
+        <a href="#roles">角色与功能</a>
+        <a href="#flows">主要业务链</a>
+        <a href="#architecture">技术架构</a>
+        <a href="#scope">核对范围</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="roles" aria-labelledby="roles-title">
+      <div class="heading">
+        <h2 id="roles-title">角色与功能</h2>
+        <p class="note">点击功能名展开说明和源码。数量来自角色导航配置。</p>
+      </div>
+      <div class="roles">
+        <article class="panel student">
+          <div class="panel-head"><h3>学生端</h3><span class="menu-count">8 个菜单</span></div>
+          <ul class="items">
+            <li><details>
+              <summary>首页</summary>
+              <div class="detail"><p>学习总览、今日动作、学习计划、提分账本及学习建议。</p><div class="sources"><a href="../../apps/web/src/features/student/StudentSections.tsx#L324">首页源码</a><a href="../../apps/api/src/study/daily-brief.controller.ts#L607">今日动作接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>题库</summary>
+              <div class="detail"><p>推荐练习、自由浏览及作答。练习会话可保存和提交。</p><div class="sources"><a href="../../apps/web/src/features/student/StudentSections.tsx#L440">题库页面</a><a href="../../apps/api/src/study/study.controller.ts#L452">练习会话</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>真题</summary>
+              <div class="detail"><p>按年份浏览，从真题工作台进入整卷作答。</p><div class="sources"><a href="../../apps/web/src/features/real-exam/RealExamWorkspace.tsx">真题工作台</a><a href="../../apps/api/src/study/study.controller.ts#L681">试卷准备接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>知识</summary>
+              <div class="detail"><p>查看知识目录、节点详情、个人掌握度和相关题目，可从节点发起练习或闯关。</p><div class="sources"><a href="../../apps/web/src/features/knowledge-catalog/KnowledgeCatalog.tsx#L75">知识页面</a><a href="../../apps/api/src/score-center/routes.ts#L29">掌握度与闯关接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>错题</summary>
+              <div class="detail"><p>看详情、记笔记、按到期列表复盘并重做。</p><div class="sources"><a href="../../apps/web/src/features/student/StudentSections.tsx#L571">错题工作区</a><a href="../../apps/api/src/study/study.controller.ts#L609">复习与错题接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>记忆卡</summary>
+              <div class="detail"><p>出卡、翻卡和自评，使用独立的卡片状态与复习日志。</p><div class="sources"><a href="../../apps/web/src/features/memory-card/MemoryCardWorkspace.tsx#L50">出卡页面</a><a href="../../apps/api/src/study/memory-card.service.ts#L489">卡片复习持久化</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>测试</summary>
+              <div class="detail"><p>阶段测评与报告。模考另有成绩历史、诊断和考后任务接口。</p><div class="sources"><a href="../../apps/web/src/features/test/TestSection.tsx#L73">测试中心</a><a href="../../apps/api/src/study/study.controller.ts#L639">模考报告接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>AI 答疑</summary>
+              <div class="detail"><p>当前题目讲解与追问。场景教练也接入错题、知识节点和测评等位置。</p><div class="sources"><a href="../../apps/web/src/api/endpoints/tutor.ts#L4">网页接口</a><a href="../../apps/api/src/study/study.controller.ts#L366">答疑控制器</a></div></div>
+            </details></li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head"><h3>教师端</h3><span class="menu-count">3 个菜单</span></div>
+          <ul class="items">
+            <li><details open>
+              <summary>题库与班级</summary>
+              <div class="detail"><p>维护题目、组卷、用 AI 生成变式题并人工确认。此页也展示授权学生的班级学情。</p><div class="sources"><a href="../../apps/web/src/features/teacher/TeacherWorkspace.tsx#L154">教师工作台</a><a href="../../apps/api/src/study/study.controller.ts#L980">班级学情接口</a></div></div>
+            </details></li>
+            <li><details open>
+              <summary>学情报告<span class="status warn">菜单回退</span></summary>
+              <div class="detail"><p>报告组件存在。点击菜单时，<code>report</code> 被转成学生的 <code>test</code>，教师角色随后回到「题库与班级」。</p><div class="sources"><a href="../../apps/web/src/features/teacher/TeacherWorkspace.tsx#L121">报告组件</a><a href="../../apps/web/src/layouts/RoleNavigation.tsx#L92">导航转换</a><a href="../../apps/web/src/features/navigation/useRoleSectionNavigation.ts#L107">角色回退</a></div></div>
+            </details></li>
+            <li><details open>
+              <summary>AI 辅助<span class="status quiet">建设中</span></summary>
+              <div class="detail"><p>此页面展示建设中说明。已经接线的教师 AI 变式题入口在「题库与班级」。</p><div class="sources"><a href="../../apps/web/src/features/teacher/TeacherWorkspace.tsx#L136">占位页面</a><a href="../../apps/web/src/features/teacher/TeacherWorkspace.tsx#L47">变式题调用</a></div></div>
+            </details></li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head"><h3>管理员端</h3><span class="menu-count">6 个菜单</span></div>
+          <ul class="items">
+            <li><details>
+              <summary>数据看板</summary>
+              <div class="detail"><p>运营指标和反馈。</p><div class="sources"><a href="../../apps/web/src/features/admin/AdminWorkspace.tsx#L52">数据看板</a><a href="../../apps/api/src/study/study.controller.ts#L775">指标接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>内容审核</summary>
+              <div class="detail"><p>查看待审内容，批准或标记复查。</p><div class="sources"><a href="../../apps/web/src/features/admin/AdminWorkspace.tsx#L195">审核页面</a><a href="../../apps/api/src/study/study.controller.ts#L938">审核队列</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>记忆卡管理</summary>
+              <div class="detail"><p>列出、新建、编辑和下架卡片。</p><div class="sources"><a href="../../apps/web/src/features/admin/MemoryCardAdminPanel.tsx">记忆卡管理</a><a href="../../apps/api/src/study/study.controller.ts#L853">管理接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>系统配置</summary>
+              <div class="detail"><p>查看及调整训练计划相关配置。</p><div class="sources"><a href="../../apps/web/src/features/admin/AdminWorkspace.tsx#L227">配置页面</a><a href="../../apps/api/src/study/study.controller.ts#L959">配置接口</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>教研管理</summary>
+              <div class="detail"><p>邀请码、账号状态、管理账号和教师学生授权。</p><div class="sources"><a href="../../apps/web/src/features/admin/AdminWorkspace.tsx#L122">教研面板</a><a href="../../apps/api/src/auth/admin-accounts.controller.ts#L11">账号管理</a></div></div>
+            </details></li>
+            <li><details>
+              <summary>题库文档导入</summary>
+              <div class="detail"><p>上传、查看导入批次、审核候选题和确认入库。</p><div class="sources"><a href="../../apps/web/src/features/admin/question-import/QuestionImportWorkspace.tsx">导入页面</a><a href="../../apps/api/src/questions/import/question-import.controller.ts#L28">导入接口</a></div></div>
+            </details></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="flows" aria-labelledby="flows-title">
+      <div class="heading"><h2 id="flows-title">主要业务链</h2></div>
+      <div class="two-columns">
+        <article class="panel diagram-panel">
+          <h3>一份题目怎么进入题库</h3>
+          <ol class="flow">
+            <li><strong>管理员上传</strong>创建导入批次</li>
+            <li><strong>解析任务</strong>产生候选题</li>
+            <li><strong>人工审核</strong>检查与确认</li>
+            <li><strong>写入题库</strong>形成可管理内容</li>
+          </ol>
+          <div class="sources"><a href="../../apps/api/src/questions/import/import-worker.service.ts#L105">解析任务</a><a href="../../apps/api/src/questions/import/question-import.controller.ts#L96">候选与确认</a></div>
+        </article>
+        <article class="panel diagram-panel">
+          <h3>一次练习如何产出学习反馈</h3>
+          <ol class="flow">
+            <li><strong>学生作答</strong>练习题或会话</li>
+            <li><strong>提交判题</strong>保存作答事实</li>
+            <li><strong>学习状态</strong>掌握度与复习</li>
+            <li><strong>读取结果</strong>建议与报告</li>
+          </ol>
+          <div class="sources"><a href="../../apps/api/src/study/study.service.ts#L3282">单题提交事务</a><a href="../../apps/api/src/study/student-state-projection.service.ts#L39">学生状态投影</a><a href="../../apps/api/src/study/recommendation.service.ts#L134">推荐输入</a></div>
+        </article>
+      </div>
+      <p class="note">教师学情接口按授权范围读取学生数据。日志、推断和实测分数在账本里各有来源。</p>
+      <div class="sources"><a href="../../apps/api/src/study/study.controller.ts#L980">班级学情</a><a href="../../apps/api/src/score-anchor/score-anchor.controller.ts#L38">分数与证据入口</a></div>
+    </section>
+
+    <section id="architecture" aria-labelledby="architecture-title">
+      <div class="heading"><h2 id="architecture-title">技术架构</h2></div>
+      <article class="panel diagram-panel tech">
+        <ol class="flow">
+          <li><strong>React + Vite</strong><code>apps/web</code>按角色渲染页面，经 HTTP 发请求。</li>
+          <li><strong>Nginx 网关</strong><code>/api/</code>生产配置将请求转给 NestJS。</li>
+          <li><strong>NestJS</strong><code>apps/api</code>处理身份、题库、学习、推荐及后台业务。</li>
+          <li><strong>Prisma + PostgreSQL</strong><code>prisma/</code>定义表结构与迁移，运行时持久化数据。</li>
+        </ol>
+        <div class="companion">
+          <div>
+            <h3>前后端共享规则</h3>
+            <p><code>packages/shared</code> 提供领域类型及可复用计算，例如学习和推荐规则。</p>
+            <div class="sources"><a href="../../packages/shared/package.json">共享包</a><a href="../../packages/shared/src/score-center/recommendation.ts#L62">推荐计算</a></div>
+          </div>
+          <div>
+            <h3>Python AI 服务<span class="status quiet">待接线</span></h3>
+            <p><code>backend-python</code> 有独立的模型代理、RAG、Coach 与 Agent 路由。NestJS 已注册 <code>AI_BRIDGE</code>，当前答疑仍由 NestJS 直接请求 DeepSeek。</p>
+            <div class="sources"><a href="../../backend-python/app/api/v1/router.py#L7">Python 路由</a><a href="../../apps/api/src/ai-bridge/ai-bridge.module.ts#L13">桥接注册</a><a href="../../apps/api/src/study/ai-tutor.service.ts#L51">当前模型调用</a></div>
+          </div>
+        </div>
+        <div class="sources"><a href="../../apps/web/src/App.tsx#L1460">前端装配</a><a href="../../deploy/tencent-ip/nginx.conf#L14">网关配置</a><a href="../../apps/api/src/app.module.ts#L17">后端模块</a><a href="../../prisma/schema.prisma">数据库 Schema</a></div>
+      </article>
+    </section>
+
+    <section id="scope" class="footnotes" aria-labelledby="scope-title">
+      <h2 id="scope-title">核对范围</h2>
+      <p class="note">基于所列分支的当前工作区源码。菜单数与教师报告的回退通过导航函数核对。部署、实际数据和线上操作状态待单独验证。</p>
+      <div class="sources"><a href="../../apps/web/src/layouts/RoleNavigation.tsx#L35">角色导航来源</a><a href="../archive/legacy-push-docs/PROJECT_MAP.md">2026-08 归档地图</a><a href="01-项目整体架构.md">原学习资料</a></div>
+    </section>
+  </main>
+</body>
+</html>

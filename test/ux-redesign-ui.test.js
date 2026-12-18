@@ -11,8 +11,12 @@ test('role navigation is state-driven instead of anchor-scroll driven', async ()
   assert.match(navigation, /onNavigate/);
   assert.doesNotMatch(navigation, /href="#/);
   assert.match(navigation, /aria-current/);
-  assert.match(navigation, /题库文档导入/);
-  assert.match(navigation, /\{ id: 'dashboard', label: '首页', icon: Home \}/);
+  assert.match(navigation, /label: '题库文档导入'/);
+  assert.match(navigation, /label: '首页'/);
+  assert.match(navigation, /label: '学习'/);
+  assert.match(navigation, /label: '训练'/);
+  assert.match(navigation, /label: '复习'/);
+  assert.match(navigation, /label: '分析'/);
 });
 
 test('App switches role workspaces by active section instead of rendering every section in one long page', async () => {
@@ -63,7 +67,7 @@ test('auth gate uses the dedicated AI learning product experience', async () => 
   const styles = await source('apps/web/src/features/auth/auth-experience.css');
 
   assert.match(app, /AuthExperience/);
-  assert.match(hero, /AI 驱动的 408 学习操作系统/);
+  assert.match(hero, /计算机考研 408 提分系统/);
   assert.match(styles, /auth-experience-layout/);
   assert.match(styles, /auth-login-card/);
 });

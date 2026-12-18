@@ -1,41 +1,32 @@
-import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
-  ExamEvidence,
   MasteryState,
-  PriorityCandidate,
   PriorityReasonCode,
-  RecommendationAction,
-  UserKnowledgeState,
 } from '@kaoyan408/shared';
 import {
   buildMasteryTrend,
-  calculatePriority,
-  composeDailyPlan,
   deriveNodeQuestStatus,
   deriveNodeMasteryStatus,
-  estimateRetention,
   QUEST_PASS_THRESHOLD,
   applyMasterySemantics,
   resolveMasterySemantics,
   updateStabilityAfterReview,
 } from '@kaoyan408/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { createManualGenerationKey } from '../study/generation-key';
+import { PlanWriteGuardError } from '../study/plan-write-guard';
 import { todayKey } from '../study/study-date';
 import { RecommendationService } from '../study/recommendation.service';
 import { toRecommendationTaskCompat } from '../study/recommendation-task.adapter';
 import {
-  archiveScoreCenterPlans,
-  createScoreCenterPlan,
   loadActiveAtomicNodeCatalog,
   loadActiveKnowledgeNodes,
-  loadEvidenceNodes,
   loadExamQuestionsForNode,
   loadExamQuestionsForNodes,
   loadKnowledgeDetail,
-  loadKnowledgeRelations,
   loadLatestFrequencyForNodes,
-  loadLatestFrequencySnapshots,
   loadMasteries,
   loadNodeQuest,
   loadNodeQuests,
@@ -60,6 +51,18 @@ const SCORE_SUBJECT_NAME_BY_CODE: Record<string, string> = {
   OS: '操作系统',
   CN: '计算机网络',
 };
+
+// FOLLOW-UP-04: the manual score-center endpoint accepts an optional opaque
+// request identifier. It is deliberately a single canonical UUID token: no
+// separators, whitespace or structural extras can leak into the generation
+// key (which uses ':' as its field separator). Missing identifiers are
+// generated server-side per HTTP call by generateDailyPlan below.
+const MANUAL_REQUEST_KEY_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isValidManualRequestKey(value: unknown): value is string {
+  return typeof value === 'string' && value.length === 36 && MANUAL_REQUEST_KEY_PATTERN.test(value);
+}
 
 /**
  * V12-M3-C — what one review observation did to one knowledge node.
@@ -127,6 +130,7 @@ export class ScoreCenterService {
     if (!this.enabled) return;
     const db: DbClient = tx ?? this.prisma;
     for (const record of records) {
+      if (record.gradingMode !== 'objective') continue;
       await this.applySingleAttempt(db, userId, record);
     }
   }
@@ -578,11 +582,39 @@ export class ScoreCenterService {
 
   async generateDailyPlan(
     userId: string,
-    input: { targetExamDate?: Date; availableMinutes: 30 | 60 | 120 | 180 },
+    input: { targetExamDate?: Date; availableMinutes: 30 | 60 | 120 | 180; requestKey?: unknown },
   ) {
+    // FOLLOW-UP-04: a manual generation is identified by
+    //   MANUAL:<authenticatedUserId>:<serverBusinessDate>:<requestKey>
+    // resolved ONCE here, before the recommendation transaction acquires its
+    // user lock. The legacy client (no requestKey) still gets a fresh identity
+    // per HTTP call instead of a permanent request-level key.
+    const requestKey = input.requestKey === undefined ? randomUUID() : input.requestKey;
+    if (!isValidManualRequestKey(requestKey)) {
+      throw new BadRequestException('INVALID_REQUEST_KEY');
+    }
+    const scheduledDate = todayKey();
+    const generationKey = createManualGenerationKey(userId, scheduledDate, requestKey);
     // Sprint 3.2：推荐计算迁移至 RecommendationService（shared 引擎唯一入口），
-    // 本方法仅保留响应 DTO 组装（toPlanDto），端点 URL 与返回结构不变。
-    const plan = await this.recommendation.generateDailyPlanFromState(userId, input);
+    // 本方法仅保留身份解析与响应 DTO 组装（toPlanDto），端点 URL 与返回结构不变。
+    const plan = await this.recommendation.generateDailyPlanFromState(userId, {
+      targetExamDate: input.targetExamDate,
+      availableMinutes: input.availableMinutes,
+      scheduledDate,
+      generationKey,
+      source: 'score-center',
+    });
+    // Reusing a requestKey with another learning-duration choice is a client
+    // conflict, not a silent overwrite. The idempotent replay path above has
+    // already returned the stored plan without writing, so rejecting here
+    // leaves the original batch untouched.
+    if (plan.availableMinutes !== input.availableMinutes) {
+      throw new PlanWriteGuardError(
+        'PLAN_WRITE_INTENT_INVALID',
+        `manual requestKey was already used with different availableMinutes (${String(plan.availableMinutes)} != ${input.availableMinutes})`,
+        409,
+      );
+    }
     return this.toPlanDto(plan);
   }
 
@@ -594,7 +626,7 @@ export class ScoreCenterService {
   async completeTask(
     taskId: string,
     userId: string,
-    input: { completedQuestionCount?: number; correctCount?: number; minutesSpent?: number },
+    _input: { completedQuestionCount?: number; correctCount?: number; minutesSpent?: number },
   ) {
     if (!this.enabled) return null;
     const plan = await this.prisma.studyPlan.findFirst({
@@ -666,12 +698,6 @@ export class ScoreCenterService {
       }),
     };
   }
-}
-
-function startOfDay(date: Date): Date {
-  const value = new Date(date);
-  value.setHours(0, 0, 0, 0);
-  return value;
 }
 
 function startOfUtcDay(date: Date): Date {

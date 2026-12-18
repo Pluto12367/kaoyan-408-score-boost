@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
@@ -12,6 +13,8 @@ const databaseUrl = process.env.TEST_DATABASE_URL
   ?? 'postgresql://postgres:postgres@127.0.0.1:55432/kaoyan408_test?schema=public';
 const integrationJwtSecret = 'integration-test-jwt-secret-with-more-than-32-characters';
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const require = createRequire(import.meta.url);
+const { hashPassword } = require('../apps/api/dist/auth/password.js');
 let activeApi;
 
 async function main() {
@@ -103,13 +106,13 @@ async function main() {
     postJson(`${apiUrl}/auth/register`, {
       inviteCode: oneUseInvite.code,
       email: `invite.race.a.${Date.now()}@example.com`,
-      password: 'ReliableTestPassword!408',
+      password: 'integration-student-pass!408',
       name: '邀请码并发测试 A',
     }),
     postJson(`${apiUrl}/auth/register`, {
       inviteCode: oneUseInvite.code,
       email: `invite.race.b.${Date.now()}@example.com`,
-      password: 'ReliableTestPassword!408',
+      password: 'integration-student-pass!408',
       name: '邀请码并发测试 B',
     }),
   ]);
@@ -121,7 +124,7 @@ async function main() {
 
   const credentials = {
     email: `integration.student.${Date.now()}@example.com`,
-    password: 'ReliableTestPassword!408',
+    password: 'integration-student-pass!408',
     name: '集成测试学生',
   };
   const registered = await postJson(`${apiUrl}/auth/register`, { ...credentials, inviteCode: primaryInvite.code });
@@ -253,6 +256,79 @@ async function main() {
   }, { Authorization: `Bearer ${teacherSession.token}` });
   teacherQuestionsById.set(subjectiveQuestion.id, subjectiveQuestion);
   assert(subjectiveQuestion.type === '综合题', 'teacher should create a comprehensive question for self assessment');
+  // P0-01/B — isolated fixture inventory for the existing paper-composition
+  // success paths (4-question mock, 10-question subject paper, 2-question
+  // teacher paper). Every fixture is explicitly created and approved through
+  // the real admin review endpoint in this isolated test database only.
+  const paperInventoryAdmin = await postJson(`${apiUrl}/auth/demo-login`, { role: 'admin' });
+  const paperInventoryAdminHeaders = { Authorization: `Bearer ${paperInventoryAdmin.token}` };
+  const paperInventoryFixtures = [];
+  for (let index = 0; index < 10; index += 1) {
+    const knowledgePointId = index < 2 ? 'co-cache' : 'integration-kp-persist';
+    const created = await postJson(`${apiUrl}/questions`, {
+      stem: `integration paper inventory fixture ${index}`,
+      options: ['A', 'B', 'C', 'D'],
+      answer: 'A',
+      analysis: `paper inventory fixture ${index}`,
+      knowledgePointIds: [knowledgePointId],
+      difficulty: '中等',
+      type: '选择题',
+      source: 'integration-fixture',
+    }, teacherHeaders);
+    const approved = await postJson(
+      `${apiUrl}/admin/review-queue/review-question-${created.id}/approve`,
+      { reviewerId: 'forged-fixture-reviewer' },
+      paperInventoryAdminHeaders,
+    );
+    assert(
+      approved.status === 'approved'
+        && approved.reviewerId === paperInventoryAdmin.user.id
+        && approved.reviewerId !== 'forged-fixture-reviewer'
+        && approved.reviewedAt,
+      'paper inventory fixture must carry the authenticated admin approval',
+    );
+    paperInventoryFixtures.push(created);
+  }
+  // P0-01/A real HTTP fixes: pending/revoked questions are not distributed;
+  // non-admin review is rejected; the authenticated admin becomes the reviewer
+  // even when the request body attempts to forge reviewerId.
+  const revocationFixture = await postJson(`${apiUrl}/questions`, {
+    stem: 'integration revocation fixture question',
+    options: ['A', 'B', 'C', 'D'],
+    answer: 'A',
+    analysis: 'revocation fixture analysis',
+    knowledgePointIds: ['os-sync'],
+    difficulty: '中等',
+    type: '选择题',
+    source: 'integration-fixture',
+  }, teacherHeaders);
+  assert(!(await getJson(`${apiUrl}/questions`, studentHeaders)).some((item) => item.id === revocationFixture.id), 'pending question must not be distributed to students');
+  await expectPostStatus(`${apiUrl}/admin/review-queue/review-question-${revocationFixture.id}/approve`, {}, 403, teacherHeaders);
+  assert(!(await getJson(`${apiUrl}/questions`, studentHeaders)).some((item) => item.id === revocationFixture.id), 'non-admin review must leave the question pending and undistributed');
+  const approvedRevocationFixture = await postJson(
+    `${apiUrl}/admin/review-queue/review-question-${revocationFixture.id}/approve`,
+    { reviewerId: 'forged-reviewer-id' },
+    paperInventoryAdminHeaders,
+  );
+  assert(
+    approvedRevocationFixture.status === 'approved'
+      && approvedRevocationFixture.reviewerId === paperInventoryAdmin.user.id
+      && approvedRevocationFixture.reviewedAt,
+    'review approval must record the authenticated admin and server review time',
+  );
+  assert((await getJson(`${apiUrl}/questions`, studentHeaders)).some((item) => item.id === revocationFixture.id), 'approved question should be distributed to students');
+  const recheckedRevocationFixture = await postJson(
+    `${apiUrl}/admin/review-queue/review-question-${revocationFixture.id}/recheck`,
+    { reviewerId: 'forged-reviewer-id' },
+    paperInventoryAdminHeaders,
+  );
+  assert(
+    recheckedRevocationFixture.status === 'needs_recheck'
+      && recheckedRevocationFixture.reviewerId === paperInventoryAdmin.user.id
+      && recheckedRevocationFixture.reviewedAt,
+    'review revocation must record the authenticated admin and server review time',
+  );
+  assert(!(await getJson(`${apiUrl}/questions`, studentHeaders)).some((item) => item.id === revocationFixture.id), 'revoked approval must stop new student distribution immediately');
   const preparedMockPaper = await postJson(`${apiUrl}/exam/papers/prepare`, {
     paperType: '模拟卷',
     questionCount: 4,
@@ -286,6 +362,17 @@ async function main() {
     questionCount: 2,
     createdBy: teacherSession.user.id,
   }, { Authorization: `Bearer ${teacherSession.token}` });
+  const publishedGeneratedPaper = await postJson(
+    `${apiUrl}/papers/${generatedPaper.id}/publish`,
+    { scope: 'all_students' },
+    { Authorization: `Bearer ${teacherSession.token}` },
+  );
+  assert(
+    publishedGeneratedPaper.status === 'published'
+      && publishedGeneratedPaper.publisherId === teacherSession.user.id
+      && publishedGeneratedPaper.scope === 'all_students',
+    'teacher must explicitly publish their own trusted paper before a student submits it',
+  );
   const studentPaperCatalog = await getJson(`${apiUrl}/papers`, studentHeaders);
   assert(studentPaperCatalog.flatMap((paper) => paper.questions).every((question) => question.answer === '' && (question.type === '综合题' || question.analysis === '')), 'student paper catalog must redact objective answers and explanations');
   const submittedPaper = await postJson(`${apiUrl}/papers/${generatedPaper.id}/submit`, {
@@ -363,7 +450,7 @@ async function main() {
   assert(persistedFeedbackRows[0].message === feedback.message && persistedFeedbackRows[0].status === 'new', 'persisted feedback should retain normalized content and status');
   const externalCredentials = {
     email: `external.feedback.${Date.now()}@example.com`,
-    password: 'ExternalFeedbackPassword!408',
+    password: 'integration-external-pass!408',
     name: '外部反馈测试学生',
   };
   const externalStudent = await postJson(`${apiUrl}/auth/register`, { ...externalCredentials, inviteCode: primaryInvite.code });
@@ -400,6 +487,14 @@ async function main() {
   await prisma.$disconnect();
   const adminSession = await postJson(`${apiUrl}/auth/demo-login`, { role: 'admin' });
   const adminHeaders = { Authorization: `Bearer ${adminSession.token}` };
+  async function approveFixture(question) {
+    const catalog = await getJson(`${apiUrl}/questions`, studentHeaders);
+    assert(!catalog.some(item => item.id === question.id), 'pending revision must not be distributed');
+    const item = await postJson(`${apiUrl}/admin/review-queue/review-question-${question.id}/approve`, { reviewerId: adminSession.user.id }, adminHeaders);
+    assert(item.status === 'approved' && item.reviewedAt && item.reviewerId === adminSession.user.id, 'fixture requires named approval');
+  }
+  await approveFixture(teacherQuestion);
+  await approveFixture(subjectiveQuestion);
   const adminUsers = await getJson(`${apiUrl}/admin/users`, adminHeaders);
   const registeredAdminUser = adminUsers.users.find((user) => user.id === registered.user.id);
   assert(adminUsers.source === 'postgresql', 'admin user management should report the real PostgreSQL source');
@@ -652,7 +747,8 @@ async function main() {
   assert(completedTask.nextDayAdjustment?.scheduledDate, 'task completion should adjust the next matching task');
   const masteryAfterTask = await getJson(`${apiUrl}/mastery-map`, studentHeaders);
   const masteryPointAfter = masteryAfterTask.subjects.flatMap((subject) => subject.points).find((point) => point.knowledgePointId === taskKnowledgePointId);
-  assert(masteryPointAfter.practiceCount > masteryPointBefore.practiceCount, 'task quality should update mastery evidence');
+  assert(JSON.stringify(masteryPointAfter) === JSON.stringify(masteryPointBefore), 'task completion must not create or alter point evidence');
+  assert(JSON.stringify(masteryAfterTask.subjects) === JSON.stringify(masteryBeforeTask.subjects), 'task completion must preserve all subject projections');
   const postponeTaskId = todayPlanBeforeTask.priorityTasks.find((task) => task.id !== taskId)?.id;
   assert(postponeTaskId, 'dashboard should expose another task for postponement testing');
   const postponedTask = await postJson(`${apiUrl}/tasks/${encodeURIComponent(postponeTaskId)}/postpone`, {}, studentHeaders);
@@ -675,7 +771,7 @@ async function main() {
   const startedObjectiveQuestion = startedSession.questions.find((question) => question.id === 'q-001');
   const startedSubjectiveQuestion = startedSession.questions.find((question) => question.id === subjectiveQuestion.id);
   assert(startedObjectiveQuestion?.answer === '' && startedObjectiveQuestion.analysis === '', 'active exams must redact objective answers and explanations');
-  assert(startedSubjectiveQuestion?.answer === '' && startedSubjectiveQuestion.analysis.includes('Scoring points'), 'active exams should expose subjective scoring points without the standard answer');
+  assert(startedSubjectiveQuestion?.answer === '' && startedSubjectiveQuestion.analysis === '', 'active exams must hide subjective solutions and scoring points');
   assert(startedSession.revision === 0, 'a new session should start at revision zero');
 
   const atomicQuestion = await postJson(`${apiUrl}/questions`, {
@@ -689,6 +785,7 @@ async function main() {
     source: 'integration atomic submission',
     expectedTimeSec: 90,
   }, teacherHeaders);
+  await approveFixture(atomicQuestion);
   const atomicSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-atomic-submission',
@@ -900,10 +997,14 @@ async function main() {
   assert(recoveredPreCommitSubmission.completed === true, 'a session must remain retryable after record construction validation fails');
 
   const profileBeforeWorkflowFailure = await waitForOverview(studentHeaders);
+  const failureQuestions = (await getJson(`${apiUrl}/assessments/stage`, studentHeaders)).questions;
+  await expectPostStatus(`${apiUrl}/sessions/practice/start`, {
+    type: 'stage_assessment', questionIds: failureQuestions.slice(0, 1).map(q => q.id),
+  }, 400, studentHeaders);
   const workflowFailureSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'stage_assessment',
     resourceId: 'integration-workflow-sync-failure',
-    questionIds: ['q-001'],
+    questionIds: failureQuestions.map(q => q.id),
   }, studentHeaders);
   const workflowFailurePrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await workflowFailurePrisma.$executeRawUnsafe(`
@@ -921,7 +1022,7 @@ async function main() {
     EXECUTE FUNCTION integration_fail_profile_update()
   `);
   const workflowFailureResult = await postJson(`${apiUrl}/sessions/practice/${workflowFailureSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 80 }],
+    answers: failureQuestions.map(q => ({ questionId: q.id, ...sessionAnswerFor(teacherQuestionsById.get(q.id) ?? q, 80) })),
   }, studentHeaders);
   assert(
     workflowFailureResult.completed === true
@@ -937,9 +1038,11 @@ async function main() {
   );
   const persistedWorkflowFailureSession = await workflowFailurePrisma.learningSession.findUnique({ where: { id: workflowFailureSession.id } });
   const workflowFailureRecordCount = await workflowFailurePrisma.practiceRecord.count({ where: { sessionId: workflowFailureSession.id } });
-  assert(persistedWorkflowFailureSession?.completed === true && workflowFailureRecordCount === 1, 'workflow synchronization failure must retain the committed session and record');
+  assert(persistedWorkflowFailureSession?.completed === true && workflowFailureRecordCount === failureQuestions.length, 'workflow synchronization failure must retain the committed session and record');
   await workflowFailurePrisma.$executeRawUnsafe('DROP TRIGGER integration_fail_profile_update_trigger ON "User"');
   await workflowFailurePrisma.$executeRawUnsafe('DROP FUNCTION integration_fail_profile_update()');
+  const pendingStage = await getJson(`${apiUrl}/assessments/stage/history`,studentHeaders);
+  assert(pendingStage.some(row => row.id === workflowFailureSession.id && row.synchronizationPending), 'failed stage must be recoverable');
   await workflowFailurePrisma.$disconnect();
 
   const originalSessionStem = startedSession.questions[0].stem;
@@ -971,23 +1074,89 @@ async function main() {
     totalActiveMs: 1250,
   }, studentHeaders);
   assert(savedSession.currentIndex === 1 && savedSession.markedQuestions.includes(subjectiveQuestion.id), 'session progress should be saved');
+  // P0-01 A-01 isolated real-version fixture: old actual version gets its own
+  // real named admin approval, then the supported PATCH replacement path makes
+  // it historical and creates a pending new version. Approve the new version
+  // too so only the old-version boundary (not pending review) is under test.
+  const a01OldVersion = await postJson(`${apiUrl}/questions`, {
+    stem: 'integration A-01 replaced versioned question',
+    options: ['A', 'B', 'C', 'D'],
+    answer: 'A',
+    analysis: 'A-01 old-version approval evidence fixture',
+    knowledgePointIds: ['integration-kp-persist'],
+    difficulty: '中等',
+    type: '选择题',
+    source: 'integration-fixture',
+    expectedTimeSec: 100,
+  }, teacherHeaders);
+  await approveFixture(a01OldVersion);
+  const a01CurrentVersion = await patchJson(`${apiUrl}/questions/${a01OldVersion.id}`, {
+    stem: 'integration A-01 replaced versioned question (current version)',
+    expectedTimeSec: 120,
+  }, teacherHeaders);
+  assert(a01CurrentVersion.id !== a01OldVersion.id, 'supported PATCH replacement must create a new actual Question.id');
+  await approveFixture(a01CurrentVersion);
   const updatedCatalogQuestion = await patchJson(`${apiUrl}/questions/q-001`, {
     stem: `${originalSessionStem}（题库已更新）`,
     answer: 'A',
     knowledgePointIds: ['net-tcp'],
     expectedTimeSec: 999,
   }, teacherHeaders);
+  await approveFixture(updatedCatalogQuestion);
   teacherQuestionsById.set(updatedCatalogQuestion.id, updatedCatalogQuestion);
+  // P0-01 A-01: the new version is now approved, but q-001 is historical and
+  // old snapshots remain readable. New code below must use the current
+  // replacement id for newly created sessions.
+  const currentQ001Id = updatedCatalogQuestion.id;
+  const staleVersionProbePrisma = new PrismaClient({ datasourceUrl: databaseUrl });
+  try {
+    const staleVersionReviews = await staleVersionProbePrisma.runtimeState.findUnique({ where: { key: 'questionReviewItems' } });
+    const storedReviews = Array.isArray(staleVersionReviews?.value) ? staleVersionReviews.value : [];
+    assert(storedReviews.some((item) => item.relatedId === a01OldVersion.id && item.status === 'approved'), 'old version approval evidence must remain stored after replacement');
+    assert(storedReviews.some((item) => item.relatedId === a01CurrentVersion.id && item.status === 'approved'), 'replacement version must have its own approval evidence');
+    const oldVersionRow = await staleVersionProbePrisma.question.findUnique({ where: { id: a01OldVersion.id }, select: { isCurrent: true } });
+    const currentVersionRow = await staleVersionProbePrisma.question.findUnique({ where: { id: a01CurrentVersion.id }, select: { isCurrent: true } });
+    assert(oldVersionRow?.isCurrent === false && currentVersionRow?.isCurrent === true, 'replacement must leave old version historical and new version current');
+    const sessionCountBeforeStaleProbe = await staleVersionProbePrisma.learningSession.count({ where: { userId: registered.user.id } });
+    await expectPostStatus(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper',
+      resourceId: 'integration-stale-version-probe',
+      questionIds: [a01OldVersion.id],
+    }, 400, studentHeaders);
+    const sessionCountAfterStaleProbe = await staleVersionProbePrisma.learningSession.count({ where: { userId: registered.user.id } });
+    assert(sessionCountAfterStaleProbe === sessionCountBeforeStaleProbe, 'old-version new-session rejection must persist zero new sessions');
+    // A current approved version can create a new independent session. Use a
+    // separate demo student so this probe cannot perturb the main student's
+    // recommendations/history assertions later in the integration flow.
+    const a01StudentSession = await postJson(`${apiUrl}/auth/demo-login`, { role: 'student' });
+    const a01StudentHeaders = { Authorization: `Bearer ${a01StudentSession.token}` };
+    const a01StudentId = a01StudentSession.user?.id;
+    assert(Boolean(a01StudentId) && a01StudentId !== registered.user.id, 'A-01 current-session probe needs an independent student identity');
+    const sessionCountBeforeCurrentProbe = await staleVersionProbePrisma.learningSession.count({ where: { userId: a01StudentId } });
+    const currentVersionSession = await postJson(`${apiUrl}/sessions/practice/start`, {
+      type: 'practice_set',
+      resourceId: 'integration-current-version-probe',
+      questionIds: [a01CurrentVersion.id],
+    }, a01StudentHeaders);
+    assert(
+      currentVersionSession.questionIds?.length === 1 && currentVersionSession.questionIds[0] === a01CurrentVersion.id,
+      'approved replacement version should start a new independent session',
+    );
+    const sessionCountAfterCurrentProbe = await staleVersionProbePrisma.learningSession.count({ where: { userId: a01StudentId } });
+    assert(sessionCountAfterCurrentProbe === sessionCountBeforeCurrentProbe + 1, 'approved current-version session must be persisted exactly once');
+  } finally {
+    await staleVersionProbePrisma.$disconnect();
+  }
 
   const partialExamSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-partial-exam',
-    questionIds: ['q-001', subjectiveQuestion.id],
+    questionIds: [currentQ001Id, subjectiveQuestion.id],
   }, studentHeaders);
   const partialSavedSession = await postJson(`${apiUrl}/sessions/practice/${partialExamSession.id}/save`, {
     revision: 1,
     answers: {
-      'q-001': { selectedAnswer: 'B', timeSpentSec: 60 },
+      [currentQ001Id]: { selectedAnswer: 'B', timeSpentSec: 60 },
       [subjectiveQuestion.id]: { selectedAnswer: '', timeSpentSec: 20 },
     },
     currentIndex: 1,
@@ -996,7 +1165,7 @@ async function main() {
   assert(partialSavedSession.answeredCount === 1 && partialSavedSession.progressRate === 50, 'blank comprehensive answers must remain unanswered');
   await postJson(`${apiUrl}/sessions/practice/${partialExamSession.id}/submit`, {
     answers: [
-      { questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 },
+      { questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 },
       { questionId: subjectiveQuestion.id, selectedAnswer: '', timeSpentSec: 20 },
     ],
     totalActiveMs: 80_000,
@@ -1042,7 +1211,7 @@ async function main() {
 
   const stageAssessment = await getJson(`${apiUrl}/assessments/stage`, studentHeaders);
   assert(stageAssessment.questions.every((question) => question.answer === '' && (question.type === '综合题' || question.analysis === '')), 'stage assessment questions must redact objective answers and explanations');
-  const stageSessionQuestions = stageAssessment.questions.slice(0, Math.min(2, stageAssessment.questions.length));
+  const stageSessionQuestions = stageAssessment.questions;
   assert(stageSessionQuestions.length > 0, 'stage assessment should contain resumable questions');
   const stageSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'stage_assessment',
@@ -1192,6 +1361,15 @@ async function main() {
     answers: practiceSessionQuestions.map((question) => ({ questionId: question.id, ...sessionAnswerFor(teacherQuestionsById.get(question.id) ?? question, 1) })),
   }, 400, studentHeaders);
 
+  const recoveryUrl = `${apiUrl}/assessments/stage/${workflowFailureSession.id}/recover`;
+  await expectPostStatus(recoveryUrl, {}, 401);
+  await expectPostStatus(recoveryUrl, {}, 404, teacherHeaders);
+  const recoveredStage = await postJson(recoveryUrl, {}, studentHeaders);
+  assert(recoveredStage.score === 100 && recoveredStage.adjustment.applied, 'first complete stage survives fault and restart');
+  const replayStage = await postJson(recoveryUrl, {}, studentHeaders);
+  assert(replayStage.id === recoveredStage.id && replayStage.score === recoveredStage.score, 'recovery must replay the same score');
+  const recoveredHistory = await getJson(`${apiUrl}/assessments/stage/history`,studentHeaders);
+  assert(recoveredHistory.some(row => row.id === workflowFailureSession.id && !row.synchronizationPending), 'successful recovery clears pending state');
   const submittedStageSession = await postJson(`${apiUrl}/sessions/practice/${stageSession.id}/submit`, {
     answers: stageSessionQuestions.map((question, index) => ({
       questionId: question.id,
@@ -1201,6 +1379,15 @@ async function main() {
   }, studentHeaders);
   assert(submittedStageSession.workflowResult?.score === 100, 'stage-assessment session should return its scored workflow result');
   assert(submittedStageSession.workflowResult.adjustment.stage === '冲刺', 'stage assessment should adjust only the authenticated student profile');
+  assert(submittedStageSession.workflowResult.adjustment.reason === 'already_applied_today', 'later stage cannot replace recovered winner');
+  const stageHistory = await getJson(`${apiUrl}/assessments/stage/history`, studentHeaders);
+  assert(stageHistory.some(row => row.id === stageSession.id && row.score === 100), 'history reconstructs persisted objective score');
+  const repeatQuestions = (await getJson(`${apiUrl}/assessments/stage`, studentHeaders)).questions;
+  const repeat = await postJson(`${apiUrl}/assessments/stage/submit`, {
+    idempotencyKey: 'repeat-day',
+    answers: repeatQuestions.map(q => ({ questionId: q.id, ...sessionAnswerFor(teacherQuestionsById.get(q.id) ?? q, 20) })),
+  }, studentHeaders);
+  assert(repeat.adjustment.reason === 'already_applied_today', 'same-day direct assessment cannot adjust again');
   await expectPostStatus(`${apiUrl}/sessions/practice/${stageSession.id}/submit`, {
     answers: stageSessionQuestions.map((question) => ({ questionId: question.id, ...sessionAnswerFor(teacherQuestionsById.get(question.id) ?? question, 1) })),
   }, 400, studentHeaders);
@@ -1253,11 +1440,22 @@ async function main() {
   const reviewCapacityPrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   try {
     const activePlan = await reviewCapacityPrisma.studyPlan.findFirst({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { where: { scheduledDate: firstReviewTargetDate.toISOString().slice(0, 10) }, orderBy: { id: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
-    const protectedTaskIds = activePlan?.tasks.slice(0, 3).map((task) => task.id) ?? [];
+    assert(activePlan, 'capacity test requires an active plan');
+    const scheduledDate = firstReviewTargetDate.toISOString().slice(0, 10);
+    // Establish a full day independently of the number of diagnosed weak points.
+    assert(activePlan.tasks.length <= 3, 'generated day must respect daily capacity');
+    for (let index = activePlan.tasks.length; index < 3; index++) {
+      await reviewCapacityPrisma.studyTask.create({
+        data: deterministicCollisionTask(randomUUID(), activePlan.id, scheduledDate),
+      });
+    }
+    const protectedTaskIds = (await reviewCapacityPrisma.studyTask.findMany({
+      where: { planId: activePlan.id, scheduledDate }, select: { id: true },
+    })).map(task => task.id);
     assert(protectedTaskIds.length === 3, 'review scheduler regression requires three target-date tasks');
     await reviewCapacityPrisma.studyTask.updateMany({
       where: { id: { in: protectedTaskIds } },
@@ -1308,7 +1506,7 @@ async function main() {
   }
   const todayProjectionCredentials = {
     email: `integration.today-plan-projection.${Date.now()}@example.com`,
-    password: 'ReliableTestPassword!408',
+    password: 'integration-student-pass!408',
     name: 'Today Plan Projection Student',
   };
   const todayProjectionRegistered = await postJson(`${apiUrl}/auth/register`, { ...todayProjectionCredentials, inviteCode: primaryInvite.code });
@@ -1316,10 +1514,10 @@ async function main() {
   const todayProjectionSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-today-plan-projection',
-    questionIds: ['q-001'],
+    questionIds: [currentQ001Id],
   }, todayProjectionHeaders);
   const todayProjectionSubmission = await postJson(`${apiUrl}/sessions/practice/${todayProjectionSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'A', timeSpentSec: 60 }],
+    answers: [{ questionId: currentQ001Id, selectedAnswer: 'A', timeSpentSec: 60 }],
   }, todayProjectionHeaders);
   assert(todayProjectionSubmission.completed === true, 'today plan projection fixture requires a completed dedicated paper session');
   const todayProjectionReviewPlan = await postJson(
@@ -1482,7 +1680,7 @@ async function main() {
   }
   const bootstrapCredentials = {
     email: `integration.bootstrap.${Date.now()}@example.com`,
-    password: 'ReliableTestPassword!408',
+    password: 'integration-student-pass!408',
     name: '未引导复盘学生',
   };
   const bootstrapRegistered = await postJson(`${apiUrl}/auth/register`, { ...bootstrapCredentials, inviteCode: primaryInvite.code });
@@ -1490,10 +1688,10 @@ async function main() {
   const bootstrapSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-no-plan-review',
-    questionIds: ['q-001'],
+    questionIds: [currentQ001Id],
   }, bootstrapHeaders);
   await postJson(`${apiUrl}/sessions/practice/${bootstrapSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 }],
+    answers: [{ questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 }],
   }, bootstrapHeaders);
   const onboardingRacePrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   const onboardingLockObserverPrisma = new PrismaClient({ datasourceUrl: databaseUrl });
@@ -1666,7 +1864,7 @@ async function main() {
 
   const completedReviewCredentials = {
     email: `integration.completed-review.${Date.now()}@example.com`,
-    password: 'ReliableTestPassword!408',
+    password: 'integration-student-pass!408',
     name: 'Completed Review Student',
   };
   const completedReviewRegistered = await postJson(`${apiUrl}/auth/register`, { ...completedReviewCredentials, inviteCode: primaryInvite.code });
@@ -1674,10 +1872,10 @@ async function main() {
   const completedReviewSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-completed-review-onboarding',
-    questionIds: ['q-001'],
+    questionIds: [currentQ001Id],
   }, completedReviewHeaders);
   await postJson(`${apiUrl}/sessions/practice/${completedReviewSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 }],
+    answers: [{ questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 }],
   }, completedReviewHeaders);
   const completedReviewPlan = await postJson(
     `${apiUrl}/exam/review-tasks/${completedReviewSession.id}`,
@@ -1795,10 +1993,10 @@ async function main() {
     const unrelatedCollisionSession = await postJson(`${apiUrl}/sessions/practice/start`, {
       type: 'paper',
       resourceId: 'integration-unrelated-review-id-collision',
-      questionIds: ['q-001'],
+      questionIds: [currentQ001Id],
     }, completedReviewHeaders);
     await postJson(`${apiUrl}/sessions/practice/${unrelatedCollisionSession.id}/submit`, {
-      answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 }],
+      answers: [{ questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 }],
     }, completedReviewHeaders);
     const unrelatedCollisionTaskId = `exam-review-${unrelatedCollisionSession.id}-day-1`;
     await completedReviewPrisma.studyTask.create({
@@ -1830,13 +2028,13 @@ async function main() {
     const foreignCollisionSession = await postJson(`${apiUrl}/sessions/practice/start`, {
       type: 'paper',
       resourceId: 'integration-foreign-review-id-collision',
-      questionIds: ['q-001'],
+      questionIds: [currentQ001Id],
     }, completedReviewHeaders);
     await postJson(`${apiUrl}/sessions/practice/${foreignCollisionSession.id}/submit`, {
-      answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 }],
+      answers: [{ questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 }],
     }, completedReviewHeaders);
     const foreignPlan = await completedReviewPrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       orderBy: { createdAt: 'desc' },
     });
     const foreignCollisionTaskId = `exam-review-${foreignCollisionSession.id}-day-1`;
@@ -1873,10 +2071,10 @@ async function main() {
   const rollbackSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'paper',
     resourceId: 'integration-review-rollback',
-    questionIds: ['q-001'],
+    questionIds: [currentQ001Id],
   }, studentHeaders);
   await postJson(`${apiUrl}/sessions/practice/${rollbackSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 60 }],
+    answers: [{ questionId: currentQ001Id, selectedAnswer: 'B', timeSpentSec: 60 }],
   }, studentHeaders);
   const rollbackPrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   let rollbackPlanId;
@@ -1886,7 +2084,7 @@ async function main() {
   try {
     try {
       const rollbackPlan = await rollbackPrisma.studyPlan.findFirstOrThrow({
-        where: { userId: registered.user.id, status: 'ACTIVE' },
+        where: { userId: registered.user.id, status: 'ACTIVE', source: null },
         include: { tasks: { select: { id: true, scheduledDate: true }, orderBy: { id: 'asc' } } },
         orderBy: { createdAt: 'desc' },
       });
@@ -1987,13 +2185,13 @@ async function main() {
   let nearestEmptyPostponeDate;
   try {
     const postponeGapPlan = await postponeGapPrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
     postponeGapTask = postponeGapPlan.tasks.find((task) =>
       task.status === 'pending'
-      && task.mode !== '鑰冨悗澶嶇洏'
+      && task.mode !== '考后复盘'
       && !task.id.startsWith('exam-review-'),
     );
     assert(postponeGapTask, 'nearest-gap postponement regression requires a pending ordinary task');
@@ -2069,7 +2267,7 @@ async function main() {
   let postponePlanId;
   try {
     const postponePlan = await postponeCapacityPrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2140,7 +2338,7 @@ async function main() {
   let externallyScheduledCompleteDate;
   try {
     const activePlan = await staleLifecyclePrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2199,7 +2397,7 @@ async function main() {
   let raceCompleteTask;
   try {
     const activePlan = await lifecycleRacePrisma.studyPlan.findFirstOrThrow({
-      where: { userId: registered.user.id, status: 'ACTIVE' },
+      where: { userId: registered.user.id, status: 'ACTIVE', source: null },
       include: { tasks: { orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }] } },
       orderBy: { createdAt: 'desc' },
     });
@@ -2311,7 +2509,7 @@ async function main() {
   const scoreCenterUser = await postJson(`${apiUrl}/auth/register`, {
     inviteCode: scoreCenterInvite.code,
     email: `score.center.${Date.now()}@example.com`,
-    password: 'ReliableTestPassword!408',
+    password: 'integration-student-pass!408',
     name: 'Score Center 集成学生',
   });
   const scoreCenterHeaders = { Authorization: `Bearer ${scoreCenterUser.token}` };
@@ -2656,8 +2854,12 @@ async function main() {
 
   const nodeRecommended = await getJson(`${apiUrl}/practice-sets/recommended`, scoreCenterHeaders);
   assert(
-    nodeRecommended.knowledgePointIds.includes(weakNodeId),
-    'recommended set should prioritize the node-mastery weak point',
+    nodeRecommended.knowledgeNodeIds.includes(weakNodeId),
+    'recommended set should prioritize the node-mastery weak node',
+  );
+  assert(
+    !nodeRecommended.knowledgePointIds.includes(weakNodeId),
+    'an unmapped knowledge node must not masquerade as a knowledge point',
   );
   assert(
     nodeRecommended.questions.some((question) => question.id === weakQuestionId),
@@ -2754,7 +2956,7 @@ async function main() {
   // F7 regression: an expired or empty seven-day plan must roll over so the
   // week strip and today's tasks are regenerated from the current period.
   const onboardingPlan = await migrationPrisma.studyPlan.findFirst({
-    where: { userId: registered.user.id, status: 'ACTIVE' },
+    where: { userId: registered.user.id, status: 'ACTIVE', source: null },
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });
@@ -2815,6 +3017,344 @@ async function main() {
     secondBackfillSnapshots.length === snapshotRows.length,
     'backfill snapshots should stay idempotent',
   );
+
+  // =========================================================================
+  // P0-02 Batch C — real PostgreSQL + HTTP acceptance (E2E-01 .. E2E-06)
+  // =========================================================================
+  const cE2ePrisma = new PrismaClient({ datasourceUrl: databaseUrl });
+  const cE2ePassword = 'C-Batch-Isolation-Password!408';
+  const cE2eSuffix = randomUUID().slice(0, 8);
+  const cE2ePublicationKey = (paperId) => `paper-publication:v1:${paperId}`;
+  const cE2eRegisterStudent = async (label) => {
+    const email = `c-e2e-${label}-${cE2eSuffix}@example.com`;
+    const registeredC = await postJson(`${apiUrl}/auth/register`, {
+      email, password: cE2ePassword, name: `C E2E ${label}`, inviteCode: primaryInvite.code,
+    });
+    const loginC = await postJson(`${apiUrl}/auth/login`, { email, password: cE2ePassword });
+    const id = registeredC?.user?.id ?? registeredC?.id;
+    assert(Boolean(id) && Boolean(loginC?.accessToken), `C E2E student ${label} must register and log in`);
+    return { id, email, headers: { Authorization: `Bearer ${loginC.accessToken}` } };
+  };
+  const cE2eCreateTeacher = async (label) => {
+    const id = `c-e2e-teacher-${label}-${cE2eSuffix}`;
+    const email = `${id}@integration.test`;
+    await cE2ePrisma.user.create({
+      data: {
+        id, email, name: `C E2E Teacher ${label}`, role: 'TEACHER',
+        passwordHash: await hashPassword(cE2ePassword), accountStatus: 'ACTIVE', trialStatus: 'ACTIVE',
+      },
+    });
+    const loginC = await postJson(`${apiUrl}/auth/login`, { email, password: cE2ePassword });
+    assert(Boolean(loginC?.accessToken), `C E2E teacher ${label} must log in`);
+    return { id, email, headers: { Authorization: `Bearer ${loginC.accessToken}` } };
+  };
+  const cE2eStudentWrites = async (userId) => ({
+    sessions: await cE2ePrisma.learningSession.count({ where: { userId } }),
+    records: await cE2ePrisma.practiceRecord.count({ where: { userId } }),
+    history: await cE2ePrisma.assessmentHistoryItem.count({ where: { userId } }),
+    mastery: await cE2ePrisma.userKnowledgeMastery.count({ where: { userId } }),
+    schedules: await cE2ePrisma.reviewSchedule.count({ where: { userId } }),
+  });
+  const cE2eGeneratePaper = async (teacher, title, questionCount = 1) => {
+    const paper = await postJson(`${apiUrl}/papers/generate`, {
+      title, paperType: '专项卷', knowledgePointIds: ['integration-kp-persist'],
+      questionCount, createdBy: 'forged-body-owner',
+    }, teacher.headers);
+    assert(paper.createdBy === teacher.id, 'generated paper must be owned by the authenticated teacher, not body createdBy');
+    assert(paper.questions.length === questionCount, 'generated paper must carry the requested questions');
+    return paper;
+  };
+  const cE2ePaperIds = (paper) => paper.questions.map((question) => question.id);
+  const cE2eState = async (paperId) => cE2ePrisma.runtimeState.findUnique({ where: { key: cE2ePublicationKey(paperId) } });
+
+  try {
+    const cStudentA = await cE2eRegisterStudent('student-a');
+    const cStudentB = await cE2eRegisterStudent('student-b');
+    const cTeacherA = await cE2eCreateTeacher('a');
+    const cTeacherB = await cE2eCreateTeacher('b');
+    const cAdminId = adminSession.user.id;
+    console.log('C-identities', `studentA=${cStudentA.id}, studentB=${cStudentB.id}, teacherA=${cTeacherA.id}, teacherB=${cTeacherB.id}, admin=${cAdminId}`);
+    const cUnauthenticatedCreate = await fetch(`${apiUrl}/papers/generate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'C unauth create', paperType: '专项卷', knowledgePointIds: ['integration-kp-persist'], questionCount: 1 }),
+    });
+    assert(cUnauthenticatedCreate.status === 401, 'unauthenticated paper creation must be rejected with 401');
+    await expectPostStatus(`${apiUrl}/papers/generate`, {
+      title: 'C student create forbidden', paperType: '专项卷', knowledgePointIds: ['integration-kp-persist'], questionCount: 1,
+    }, 403, cStudentA.headers);
+
+    // ---- E2E-01: private student paper isolation and zero writes for other user.
+    const cPrivatePaper = await postJson(`${apiUrl}/exam/papers/prepare`, {
+      paperType: '模拟卷', questionCount: 2, createdBy: cStudentB.id,
+    }, cStudentA.headers);
+    assert(cPrivatePaper.createdBy === cStudentA.id, 'student private paper owner must be the authenticated student');
+    const cPrivateQids = cE2ePaperIds(cPrivatePaper);
+    const cPrivateSession = await postJson(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cPrivatePaper.id, questionIds: cPrivateQids,
+    }, cStudentA.headers);
+    assert(cPrivateSession.questionIds.join(',') === cPrivateQids.join(','), 'owner can start a private paper session');
+    const cWritesBeforeIsolation = await cE2eStudentWrites(cStudentB.id);
+    assert(!(await getJson(`${apiUrl}/papers`, cStudentB.headers)).some((paper) => paper.id === cPrivatePaper.id), 'other student list must hide private paper');
+    assert(!(await getJson(`${apiUrl}/papers`, adminHeaders)).some((paper) => paper.id === cPrivatePaper.id), 'admin must not automatically list another student\'s private paper');
+    await expectPostStatus(`${apiUrl}/papers/${cPrivatePaper.id}/submit`, {
+      answers: [{ questionId: cPrivateQids[0], selectedAnswer: 'A', timeSpentSec: 10 }],
+    }, 404, cStudentB.headers);
+    await expectPostStatus(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cPrivatePaper.id, questionIds: cPrivateQids,
+    }, 404, cStudentB.headers);
+    await expectGetStatus(`${apiUrl}/sessions/practice/${cPrivateSession.id}`, cStudentB.headers, 404);
+    await expectPostStatus(`${apiUrl}/sessions/practice/${cPrivateSession.id}/save`, {
+      revision: 1, answers: { [cPrivateQids[0]]: { selectedAnswer: 'A', timeSpentSec: 1 } },
+    }, 404, cStudentB.headers);
+    await expectGetStatus(`${apiUrl}/sessions/practice/${cPrivateSession.id}`, adminHeaders, 404);
+    const cWritesAfterIsolation = await cE2eStudentWrites(cStudentB.id);
+    assert(JSON.stringify(cWritesAfterIsolation) === JSON.stringify(cWritesBeforeIsolation), 'cross-student private-paper rejection must write zero business records');
+    console.log('C-E2E-01', 'private student paper hidden from other student/admin; list/start/session/submit denied 404; zero B writes');
+
+    // ---- E2E-02: explicit publish + legal sharing, revoke + active session block + terminal state.
+    const cSharedPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E shared paper', 2);
+    const cSharedQids = cE2ePaperIds(cSharedPaper);
+    assert(!(await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cSharedPaper.id), 'teacher draft is hidden from students');
+    await expectPostStatus(`${apiUrl}/papers/${cSharedPaper.id}/publish`, { scope: 'all_students' }, 403, cStudentA.headers);
+    await expectPostStatus(`${apiUrl}/papers/${cSharedPaper.id}/submit`, {
+      answers: [{ questionId: cSharedQids[0], selectedAnswer: 'A', timeSpentSec: 10 }],
+    }, 404, cStudentA.headers);
+    const cPublishedShared = await postJson(`${apiUrl}/papers/${cSharedPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    assert(cPublishedShared.status === 'published' && cPublishedShared.publisherId === cTeacherA.id && cPublishedShared.scope === 'all_students', 'creator teacher explicit publish records trusted evidence');
+    assert((await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cSharedPaper.id), 'published shared paper visible to student A');
+    assert((await getJson(`${apiUrl}/papers`, cStudentB.headers)).some((paper) => paper.id === cSharedPaper.id), 'published shared paper visible to student B');
+    const cSharedSessionA = await postJson(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cSharedPaper.id, questionIds: cSharedQids,
+    }, cStudentA.headers);
+    const cSharedSessionB = await postJson(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cSharedPaper.id, questionIds: cSharedQids,
+    }, cStudentB.headers);
+    const cSavedShared = await postJson(`${apiUrl}/sessions/practice/${cSharedSessionA.id}/save`, {
+      revision: 1, answers: { [cSharedQids[0]]: { selectedAnswer: 'A', timeSpentSec: 12 } },
+    }, cStudentA.headers);
+    assert(cSavedShared.revision === 1, 'active shared paper session can save before revocation');
+    const cWritesBeforeRevoke = await cE2eStudentWrites(cStudentA.id);
+    const cRevokedShared = await postJson(`${apiUrl}/papers/${cSharedPaper.id}/unpublish`, {}, cTeacherA.headers);
+    assert(
+      cRevokedShared.status === 'revoked'
+        && cRevokedShared.revokedBy === cTeacherA.id
+        && cRevokedShared.publishedAt === cPublishedShared.publishedAt
+        && cRevokedShared.publisherId === cTeacherA.id,
+      'revocation preserves first publisher/time and records revoker/time',
+    );
+    assert(!(await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cSharedPaper.id), 'revoked paper removed from student list');
+    await expectGetStatus(`${apiUrl}/sessions/practice/${cSharedSessionA.id}`, cStudentA.headers, 404);
+    await expectGetStatus(`${apiUrl}/sessions/practice/${cSharedSessionB.id}`, cStudentB.headers, 404);
+    await expectPostStatus(`${apiUrl}/sessions/practice/${cSharedSessionA.id}/save`, {
+      revision: 2, answers: { [cSharedQids[1]]: { selectedAnswer: 'B', timeSpentSec: 10 } },
+    }, 404, cStudentA.headers);
+    await expectPostStatus(`${apiUrl}/sessions/practice/${cSharedSessionA.id}/submit`, {
+      answers: [{ questionId: cSharedQids[0], selectedAnswer: 'A', timeSpentSec: 12 }],
+    }, 404, cStudentA.headers);
+    await expectPostStatus(`${apiUrl}/papers/${cSharedPaper.id}/submit`, {
+      answers: [{ questionId: cSharedQids[0], selectedAnswer: 'A', timeSpentSec: 12 }],
+    }, 404, cStudentA.headers);
+    const cWritesAfterRevoke = await cE2eStudentWrites(cStudentA.id);
+    assert(JSON.stringify(cWritesAfterRevoke) === JSON.stringify(cWritesBeforeRevoke), 'revoked session read/save/submit/direct submit must create zero new business records');
+    const cSessionAfterRevoke = await cE2ePrisma.learningSession.findUnique({ where: { id: cSharedSessionA.id }, select: { revision: true, completed: true } });
+    assert(cSessionAfterRevoke?.revision === 1 && cSessionAfterRevoke.completed === false, 'revocation must not mutate the active session record');
+    await expectPostStatus(`${apiUrl}/papers/${cSharedPaper.id}/publish`, { scope: 'all_students' }, 409, cTeacherA.headers);
+    const cRevokedState = await cE2eState(cSharedPaper.id);
+    assert(
+      cRevokedState?.value?.status === 'revoked'
+        && cRevokedState.value.publisherId === cTeacherA.id
+        && cRevokedState.value.publishedAt === cPublishedShared.publishedAt
+        && cRevokedState.value.revokedBy === cTeacherA.id
+        && typeof cRevokedState.value.revokedAt === 'string'
+        && cRevokedState.value.revision === 3,
+      'persisted RuntimeState must keep first publish evidence and terminal revoked state',
+    );
+    console.log('C-E2E-02', 'explicit publish → A/B access+session; revoke → active session blocked with zero writes; republish 409; DB evidence preserved');
+
+    // ---- E2E-03: admin constraints, role boundaries, forged owner, historical createdBy.
+    const cAdminPubDraft = await cE2eGeneratePaper(cTeacherA, 'C E2E admin publish draft', 1);
+    await expectPostStatus(`${apiUrl}/papers/${cAdminPubDraft.id}/publish`, { scope: 'all_students' }, 404, cTeacherB.headers);
+    await expectPostStatus(`${apiUrl}/papers/${cAdminPubDraft.id}/publish`, { scope: 'all_students' }, 404, adminHeaders);
+    assert((await cE2eState(cAdminPubDraft.id))?.value?.status === 'draft', 'other teacher/admin publish rejection must leave draft unchanged');
+    const cAdminPubOk = await postJson(`${apiUrl}/papers/${cAdminPubDraft.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    await expectPostStatus(`${apiUrl}/papers/${cAdminPubDraft.id}/unpublish`, {}, 404, cTeacherB.headers);
+    assert((await cE2eState(cAdminPubDraft.id))?.value?.status === 'published', 'unrelated teacher revoke must leave publication intact');
+    const cAdminRevoked = await postJson(`${apiUrl}/papers/${cAdminPubDraft.id}/unpublish`, {}, adminHeaders);
+    assert(
+      cAdminRevoked.status === 'revoked'
+        && cAdminRevoked.revokedBy === cAdminId
+        && cAdminRevoked.publisherId === cTeacherA.id
+        && cAdminRevoked.publishedAt === cAdminPubOk.publishedAt,
+      'admin emergency revoke must preserve publisher/time and record real admin revoker',
+    );
+    const cTeacherBList = await getJson(`${apiUrl}/papers`, cTeacherB.headers);
+    assert(!cTeacherBList.some((paper) => paper.id === cPrivatePaper.id || paper.id === cAdminPubDraft.id), 'other teacher must not gain management visibility of private/other teacher papers');
+    const cTeacherBForged = await postJson(`${apiUrl}/papers/generate`, {
+      title: 'C E2E forged body owner', paperType: '专项卷', knowledgePointIds: ['integration-kp-persist'],
+      questionCount: 1, createdBy: cTeacherA.id,
+    }, cTeacherB.headers);
+    assert(cTeacherBForged.createdBy === cTeacherB.id, 'forged body createdBy cannot transfer teacher paper ownership');
+    const cHistoricalPaperId = `c-e2e-historical-${cE2eSuffix}`;
+    await cE2ePrisma.paper.create({
+      data: {
+        id: cHistoricalPaperId, title: 'C historical createdBy only', paperType: '模拟卷',
+        questionCount: 0, knowledgePointIds: [], questions: [], estimatedMinutes: 10,
+        createdBy: cTeacherA.id, createdAt: new Date(),
+      },
+    });
+    await expectPostStatus(`${apiUrl}/papers/${cHistoricalPaperId}/publish`, { scope: 'all_students' }, 404, cTeacherA.headers);
+    assert((await cE2eState(cHistoricalPaperId)) === null, 'historical createdBy alone must not create publication eligibility');
+    console.log('C-E2E-03', 'admin cannot publish others / can emergency revoke; other teacher denied; forged createdBy and historical createdBy cannot authorize');
+
+    // ---- E2E-04: mixed legal + illegal answer batch is rejected with zero business writes.
+    const cSubmitPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E illegal batch paper', 2);
+    const cSubmitQids = cE2ePaperIds(cSubmitPaper);
+    await postJson(`${apiUrl}/papers/${cSubmitPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    const cForeignQid = paperInventoryFixtures.map((item) => item.id).find((id) => !cSubmitQids.includes(id));
+    assert(Boolean(cForeignQid), 'need an approved question outside the target paper for mixed-batch rejection');
+    const cWritesBeforeIllegal = await cE2eStudentWrites(cStudentA.id);
+    await expectPostStatus(`${apiUrl}/papers/${cSubmitPaper.id}/submit`, {
+      answers: [
+        { questionId: cSubmitQids[0], selectedAnswer: 'A', timeSpentSec: 10 },
+        { questionId: cForeignQid, selectedAnswer: 'A', timeSpentSec: 10 },
+      ],
+    }, 400, cStudentA.headers);
+    const cWritesAfterIllegal = await cE2eStudentWrites(cStudentA.id);
+    assert(JSON.stringify(cWritesAfterIllegal) === JSON.stringify(cWritesBeforeIllegal), 'mixed valid+foreign paper answer batch must write zero PracticeRecord/history/mastery/schedule rows');
+    console.log('C-E2E-04', 'mixed valid+foreign answer batch rejected 400; zero PracticeRecord/assessment history/mastery/review schedule rows');
+
+    // ---- E2E-05: real concurrent publish, publish/revoke state race, revoke/submit race.
+    const cConcurrentPubPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E concurrent publish', 1);
+    const [cPub1, cPub2] = await Promise.all([
+      postJson(`${apiUrl}/papers/${cConcurrentPubPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers),
+      postJson(`${apiUrl}/papers/${cConcurrentPubPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers),
+    ]);
+    assert(cPub1.revision === 2 && cPub2.revision === 2 && cPub1.publishedAt === cPub2.publishedAt, 'concurrent publish keeps one publishedAt/revision');
+    assert((await cE2eState(cConcurrentPubPaper.id))?.value?.revision === 2, 'persisted concurrent publish record has one revision-2 state');
+    const cRaceStatePaper = await cE2eGeneratePaper(cTeacherA, 'C E2E publish revoke race', 1);
+    const [cRacePublish, cRaceRevoke] = await Promise.allSettled([
+      postJson(`${apiUrl}/papers/${cRaceStatePaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers),
+      postJson(`${apiUrl}/papers/${cRaceStatePaper.id}/unpublish`, {}, cTeacherA.headers),
+    ]);
+    const cRaceStored = await cE2eState(cRaceStatePaper.id);
+    assert(
+      cRaceStored?.value?.status === 'published' || cRaceStored?.value?.status === 'revoked',
+      'publish/revoke race must end in a legal persisted state',
+    );
+    if (cRaceStored.value.status === 'revoked') {
+      assert(cRaceStored.value.revision === 3 && cRacePublish.status === 'fulfilled' && cRaceRevoke.status === 'fulfilled', 'revoked race state requires publish then revoke evidence');
+    } else {
+      assert(cRaceStored.value.revision === 2 && cRacePublish.status === 'fulfilled', 'published race state requires publish evidence');
+    }
+    const cSubmitRacePaper = await cE2eGeneratePaper(cTeacherA, 'C E2E revoke submit race', 3);
+    const cSubmitRaceQids = cE2ePaperIds(cSubmitRacePaper);
+    await postJson(`${apiUrl}/papers/${cSubmitRacePaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    const cRaceSubmitOutcome = await Promise.allSettled([
+      postJson(`${apiUrl}/papers/${cSubmitRacePaper.id}/submit`, {
+        answers: cSubmitRaceQids.map((questionId) => ({ questionId, selectedAnswer: 'A', timeSpentSec: 10 })),
+      }, cStudentA.headers),
+      postJson(`${apiUrl}/papers/${cSubmitRacePaper.id}/unpublish`, {}, cTeacherA.headers),
+    ]);
+    const cRaceSubmitState = await cE2eState(cSubmitRacePaper.id);
+    assert(cRaceSubmitState?.value?.status === 'revoked' && cRaceSubmitOutcome[1].status === 'fulfilled', 'revoke must win or follow a completed submit and persist revoked');
+    const cRaceRecords = await cE2ePrisma.practiceRecord.findMany({
+      where: { userId: cStudentA.id, questionId: { in: cSubmitRaceQids } },
+      select: { id: true, questionId: true },
+    });
+    const cRaceHistory = await cE2ePrisma.assessmentHistoryItem.count({
+      where: { userId: cStudentA.id, paperId: cSubmitRacePaper.id },
+    });
+    if (cRaceSubmitOutcome[0].status === 'fulfilled') {
+      assert(cRaceRecords.length === cSubmitRaceQids.length, 'submit-first race must persist every valid PracticeRecord exactly once');
+      assert(cRaceHistory === 1, 'submit-first race must persist exactly one assessment history row');
+    } else {
+      assert(cRaceRecords.length === 0 && cRaceHistory === 0, 'revoke-first race must persist zero PracticeRecord/history rows');
+    }
+    // Real submit-first overlap: start submission, wait until at least one
+    // PracticeRecord write is observed, then request revocation. The real
+    // transaction-scoped advisory lock must let the completed submission stay
+    // whole and only then persist revoked (no partial rows, no lost history).
+    const cOverlapPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E submit-first overlap', 3);
+    const cOverlapQids = cE2ePaperIds(cOverlapPaper);
+    await postJson(`${apiUrl}/papers/${cOverlapPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    const cOverlapSubmitPromise = postJson(`${apiUrl}/papers/${cOverlapPaper.id}/submit`, {
+      answers: cOverlapQids.map((questionId) => ({ questionId, selectedAnswer: 'A', timeSpentSec: 10 })),
+    }, cStudentB.headers);
+    let cOverlapObservedWrite = false;
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const observedCount = await cE2ePrisma.practiceRecord.count({
+        where: { userId: cStudentB.id, questionId: { in: cOverlapQids } },
+      });
+      if (observedCount > 0) {
+        cOverlapObservedWrite = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert(cOverlapObservedWrite, 'submit-first overlap must observe an in-flight PracticeRecord write');
+    const cOverlapRevokePromise = postJson(`${apiUrl}/papers/${cOverlapPaper.id}/unpublish`, {}, cTeacherA.headers);
+    const [cOverlapSubmit, cOverlapRevoke] = await Promise.all([cOverlapSubmitPromise, cOverlapRevokePromise]);
+    assert(cOverlapSubmit.syncedPracticeRecordCount === cOverlapQids.length, 'submit-first race must complete all submitted records');
+    assert(cOverlapRevoke.status === 'revoked', 'revocation settles after an in-flight submit finishes');
+    const cOverlapRecords = await cE2ePrisma.practiceRecord.count({
+      where: { userId: cStudentB.id, questionId: { in: cOverlapQids } },
+    });
+    const cOverlapHistory = await cE2ePrisma.assessmentHistoryItem.count({
+      where: { userId: cStudentB.id, paperId: cOverlapPaper.id },
+    });
+    assert(cOverlapRecords === cOverlapQids.length && cOverlapHistory === 1, 'submit-first race must leave exactly full records + one history row');
+    assert((await cE2eState(cOverlapPaper.id))?.value?.status === 'revoked', 'submit-first race must end revoked');
+    console.log('C-E2E-05', `concurrent publish idempotent; publish/revoke final=${cRaceStored.value.status}; revoke/submit outcome=${cRaceSubmitOutcome[0].status} records=${cRaceRecords.length} history=${cRaceHistory}`);
+    console.log('C-E2E-05b', `submit-first overlap completed records=${cOverlapRecords} history=${cOverlapHistory}, then revoked=${cOverlapRevoke.status}`);
+
+    // ---- E2E-06: restart persistence + independent second API instance on same PostgreSQL.
+    const cRestartPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E restart paper', 1);
+    await postJson(`${apiUrl}/papers/${cRestartPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+    await stop(activeApi);
+    activeApi = startApi();
+    await waitForHealth(activeApi);
+    assert((await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cRestartPaper.id), 'published access survives API restart');
+    const cRestartQid = cE2ePaperIds(cRestartPaper)[0];
+    const cRestartSession = await postJson(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cRestartPaper.id, questionIds: [cRestartQid],
+    }, cStudentA.headers);
+    await postJson(`${apiUrl}/papers/${cRestartPaper.id}/unpublish`, {}, cTeacherA.headers);
+    await stop(activeApi);
+    activeApi = startApi();
+    await waitForHealth(activeApi);
+    assert(!(await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cRestartPaper.id), 'revoked access remains denied after API restart');
+    await expectGetStatus(`${apiUrl}/sessions/practice/${cRestartSession.id}`, cStudentA.headers, 404);
+    await expectPostStatus(`${apiUrl}/sessions/practice/start`, {
+      type: 'paper', resourceId: cRestartPaper.id, questionIds: [cRestartQid],
+    }, 404, cStudentA.headers);
+
+    const cSecondaryBase = 'http://127.0.0.1:3201';
+    const cSecondaryApi = startApi('3201');
+    try {
+      await waitForHealth(cSecondaryApi, cSecondaryBase);
+      await verifyStageRace(cE2ePrisma, cStudentA, cSecondaryBase);
+      const cCrossPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E cross-instance paper', 1);
+      const cCrossQid = cE2ePaperIds(cCrossPaper)[0];
+      const cCrossPublished = await postJson(`${cSecondaryBase}/papers/${cCrossPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
+      assert(cCrossPublished.status === 'published', 'secondary instance can publish a draft created by primary');
+      assert((await getJson(`${apiUrl}/papers`, cStudentA.headers)).some((paper) => paper.id === cCrossPaper.id), 'primary instance sees publication committed by secondary without restart');
+      const cCrossSession = await postJson(`${cSecondaryBase}/sessions/practice/start`, {
+        type: 'paper', resourceId: cCrossPaper.id, questionIds: [cCrossQid],
+      }, cStudentA.headers);
+      const cCrossRevoked = await postJson(`${apiUrl}/papers/${cCrossPaper.id}/unpublish`, {}, cTeacherA.headers);
+      assert(cCrossRevoked.status === 'revoked', 'primary revokes paper published by secondary');
+      await expectGetStatus(`${cSecondaryBase}/sessions/practice/${cCrossSession.id}`, cStudentA.headers, 404);
+      assert(!(await getJson(`${cSecondaryBase}/papers`, cStudentA.headers)).some((paper) => paper.id === cCrossPaper.id), 'secondary list sees revocation committed by primary');
+      await expectPostStatus(`${cSecondaryBase}/sessions/practice/start`, {
+        type: 'paper', resourceId: cCrossPaper.id, questionIds: [cCrossQid],
+      }, 404, cStudentA.headers);
+    } finally {
+      await stop(cSecondaryApi);
+    }
+    console.log('C-E2E-06', 'restart preserves published/revoked decisions; independent 3201 instance syncs publish and revoke with primary 3200');
+  } finally {
+    await cE2ePrisma.$disconnect();
+  }
 
   console.log(JSON.stringify({
     ok: true,
@@ -3027,12 +3567,72 @@ async function prepareLegacyFeedbackMigrationFixture() {
   }
 }
 
-function startApi() {
+async function verifyStageRace(db, student, secondary) {
+  const { headers, id: userId } = student;
+  await postJson(`${apiUrl}/onboarding/complete`, {
+    examYear: new Date().getUTCFullYear() + 1, targetScore: 126, currentScore: 82,
+    remainingDays: 88, dailyHours: 3, weakestSubject: '计算机组成原理',
+  }, headers);
+  const bases = [apiUrl, secondary];
+  const sessions = await Promise.all(bases.map(async (base, index) => {
+    const stage = await getJson(base + '/assessments/stage', headers);
+    return postJson(base + '/sessions/practice/start', {
+      type:'stage_assessment', resourceId:'r4-' + index, questionIds:stage.questions.map(q => q.id),
+    },headers);
+  }));
+  const rows = await Promise.all(sessions.map(s => db.learningSession.findUniqueOrThrow({where:{id:s.id}})));
+  const bodies = rows.map((row,index) => ({answers:row.questionSnapshot.map(q => ({
+    questionId:q.id, ...sessionAnswerFor(q,15), ...(index ? {selectedAnswer:'X'} : {}),
+  }))}));
+  let submissions;
+  await db.$transaction(async tx => {
+    const [owner] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+    await tx.$queryRaw`SELECT id FROM "LearningSession" WHERE id IN (${sessions[0].id},${sessions[1].id}) FOR UPDATE`;
+    submissions = Promise.allSettled(bases.map((base,i) =>
+      postJson(base + '/sessions/practice/' + sessions[i].id + '/submit', bodies[i], headers)));
+    for (let attempt=0;attempt<100;attempt++) {
+      const [blocked] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE ${owner.pid}::int = ANY(pg_blocking_pids(pid))`;
+      if (blocked.n >= 2) return;
+      await delay(20);
+    }
+    throw new Error('expected both HTTP submissions to be blocked by the row locks');
+  },{timeout:10000});
+  const outcomes = await submissions;
+  const results = outcomes.map(item => {
+    if (item.status === 'rejected') throw item.reason;
+    return item.value.workflowResult;
+  });
+  assert(results[0]?.score === 100 && results[1]?.score === 0, 'opposite scores must remain independent');
+  const winners = results.filter(r => r.adjustment.applied);
+  assert(winners.length === 1 && results.some(r => r.adjustment.reason === 'already_applied_today'), 'only one stage winner');
+  const events = await db.userEvent.findMany({where:{userId,type:'STAGE_ASSESSMENT_ADJUSTED'}});
+  assert(events.length === 1 && winners[0].id === 'stage-result-' + events[0].payload.sessionId, 'one durable winner');
+  const user = await db.user.findUniqueOrThrow({where:{id:userId}});
+  assert(user.studyStage === winners[0].adjustment.stage && user.remainingDays === 88, 'winner is authoritative with unchanged days');
+  for (const base of bases) {
+    const overview = await getJson(base + '/dashboard/overview',headers);
+    assert(overview.student.stage === user.studyStage, 'both instances observe the winner');
+  }
+  const current = await getJson(apiUrl + '/assessments/stage',headers);
+  const request = {idempotencyKey:'r4-replay',answers:[{questionId:current.questions[0].id,
+    selectedAnswer:'X',timeSpentSec:15,...(current.questions[0].type === '综合题' ? {selfScore:0,maxScore:10} : {})}]};
+  const first = await postJson(apiUrl + '/assessments/stage/submit', request, headers);
+  const replay = await postJson(secondary + '/assessments/stage/submit', request, headers);
+  assert(first.id === replay.id && first.score === replay.score && first.submittedAt === replay.submittedAt, 'same request replays across instances');
+  await expectPostStatus(secondary + '/assessments/stage/submit', {
+    ...request,answers:[{...request.answers[0],selectedAnswer:'B'}],
+  },409,headers);
+  assert(await db.practiceRecord.count({where:{userId,sessionId:first.id.slice('stage-result-'.length)}}) === 1,'no duplicate attempt on replay');
+  console.log('PR-001-R4 two blocked HTTP writers, one winner, both caches refreshed, replay and 409 PASS');
+}
+
+function startApi(port = '3200') {
   const child = spawn(process.execPath, ['dist/main.js'], {
     cwd: `${root}/apps/api`,
     env: {
       ...process.env,
-      PORT: '3200',
+      PORT: port,
       WEB_ORIGIN: 'http://127.0.0.1:5173',
       DATABASE_URL: databaseUrl,
       JWT_SECRET: integrationJwtSecret,
@@ -3050,14 +3650,14 @@ function startApi() {
   return child;
 }
 
-async function waitForHealth(child) {
-  const deadline = Date.now() + 30_000;
+async function waitForHealth(child, baseUrl = apiUrl) {
+  const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     if (child.exitCode != null) {
       throw new Error(`PostgreSQL API exited with ${child.exitCode}: ${child.getOutput?.().trim() ?? ''}`);
     }
     try {
-      const response = await fetch(`${apiUrl}/health`);
+      const response = await fetch(`${baseUrl}/health`);
       if (response.ok) {
         const health = await response.json();
         if (health.dataSource === 'postgresql' && child.exitCode == null) return;

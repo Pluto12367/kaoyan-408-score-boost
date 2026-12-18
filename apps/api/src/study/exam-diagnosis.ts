@@ -27,10 +27,12 @@ export interface ExamDiagnosisReportInput {
     readonly answeredCount: number;
     readonly unansweredCount: number;
     readonly correctCount: number;
-    readonly accuracyRate: number;
+    readonly accuracyRate: number | null;
     readonly objectiveQuestionCount: number;
     readonly objectiveCorrectCount: number;
-    readonly objectiveAccuracyRate: number;
+    readonly objectiveAccuracyRate: number | null;
+    readonly objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+    readonly objectiveAccuracyReason?: string | null;
     readonly subjectiveQuestionCount: number;
     readonly subjectiveEarnedScore: number;
     readonly subjectiveMaxScore: number;
@@ -43,9 +45,14 @@ export interface ExamDiagnosisReportInput {
     readonly subject: string;
     readonly totalQuestions: number;
     readonly correctCount: number;
-    readonly accuracyRate: number;
+    readonly accuracyRate: number | null;
     readonly totalTimeSec: number;
     readonly avgTimeSec: number;
+    readonly objectiveQuestionCount?: number;
+    readonly objectiveCorrectCount?: number;
+    readonly objectiveAccuracyRate?: number | null;
+    readonly objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
+    readonly objectiveAccuracyReason?: string | null;
   }[];
   readonly knowledgePointLosses: readonly {
     readonly knowledgePointId: string;
@@ -79,6 +86,9 @@ export interface ExamDiagnosis {
   readonly version: 'exam-diagnosis-v1';
   readonly sessionId: string;
   readonly asOf: string;
+  readonly objectiveAccuracyRate: number | null;
+  readonly objectiveAccuracyStatus: 'ready' | 'insufficient_data';
+  readonly objectiveAccuracyReason: string | null;
   readonly score150Estimate: {
     readonly value: number;
     readonly objectiveMax: number;
@@ -92,9 +102,9 @@ export interface ExamDiagnosis {
   readonly perSubject: readonly {
     readonly subject: string;
     readonly questions: number;
-    readonly accuracyRate: number;
+    readonly accuracyRate: number | null;
     readonly objectiveMax: number;
-    readonly objectiveEarnedEstimate: number;
+    readonly objectiveEarnedEstimate: number | null;
     readonly scopeNote: string;
   }[];
   readonly nodeLoss: readonly {
@@ -132,12 +142,22 @@ function starsFromRecent5(recent5Frequency: number | null): 0 | 1 | 2 | 3 | 4 | 
 export function buildExamDiagnosis(input: ExamDiagnosisInput): ExamDiagnosis {
   const { report } = input;
   const summary = report.summary;
+  const objectiveAccuracyRate = summary.objectiveAccuracyRate
+    ?? summary.accuracyRate;
+  const objectiveAccuracyStatus = summary.objectiveAccuracyStatus
+    ?? (summary.objectiveQuestionCount > 0 && objectiveAccuracyRate !== null ? 'ready' : 'insufficient_data');
+  const objectiveAccuracyReason = summary.objectiveAccuracyReason
+    ?? (objectiveAccuracyStatus === 'ready' ? null : 'insufficient_data:no_objective_questions');
 
   // 150-point estimate: objective accuracy × the fixed 408 objective structure
-  // (80 分) + the REAL subjective self-score, capped at its max.
-  const objectiveEarnedEstimate = Math.round((summary.objectiveAccuracyRate / 100) * STANDARD_OBJECTIVE_MAX);
+  // (80 分) + the REAL subjective self-score, capped at its max. Without a valid
+  // objective denominator the objective component is unavailable, so no
+  // estimate is fabricated from self-report alone.
+  const objectiveEarnedEstimate = summary.objectiveQuestionCount > 0 && objectiveAccuracyRate !== null
+    ? Math.round((objectiveAccuracyRate / 100) * STANDARD_OBJECTIVE_MAX)
+    : null;
   const subjectiveEarned = Math.min(summary.subjectiveEarnedScore, summary.subjectiveMaxScore);
-  const hasScoreBasis = summary.objectiveQuestionCount > 0 || summary.subjectiveQuestionCount > 0;
+  const hasScoreBasis = objectiveEarnedEstimate !== null;
   const score150Estimate = hasScoreBasis
     ? {
         value: objectiveEarnedEstimate + subjectiveEarned,
@@ -145,24 +165,30 @@ export function buildExamDiagnosis(input: ExamDiagnosisInput): ExamDiagnosis {
         objectiveEarnedEstimate,
         subjectiveEarned,
         subjectiveMax: summary.subjectiveMaxScore,
-        subjectiveNote: summary.subjectiveQuestionCount > 0 ? '含自评题' : '本卷无主观题',
-        basis: `客观题按正确率 × ${STANDARD_OBJECTIVE_MAX} 折算（估算）；主观题为真实自评分`,
+        subjectiveNote: summary.subjectiveQuestionCount > 0 ? '含自评题（自评不计入客观正确率）' : '本卷无主观题',
+        basis: `客观题按客观正确率 × ${STANDARD_OBJECTIVE_MAX} 折算（估算）；主观题为真实自评分（仅作自评参考）`,
         confidence: 'medium' as const,
       }
     : null;
 
   // Per-subject rows: objective-scope estimates (题数 × 标准单选分值), honestly
-  // scoped — the subjective self-score is aggregated only in the summary row.
+  // scoped — subjective self-report is not part of objective accuracy.
   const perSubject = report.subjectBreakdown.map((row) => {
-    const objectiveMax = row.totalQuestions * STANDARD_OBJECTIVE_PER_QUESTION;
-    const objectiveEarnedEstimate = Math.round((row.accuracyRate / 100) * objectiveMax);
+    const objectiveQuestions = row.objectiveQuestionCount ?? row.totalQuestions;
+    const rowAccuracyRate = row.objectiveQuestionCount === undefined
+      ? row.accuracyRate
+      : (row.objectiveAccuracyRate ?? (objectiveQuestions > 0 ? row.accuracyRate : null));
+    const objectiveMax = objectiveQuestions * STANDARD_OBJECTIVE_PER_QUESTION;
+    const objectiveEarnedEstimate = objectiveQuestions > 0 && rowAccuracyRate !== null
+      ? Math.round((rowAccuracyRate / 100) * objectiveMax)
+      : null;
     return {
       subject: row.subject,
       questions: row.totalQuestions,
-      accuracyRate: row.accuracyRate,
+      accuracyRate: objectiveQuestions > 0 ? rowAccuracyRate : null,
       objectiveMax,
       objectiveEarnedEstimate,
-      scopeNote: '客观题口径估算（本科目题数×2 分；主观题自评分计入汇总行）',
+      scopeNote: '客观题口径估算（本科目客观题数×2 分；主观题自评参考不计入客观正确率与能力证据）',
     };
   });
 
@@ -228,6 +254,9 @@ export function buildExamDiagnosis(input: ExamDiagnosisInput): ExamDiagnosis {
     version: 'exam-diagnosis-v1',
     sessionId: report.sessionId,
     asOf: input.asOf,
+    objectiveAccuracyRate,
+    objectiveAccuracyStatus,
+    objectiveAccuracyReason,
     score150Estimate,
     perSubject,
     nodeLoss,

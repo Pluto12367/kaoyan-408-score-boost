@@ -63,14 +63,15 @@ test('history sorts by date ascending', async () => {
   assert.equal(dto.history[1].sessionId, 's-2');
 });
 
-test('trend positive is computed', async () => {
+test('trend positive is computed in percentage points, never as exam score gain', async () => {
   const { toLegacyExamScoreHistory } = await loadAdapter();
   const dto = toLegacyExamScoreHistory(snapshot([
     { sessionId: 's-1', lastActiveAt: '2026-08-22T08:00:00.000Z', totalQuestions: 20, correctCount: 14, totalActiveMs: 1800000 },
     { sessionId: 's-2', lastActiveAt: '2026-08-23T08:00:00.000Z', totalQuestions: 20, correctCount: 18, totalActiveMs: 1800000 },
   ]));
   assert.equal(dto.trend, 20);
-  assert.equal(dto.trendLabel, '较上次提升 20 分');
+  assert.equal(dto.trendLabel, '较上次提升 20 个百分点');
+  assert.doesNotMatch(dto.trendLabel, /提分/);
 });
 
 test('trend zero is computed', async () => {
@@ -83,24 +84,63 @@ test('trend zero is computed', async () => {
   assert.equal(dto.trendLabel, '与上次持平');
 });
 
-test('trend negative is computed', async () => {
+test('trend negative is computed in percentage points', async () => {
   const { toLegacyExamScoreHistory } = await loadAdapter();
   const dto = toLegacyExamScoreHistory(snapshot([
     { sessionId: 's-1', lastActiveAt: '2026-08-22T08:00:00.000Z', totalQuestions: 20, correctCount: 18, totalActiveMs: 1800000 },
     { sessionId: 's-2', lastActiveAt: '2026-08-23T08:00:00.000Z', totalQuestions: 20, correctCount: 14, totalActiveMs: 1800000 },
   ]));
   assert.equal(dto.trend, -20);
-  assert.equal(dto.trendLabel, '较上次下降 20 分');
+  assert.equal(dto.trendLabel, '较上次下降 20 个百分点');
 });
 
-test('empty snapshot fallback is safe', async () => {
+test('R1-01: empty history has null latest rate, null trend and explicit insufficient_data', async () => {
   const { toLegacyExamScoreHistory } = await loadAdapter();
   const dto = toLegacyExamScoreHistory(snapshot([]));
   assert.equal(dto.totalExams, 0);
-  assert.equal(dto.latestAccuracyRate, 0);
-  assert.equal(dto.trend, 0);
-  assert.equal(dto.trendLabel, '与上次持平');
+  assert.equal(dto.latestAccuracyRate, null);
+  assert.equal(dto.trend, null);
+  assert.match(dto.trendLabel, /insufficient_data/);
+  assert.doesNotMatch(dto.trendLabel, /持平/);
+  assert.equal(dto.objectiveAccuracyStatus, 'insufficient_data');
+  assert.match(dto.objectiveAccuracyReason, /insufficient_data/);
   assert.deepEqual(dto.history, []);
+});
+
+test('R1-01: a single valid objective exam shows real latest accuracy and no comparable trend', async () => {
+  const { toLegacyExamScoreHistory } = await loadAdapter();
+  const dto = toLegacyExamScoreHistory(snapshot([
+    { sessionId: 's-1', lastActiveAt: '2026-08-22T08:00:00.000Z', totalQuestions: 4, correctCount: 3, totalActiveMs: 1800000 },
+  ]));
+  assert.equal(dto.totalExams, 1);
+  assert.equal(dto.latestAccuracyRate, 75);
+  assert.equal(dto.trend, null);
+  assert.equal(dto.trendLabel, '暂无可比较历史');
+  assert.doesNotMatch(dto.trendLabel, /持平/);
+  assert.equal(dto.objectiveAccuracyStatus, 'ready');
+});
+
+test('R1-01: a real all-wrong objective exam keeps 0% and never becomes null', async () => {
+  const { toLegacyExamScoreHistory } = await loadAdapter();
+  const dto = toLegacyExamScoreHistory(snapshot([
+    { sessionId: 's-zero', lastActiveAt: '2026-08-22T08:00:00.000Z', totalQuestions: 10, correctCount: 0, totalActiveMs: 1800000 },
+  ]));
+  assert.equal(dto.totalExams, 1);
+  assert.equal(dto.latestAccuracyRate, 0);
+  assert.equal(dto.history[0].accuracyRate, 0);
+  assert.equal(dto.objectiveAccuracyStatus, 'ready');
+});
+
+test('R1-03: zero-denominator facts are ignored and never emit a fabricated 0% row', async () => {
+  const { toLegacyExamScoreHistory } = await loadAdapter();
+  const dto = toLegacyExamScoreHistory(snapshot([
+    { sessionId: 's-empty', lastActiveAt: '2026-08-22T08:00:00.000Z', totalQuestions: 0, correctCount: 0, totalActiveMs: 1800000 },
+  ]));
+  assert.equal(dto.totalExams, 0);
+  assert.equal(dto.latestAccuracyRate, null);
+  assert.equal(dto.trend, null);
+  assert.deepEqual(dto.history, []);
+  assert.equal(dto.objectiveAccuracyStatus, 'insufficient_data');
 });
 
 test('adapter does not mutate snapshot', async () => {

@@ -92,7 +92,7 @@ export function ProactiveCoachCard({ onNavigate }: { onNavigate?: (section: Proa
     <section className="dashboard-section proactive-coach-section" aria-label="AI 主动教练">
       <div className="dashboard-section-heading">
         <div>
-          <span className="dashboard-kicker">Proactive Coach</span>
+          <span className="dashboard-kicker">主动提醒</span>
           <h3>教练主动提醒</h3>
         </div>
         <span>{data.count} 条</span>

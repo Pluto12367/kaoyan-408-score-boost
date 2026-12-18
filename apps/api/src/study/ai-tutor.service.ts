@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   type AiFollowUpDraft,
   type AiTutorContext,
@@ -14,7 +14,9 @@ import {
   parseFollowUpJson,
   parseTutorReplyJson,
 } from '@kaoyan408/shared';
-import { ChatCompletionError, DeepSeekClient } from './deepseek-client';
+import { ChatCompletionError } from './deepseek-client';
+import { AiBridgeError } from '../ai-bridge/ai-bridge-client';
+import type { AiBridgeService } from '../ai-bridge/ai-bridge.service';
 import { AiTutorLogRepository } from './ai-tutor-log.repository';
 import {
   buildContextualCoachSystemPrompt,
@@ -40,27 +42,26 @@ export interface AiTutorResult<T> {
 @Injectable()
 export class AiTutorService {
   private readonly logger = new Logger(AiTutorService.name);
-  private readonly client: DeepSeekClient | null;
 
   constructor(
     private readonly logRepository: AiTutorLogRepository,
     // Live metrics (AI-12): appended last per the positional-constructor
     // convention; optional so existing compositions stay valid.
     @Optional() private readonly metrics?: AiMetricsService,
-  ) {
-    const apiKey = process.env.AI_API_KEY;
-    this.client = apiKey ? new DeepSeekClient({ apiKey }) : null;
-  }
+    // M6-b1：统一 AI 传输走 AI_BRIDGE。local 模式委托 DeepSeek（零行为变更），
+    // python 模式走 Python 服务；未配置时 bridge 为 null，回退模板路径。
+    @Optional() @Inject('AI_BRIDGE') private readonly bridge?: AiBridgeService | null,
+  ) {}
 
   get configured(): boolean {
-    return this.client !== null;
+    return Boolean(this.bridge);
   }
 
   async explain(
     context: AiTutorContext,
     similarQuestions: AiTutorSimilarQuestion[],
   ): Promise<AiTutorResult<AiTutorReplyDraft>> {
-    if (!this.client) {
+    if (!this.bridge) {
       return {
         draft: buildTemplateTutorReply(context, similarQuestions),
         source: 'standard-analysis-assisted',
@@ -70,13 +71,10 @@ export class AiTutorService {
     }
     const prompt = `${buildTutorSystemPrompt()}\n\n${buildTutorUserPrompt(context)}`;
     try {
-      const { content, model } = await this.client.chatCompletions({
-        messages: [
-          { role: 'system', content: buildTutorSystemPrompt() },
-          { role: 'user', content: buildTutorUserPrompt(context) },
-        ],
-        jsonMode: true,
-      });
+      const { content, model } = await this.completeChat([
+        { role: 'system', content: buildTutorSystemPrompt() },
+        { role: 'user', content: buildTutorUserPrompt(context) },
+      ]);
       const draft = parseTutorReplyJson(content);
       await this.logRepository.create({
         userId: context.userId,
@@ -101,7 +99,7 @@ export class AiTutorService {
     message: string,
     mode?: AiTutorFollowUpMode,
   ): Promise<AiTutorResult<AiFollowUpDraft>> {
-    if (!this.client) {
+    if (!this.bridge) {
       return {
         draft: buildTemplateFollowUp(context, message),
         source: 'standard-analysis-follow-up',
@@ -111,13 +109,10 @@ export class AiTutorService {
     }
     const prompt = `${buildFollowUpSystemPrompt()}\n\n${buildFollowUpUserPrompt(context, message, mode)}`;
     try {
-      const { content, model } = await this.client.chatCompletions({
-        messages: [
-          { role: 'system', content: buildFollowUpSystemPrompt() },
-          { role: 'user', content: buildFollowUpUserPrompt(context, message, mode) },
-        ],
-        jsonMode: true,
-      });
+      const { content, model } = await this.completeChat([
+        { role: 'system', content: buildFollowUpSystemPrompt() },
+        { role: 'user', content: buildFollowUpUserPrompt(context, message, mode) },
+      ]);
       const draft = parseFollowUpJson(content);
       await this.logRepository.create({
         userId: context.userId,
@@ -145,7 +140,7 @@ export class AiTutorService {
     personalizationSections?: string,
   ): Promise<AiTutorResult<ContextualCoachDraft>> {
     const startedAt = Date.now();
-    if (!this.client) {
+    if (!this.bridge) {
       const result = {
         draft: buildTemplateContextualCoach(context, message),
         source: 'contextual-coach-template',
@@ -167,13 +162,10 @@ export class AiTutorService {
       ? context.context.id
       : null;
     try {
-      const { content, model } = await this.client.chatCompletions({
-        messages: [
-          { role: 'system', content: buildContextualCoachSystemPrompt() },
-          { role: 'user', content: buildContextualCoachUserPrompt(context, message, sessionBrief, personalizationSections) },
-        ],
-        jsonMode: true,
-      });
+      const { content, model } = await this.completeChat([
+        { role: 'system', content: buildContextualCoachSystemPrompt() },
+        { role: 'user', content: buildContextualCoachUserPrompt(context, message, sessionBrief, personalizationSections) },
+      ]);
       const normalized = normalizeContextualCoachModelResponse(
         content,
         buildTemplateContextualCoach(context, message),
@@ -226,6 +218,20 @@ export class AiTutorService {
     }
   }
 
+  /** 统一走 AI_BRIDGE；bridge 返回 null 仅在 python 模式 502 时出现，按模型故障降级。 */
+  private async completeChat(
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  ): Promise<{ content: string; model: string }> {
+    if (!this.bridge) {
+      throw new ChatCompletionError('invalid-response', 'AI is not configured');
+    }
+    const result = await this.bridge.chatCompletions({ messages, jsonMode: true });
+    if (!result) {
+      throw new ChatCompletionError('invalid-response', 'AI bridge returned no completion');
+    }
+    return { content: result.content, model: result.model };
+  }
+
   private logContextualCoachObservation(input: {
     userId: string;
     context: ContextualCoachContext;
@@ -253,23 +259,39 @@ export class AiTutorService {
 }
 
 function describeError(error: unknown): string {
-  if (error instanceof ChatCompletionError) return `${error.kind}: ${error.message}`;
+  if (error instanceof ChatCompletionError || error instanceof AiBridgeError) {
+    return `${error.kind}: ${error.message}`;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 
 function describeErrorType(error: unknown): string {
-  if (error instanceof ChatCompletionError) return error.kind;
+  if (error instanceof ChatCompletionError || error instanceof AiBridgeError) return error.kind;
   return 'unknown';
 }
 
 function contextualFallbackReason(error: unknown): string {
-  if (!(error instanceof ChatCompletionError)) return 'provider_error';
-  switch (error.kind) {
-    case 'timeout': return 'provider_timeout';
-    case 'rate-limited': return 'provider_rate_limited';
-    case 'http': return 'provider_http_error';
-    case 'network': return 'provider_network_error';
-    case 'invalid-response': return 'provider_invalid_response';
-    default: return 'provider_error';
+  if (error instanceof ChatCompletionError) {
+    switch (error.kind) {
+      case 'timeout': return 'provider_timeout';
+      case 'rate-limited': return 'provider_rate_limited';
+      case 'http': return 'provider_http_error';
+      case 'network': return 'provider_network_error';
+      case 'invalid-response': return 'provider_invalid_response';
+      default: return 'provider_error';
+    }
   }
+  if (error instanceof AiBridgeError) {
+    // 配置/调用方错误必须可见，不能与模型故障混为一谈。
+    if (error.status === 401) return 'bridge_invalid_service_token';
+    if (error.status === 422) return 'bridge_validation_error';
+    switch (error.kind) {
+      case 'timeout': return 'provider_timeout';
+      case 'network': return 'provider_network_error';
+      case 'http': return error.status === 429 ? 'provider_rate_limited' : 'provider_http_error';
+      case 'invalid-response': return 'provider_invalid_response';
+      default: return 'provider_error';
+    }
+  }
+  return 'provider_error';
 }

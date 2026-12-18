@@ -6,6 +6,7 @@ import { useOverlayDialog } from '../hooks/useOverlayDialog';
 
 interface Props {
   questionId: string;
+  questionStem?: string;
   correct: boolean;
   timeSpentSec: number;
   isReview: boolean;
@@ -27,7 +28,7 @@ const REASONS = [
 
 const REDO_CORRECT_REASON = { value: '已完成复盘', label: '已完成复盘', hint: '重做/复测通过，无需填写错因' };
 
-export function ErrorReasonSelector({ questionId, correct, timeSpentSec, isReview, inferredReason, onReported, onClose }: Props) {
+export function ErrorReasonSelector({ questionId, questionStem, correct, timeSpentSec, isReview, inferredReason, onReported, onClose }: Props) {
   const normalizedInferred = normalizeMistakeReason(inferredReason);
   const [reason, setReason] = useState(() => (normalizedInferred ?? (correct ? REDO_CORRECT_REASON.value : '')));
   const [status, setStatus] = useState('');
@@ -62,15 +63,22 @@ export function ErrorReasonSelector({ questionId, correct, timeSpentSec, isRevie
             <p className="eyebrow">错题复盘</p>
             <h3>{correct ? '重做已答对，确认本次复盘结果' : '这道题为什么做错了？'}</h3>
           </div>
-          <button type="button" className="secondary-action" onClick={onClose}>跳过</button>
+          <button type="button" className="secondary-action" onClick={onClose}>暂不归因</button>
         </div>
 
+        {questionStem ? (
+          <div className="error-reason-question">
+            <p className="gd-label">本次题目</p>
+            <p>{questionStem}</p>
+          </div>
+        ) : null}
+
         <p className="step-description">
-          系统会根据你的自评 + 实际用时 + 历史正确率来安排下次复习时间。
+          这份错因会帮助系统安排复习；不确定时可以先暂不归因，下次复盘再补。
         </p>
         {normalizedInferred ? (
           <p className="task-status">
-            系统判断本次错因为「{normalizedInferred}」，如符合可直接提交，也可以改为更贴切的原因。
+            系统推测本次错因为「{normalizedInferred}」，如符合可直接提交，也可以改为更贴切的原因。
           </p>
         ) : null}
 

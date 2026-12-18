@@ -97,7 +97,7 @@ export function TutorPanel({ reply, followUp, status, failed = false, onRetry, o
       </div>
       {reply ? (
         <div className="tutor-result">
-          <article><strong>{reply.knowledgePointTitle}</strong><p>{reply.answerCheck}</p></article>
+          <article><strong>{reply.knowledgePointTitle}</strong>{reply.hintLayers?.length ? <details key={reply.answerCheck}><summary>查看答案核对</summary><p>{reply.answerCheck}</p></details> : <p>{reply.answerCheck}</p>}</article>
           {reply.hintLayers && reply.hintLayers.length > 0 ? (
             <article className="tutor-hint-layers">
               <strong>分层提示</strong>
@@ -121,7 +121,7 @@ export function TutorPanel({ reply, followUp, status, failed = false, onRetry, o
           ) : (
             <article><strong>思路拆解</strong><ol>{reply.explanationSteps.map((step) => <li key={step}>{step}</li>)}</ol></article>
           )}
-          <article><strong>相似题推荐</strong><div className="similar-list">{reply.similarQuestions.map((question) => <span key={question.id}>{question.source} · {question.difficulty} · {question.stem}</span>)}</div></article>
+          <article><strong>相似题推荐</strong><div className="similar-list">{!reply.similarQuestions.length && <span>暂无同考点同题型练习</span>}{reply.similarQuestions.map((question) => <span key={question.id}>{question.source} · {question.difficulty} · {question.stem}</span>)}</div></article>
           <article><strong>下一步</strong><ul>{reply.nextActions.map((action) => <li key={action}>{action}</li>)}</ul></article>
         </div>
       ) : null}

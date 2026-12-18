@@ -68,6 +68,8 @@ async function loadStageAssessmentPanel() {
     './studentActionDestination': destination,
   });
   return compileModule('apps/web/src/features/assessment/StageAssessmentPanel.tsx', {
+    react: { useState: initial => [initial, () => {}], useEffect: () => {} },
+    '../../api/endpoints/dashboard': { fetchStageHistory: async () => [] },
     'react/jsx-runtime': createJsxRuntime(),
     'lucide-react': { ClipboardCheck: 'ClipboardCheck', RefreshCw: 'RefreshCw' },
     '../student/actions/adapters/assessmentActionAdapter': assessmentActions,
@@ -101,6 +103,9 @@ async function loadStudentSections(capturedHomeProps) {
     react,
     'react/jsx-runtime': jsxRuntime,
     '../../components/ModuleResourceState': { ModuleUnavailable: noOpComponent },
+    '../../components/OnboardingWizard': { OnboardingWizard: noOpComponent },
+    '../../components/TodayPlan': { TodayPlan: noOpComponent },
+    '../../layouts/RoleNavigation': { studentCenterTabsFor: () => [] },
     '../../components/ContextualCoach': { ContextualCoach: noOpComponent },
     '../../components/sectionFallback': { sectionFallback: () => null },
     '../../api/env': { isMockAllowed: () => false },
