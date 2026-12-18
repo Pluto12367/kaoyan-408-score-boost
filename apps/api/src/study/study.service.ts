@@ -1,4 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { applyReservedStage, reserveStageDay, stageDayKey } from './stage-commit';
+import { eligibleStageSession, stageHistoryMetrics, stageMetrics, stageQuestions } from './stage-metrics';
+import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, OnModuleInit, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
@@ -1171,7 +1173,7 @@ export class StudyService implements OnModuleInit {
         type: 'stage_assessment',
         title: '阶段测评',
         date: studyDateKey(String(item.submittedAt)),
-        summary: `得分 ${item.score}，计划调整为 ${(item.adjustment as { planPhase?: string })?.planPhase ?? this.generatePlan(userId).phase}。`,
+        summary: `得分 ${item.score}，${(item.adjustment as { message: string }).message}`,
       })),
       ...[...reviewedWrongQuestions.entries()].map(([questionId, reviewedAt]) => ({
         id: `timeline-review-${questionId}`,
@@ -1373,6 +1375,7 @@ export class StudyService implements OnModuleInit {
   }
 
   async getTodayPlan(userId: string) {
+    await this.refreshStageProfile(userId);
     return this.withPlanMutation(userId, () => this.getTodayPlanUnlocked(userId));
   }
 
@@ -4312,7 +4315,7 @@ export class StudyService implements OnModuleInit {
     );
     const fallbackQuestions = this.questions.filter((question) => !focusQuestions.includes(question));
     const questionLimit = this.systemConfig.recommendation.stageAssessmentQuestionLimit;
-    const selectedQuestions = [...focusQuestions, ...fallbackQuestions].slice(0, Math.min(questionLimit, this.questions.length));
+    const selectedQuestions = stageQuestions([...focusQuestions, ...fallbackQuestions], questionLimit);
     const focusKnowledgePoints = [...new Set(selectedQuestions.flatMap((question) => question.knowledgePointIds))]
       .map((id) => this.knowledgePoints.find((point) => point.id === id))
       .filter(Boolean);
@@ -4321,51 +4324,139 @@ export class StudyService implements OnModuleInit {
       id: `stage-${todayKey()}`,
       title: `${student.stage ?? '强化'}阶段测评`,
       userId,
-      description: '根据当前薄弱点生成的小测，用于判断本阶段是否需要继续专项突破。',
+      description: !selectedQuestions.length ? '可用客观题不足，暂时无法生成阶段测评。' : '根据当前薄弱点生成的小测，用于判断本阶段是否需要继续专项突破。',
       estimatedMinutes: Math.max(10, Math.round(selectedQuestions.reduce((sum, question) => sum + question.expectedTimeSec, 0) / 60)),
       focusKnowledgePoints,
       questions: toStudentQuestions(selectedQuestions),
     };
   }
 
-  async submitStageAssessment(input: {
-    userId?: string;
-    answers?: Array<{
-      questionId: string;
-      selectedAnswer: string;
-      timeSpentSec: number;
-    }>;
-  }) {
-    const userId = input.userId ?? this.student.id;
-    const answers = input.answers ?? [];
-    if (answers.length === 0) {
-      throw new BadRequestException('Stage assessment answers are required');
-    }
-
-    // P1.5: sequential — see submitPaper for why batch paths must not fan
-    // out concurrent createPracticeRecord transactions.
-    const records: Array<Awaited<ReturnType<StudyService['createPracticeRecord']>>> = [];
-    for (const answer of answers) {
-      const question = this.questions.find((item) => item.id === answer.questionId);
-      records.push(await this.createPracticeRecord({
-        userId,
-        questionId: answer.questionId,
-        knowledgePointId: question?.knowledgePointIds[0] ?? '',
-        selectedAnswer: answer.selectedAnswer,
-        timeSpentSec: answer.timeSpentSec,
-      }));
-    }
-    const result = await this.createStageAssessmentResult(userId, records);
-    await this.triggerLearningLoop(userId, {
-      triggerType: 'stage_assessment',
-      sourceId: result.id,
-    });
-    return result;
+  async refreshStageProfile(userId: string) {
+    if (!this.learningProfileRepository?.enabled) return;
+    const profile = (await this.learningProfileRepository.load(userId)).get(userId);
+    if (profile) this.diagnosticProfilesByUser.set(userId, profile);
+    else this.diagnosticProfilesByUser.delete(userId);
   }
 
-  private async createStageAssessmentResult(userId: string, records: PracticeRecord[]) {
-    const correctCount = records.filter((record) => record.correct).length;
-    const score = Math.round((correctCount / records.length) * 100);
+  async stageHistory(userId: string) {
+    const sessions = this.prisma && this.learningSessionRepository.enabled
+      ? await this.prisma.learningSession.findMany({
+          where: { userId, completed: true, type: 'stage_assessment' },
+          orderBy: { submittedAt: 'desc' }, take: 30,
+          select: { id: true, submittedAt: true, questionSnapshot: true, questionIds: true, answers: true,
+            practiceRecords: { select: { questionId: true, correct: true, selectedAnswer: true } } },
+        })
+      : [...this.practiceSessions.values()].filter(s => s.completed && s.userId === userId && s.type === 'stage_assessment')
+          .sort((a,b) => b.lastActiveAt.localeCompare(a.lastActiveAt)).slice(0,30)
+          .map(s => ({ ...s, submittedAt: s.lastActiveAt, practiceRecords: this.records.filter(r => r.sessionId === s.id) }));
+    const pending = this.prisma && this.learningSessionRepository.enabled
+      ? await this.prisma.userEvent.findMany({where:{userId,type:'STAGE_SYNC_PENDING',
+          eventKey:{in:sessions.map(row => 'STAGE_RESULT:' + row.id)}},select:{eventKey:true}})
+      : [];
+    const keys = new Set(pending.map(row => row.eventKey));
+    return sessions.map(row => ({ id: row.id, submittedAt: row.submittedAt, ...stageHistoryMetrics(row),
+      synchronizationPending: keys.has('STAGE_RESULT:' + row.id) }));
+  }
+
+  private readonly stageReplays = new Map<string, { fingerprint: string; response: StageResponse }>();
+
+  private async synchronizeStage(userId: string, session: PracticeSession, records: PracticeRecord[]): Promise<StageResponse> {
+    const eventKey = 'STAGE_RESULT:' + session.id;
+    const db = this.learningSessionRepository.enabled ? this.prisma : undefined;
+    const saved = await db?.userEvent.findUnique({where:{userId_eventKey:{userId,eventKey}}});
+    if (saved?.type === 'STAGE_SYNC_COMPLETE') return saved.payload as unknown as StageResponse;
+    const result = await this.createStageAssessmentResult(userId, records, session);
+    const synchronizationWarnings: string[] = [];
+    if (result.adjustment.applied) {
+      const plan = await this.triggerLearningLoop(userId, {
+        triggerType: 'stage_assessment', sourceId: session.id,
+        scheduledDate: studyDateKey(session.lastActiveAt),
+      });
+      if (!plan || plan.status === 'failed' || (plan.status === 'skipped' && plan.reason !== 'duplicate')) {
+        synchronizationWarnings.push('stage_plan');
+      }
+    }
+    const response = { ...result, synchronizationWarnings };
+    if (db && !synchronizationWarnings.length) {
+      // Only the first successful response is canonical, even with concurrent retries.
+      const changed = await db.userEvent.updateMany({
+        where: {userId,eventKey,type:'STAGE_SYNC_PENDING'},
+        data: {type:'STAGE_SYNC_COMPLETE',payload:JSON.parse(JSON.stringify(response))},
+      });
+      if (!changed.count) {
+        const winner = await db.userEvent.findUniqueOrThrow({where:{userId_eventKey:{userId,eventKey}}});
+        return winner.payload as unknown as StageResponse;
+      }
+    }
+    return response;
+  }
+
+  async recoverStage(userId: string, sessionId: string): Promise<StageResponse> {
+    const session = this.learningSessionRepository.enabled
+      ? await this.learningSessionRepository.loadOne(sessionId,userId) : this.practiceSessions.get(sessionId);
+    if (!session || session.userId !== userId || session.type !== 'stage_assessment' ||
+        !session.completed || !eligibleStageSession(sessionId)) throw new NotFoundException('未找到可恢复的测评');
+    const records = (this.learningSessionRepository.enabled
+      ? await this.practiceRecordRepository.listByUser(userId) : this.records)
+      .filter(r => r.sessionId === sessionId && r.userId === userId);
+    if (stageHistoryMetrics({...session,practiceRecords:records}).score === null) {
+      throw new ConflictException('评分依据不足，无法恢复');
+    }
+    await this.refreshNodeMasteryCache(userId);
+    await this.refreshStageProfile(userId);
+    return this.synchronizeStage(userId, session, records);
+  }
+
+  async submitStageAssessment(input: {
+    userId?: string;
+    idempotencyKey?: string;
+    answers?: StageAnswer[];
+  }): Promise<StageResponse> {
+    const userId = input.userId ?? this.student.id;
+    const answers = input.answers ?? [];
+    if (!Array.isArray(answers) || !answers.length || answers.some(a => typeof a?.selectedAnswer !== 'string' || !a.selectedAnswer.trim())) {
+      throw new BadRequestException('Stage assessment answers are required');
+    }
+    const key = input.idempotencyKey;
+    if (key !== undefined && (typeof key !== 'string' || !key.trim() || key.length > 128)) {
+      throw new BadRequestException('无效的幂等键');
+    }
+    const resourceId = 'stage-direct-' + (key ? createHash('sha256').update(JSON.stringify([userId,key])).digest('hex') : randomUUID());
+    const id = 'stage-v2-' + resourceId;
+    const fingerprint = stageFingerprint(answers);
+    if (key) {
+      const cached = this.stageReplays?.get(id);
+      if (cached) {
+        if (cached.fingerprint !== fingerprint) throw new ConflictException('幂等键对应其他答案');
+        return cached.response;
+      }
+      const existing = this.learningSessionRepository.enabled ? await this.learningSessionRepository.loadOne(id,userId) : this.practiceSessions.get(id);
+      if (existing?.completed) {
+        const submitted = Object.entries(existing.answers).map(([questionId,answer]) => ({questionId,...answer}));
+        if (stageFingerprint(submitted) !== fingerprint) throw new ConflictException('幂等键对应其他答案');
+        return this.recoverStage(userId,id);
+      }
+    }
+    const questionIds = this.getStageAssessment(userId).questions.map(q => q.id);
+    if (answers.some(a => !questionIds.includes(a.questionId)) || new Set(answers.map(a => a.questionId)).size !== answers.length) {
+      throw new BadRequestException('阶段测评答案重复或不属于本次题集');
+    }
+    const session = await this.startPracticeSession(userId, { type: 'stage_assessment', questionIds, resourceId }, undefined, true);
+    const result = await this.submitPracticeSession(session.id, userId, { answers });
+    if (!result.workflowResult || !('adjustment' in result.workflowResult)) {
+      throw new ServiceUnavailableException({message:'交卷已保存，结果同步失败，请查看测评历史',sessionId:session.id,completed:true});
+    }
+    const response = { ...result.workflowResult, synchronizationWarnings: result.synchronizationWarnings };
+    if (key && !this.learningSessionRepository.enabled && !response.synchronizationWarnings.length) {
+      this.stageReplays.set(id,{fingerprint,response});
+    }
+    return response;
+  }
+
+  private async createStageAssessmentResult(userId: string, records: PracticeRecord[], session: PracticeSession) {
+    const metrics = stageMetrics(session.questionSnapshot, records);
+    const { score } = metrics;
+    if (score === null) throw new BadRequestException('评分依据不足');
     const reviewItems = records
       .filter((record) => !record.correct || record.mistakeReason !== null)
       .map((record) => {
@@ -4382,58 +4473,48 @@ export class StudyService implements OnModuleInit {
           analysis: question?.analysis,
         };
       });
-    const weakPointTitles = [...new Set(reviewItems.map((item) => item.knowledgePointTitle))].slice(0, 3);
-    const adjustment = await this.applyStageAssessmentAdjustment(userId, score, weakPointTitles);
-
-    const result = {
-      id: `stage-result-${Date.now()}`,
-      userId,
-      submittedAt: new Date().toISOString(),
-      totalQuestions: records.length,
-      correctCount,
-      score,
-      adjustment,
-      reviewItems,
-      nextActions: [
-        adjustment.message,
-        score >= 80 ? '进入真题限时训练，保持每 2-3 天一次阶段复测。' : '先复盘本次错题，再补 1 组同知识点专项练习。',
-        weakPointTitles.length ? `优先复习：${weakPointTitles.join('、')}` : '本次正确率较好，建议增加限时速度训练。',
-      ],
-    };
-
-    this.stageAssessmentResults.push(result);
-    return result;
-  }
-
-  private async applyStageAssessmentAdjustment(userId: string, score: number, weakPointTitles: string[]) {
-    const student = this.getStudent(userId);
-    const previousStage = student.stage ?? '强化';
+    await this.refreshStageProfile(userId);
+    let previousStage = this.getStudent(userId).stage ?? '强化';
     const nextStage: StudyStage = score < 60 ? '基础' : score >= 80 ? '冲刺' : '强化';
     const profile = this.diagnosticProfilesByUser.get(userId);
-    if (profile) {
-      const remainingDays = score < 60
-        ? Math.max(profile.remainingDays + 7, 14)
-        : score >= 80
-          ? Math.max(profile.remainingDays - 3, 1)
-          : profile.remainingDays;
-      const updatedProfile = { ...profile, stage: nextStage, remainingDays };
-      await this.learningProfileRepository.save(userId, updatedProfile);
-      this.diagnosticProfilesByUser.set(userId, updatedProfile);
+    const eventKey = stageDayKey(session);
+    let applied = false;
+    let reason: string | null = !eligibleStageSession(session.id) ? 'legacy_session'
+      : metrics.qualification === 'partial' ? 'partial' : !profile ? 'missing_profile' : null;
+    if (!reason && profile) {
+      if (this.prisma && this.learningSessionRepository.enabled) {
+        const outcome = await this.prisma.$transaction(tx => applyReservedStage(tx, session, nextStage));
+        applied = outcome.applied;
+        reason = outcome.reason;
+        await this.refreshStageProfile(userId);
+        previousStage = (outcome.previousStage as StudyStage | undefined) ?? this.getStudent(userId).stage ?? previousStage;
+      } else {
+        const winner = this.stageAssessmentResults.find(r => r.userId === userId && r.eventKey === eventKey);
+        applied = !winner || winner.id === 'stage-result-' + session.id;
+        if (applied) this.diagnosticProfilesByUser.set(userId, { ...profile, stage: nextStage });
+        else reason = 'already_applied_today';
+      }
     }
-
-    const adjustedPlan = this.generatePlan(userId);
-
-    return {
-      previousStage,
-      stage: nextStage,
-      planPhase: adjustedPlan.phase,
+    const message = applied ? '已根据完整测评调整学习阶段。'
+      : reason === 'legacy_session' ? '旧测评题集无法核实，仅供复盘。'
+      : reason === 'partial' ? '未完成测评，不判断阶段。'
+      : reason === 'superseded' ? '已有更新的测评结果，本次仅供复盘。'
+      : reason === 'missing_profile' ? '尚无诊断档案，未调整阶段。' : '今日首次完整测评已占用调整资格，本次仅供复盘。';
+    const adjustment = {
+      applied, reason, previousStage, stage: applied ? nextStage : previousStage,
+      planPhase: this.generatePlan(userId).phase,
       scoreBand: score < 60 ? 'needs_foundation' : score >= 80 ? 'ready_for_sprint' : 'continue_strengthening',
-      message: score < 60
-        ? `阶段测评低于 60 分，系统已延长基础补强，并优先安排 ${weakPointTitles[0] ?? '薄弱章节'}。`
-        : score >= 80
-          ? '阶段测评达到 80 分以上，系统已切换到冲刺训练，增加真题和限时任务。'
-          : '阶段测评处于强化区间，系统会继续安排专项突破和错题回炉。',
+      message,
     };
+    const result = {
+      id: 'stage-result-' + session.id, userId, submittedAt: session.lastActiveAt,
+      ...metrics, score, adjustment, reviewItems,
+      nextActions: [message, reviewItems.length ? '先复盘本次错题。' : '继续完成专项练习。'],
+    };
+    if (!this.stageAssessmentResults.some(r => r.id === result.id)) {
+      this.stageAssessmentResults.push({ ...result, eventKey: applied ? eventKey : null });
+    }
+    return result;
   }
 
   async createTutorReply(input: {
@@ -5152,7 +5233,7 @@ export class StudyService implements OnModuleInit {
     type: 'practice_set' | 'stage_assessment' | 'paper';
     questionIds: string[];
     resourceId?: string;
-  }, actor?: PaperActor) {
+  }, actor?: PaperActor, directStage = false) {
     const effectiveActor = this.normalizePaperActor(actor, userId);
     effectiveActor.id = userId;
     const execute = async () => {
@@ -5161,6 +5242,12 @@ export class StudyService implements OnModuleInit {
         throw new BadRequestException('A session requires a non-empty list of unique questions');
       }
 
+      if (input.type === 'stage_assessment') {
+        const expected = this.getStageAssessment(userId).questions.map(q => q.id);
+        if (!expected.length || expected.length !== questionIds.length || expected.some(id => !questionIds.includes(id))) {
+          throw new BadRequestException('请使用服务端生成的完整阶段测评题集，且至少包含一道客观题');
+        }
+      }
       // A real Paper binding is determined by the persisted/loaded Paper row,
       // regardless of the client-declared session type. A `paper-*` id that
       // does not exist cannot silently fall back to an independent session.
@@ -5186,12 +5273,16 @@ export class StudyService implements OnModuleInit {
         session.userId === userId
         && !session.completed
         && session.type === input.type
+        && (input.type !== 'stage_assessment' || eligibleStageSession(session.id))
         && session.resourceId === input.resourceId
         && sameStringArray(session.questionIds, questionIds),
       );
       if (existing) return await this.sessionView(existing);
 
-      const id = `session-${randomUUID()}`;
+      const id = input.type === 'stage_assessment'
+        ? 'stage-v2-' + (directStage ? input.resourceId : randomUUID())
+        : `session-${randomUUID()}`;
+      if (directStage && this.practiceSessions.has(id)) throw new BadRequestException('Session has already been submitted');
       const now = Date.now();
       const session: PracticeSession = {
         id,
@@ -5210,8 +5301,9 @@ export class StudyService implements OnModuleInit {
         lastResumeAt: now,
         completed: false,
       };
+      if (directStage) await this.learningSessionRepository.createStage(session);
+      else await this.learningSessionRepository.save(session);
       this.practiceSessions.set(id, session);
-      await this.learningSessionRepository.save(session);
       return await this.sessionView(session);
     };
     if (!input.resourceId) return execute();
@@ -5388,6 +5480,9 @@ export class StudyService implements OnModuleInit {
       const objectiveQuestionIds = submittedSession.questionIds.filter((questionId) =>
         isObjectiveQuestionType(snapshotQuestions.get(questionId)?.type),
       );
+      if (session.type === 'stage_assessment' && !objectiveQuestionIds.length) {
+        throw new BadRequestException('客观题不足，请重新生成阶段测评');
+      }
       const records = finalAnswers.map((answer) =>
         this.buildPracticeRecord({
           userId,
@@ -5407,8 +5502,8 @@ export class StudyService implements OnModuleInit {
           questionSnapshot: snapshotQuestions.get(answer.questionId),
         }),
       );
-      const reportedTotalQuestions = submittedSession.type === 'paper' ? submittedSession.questionIds.length : records.length;
-      const objectiveQuestionCount = submittedSession.type === 'paper'
+      const reportedTotalQuestions = ['paper', 'stage_assessment'].includes(submittedSession.type) ? submittedSession.questionIds.length : records.length;
+      const objectiveQuestionCount = ['paper', 'stage_assessment'].includes(submittedSession.type)
         ? objectiveQuestionIds.length
         : records.filter((record) => (record.gradingMode != null
           ? isObjectiveGradablePractice(record)
@@ -5420,10 +5515,26 @@ export class StudyService implements OnModuleInit {
         snapshotQuestionTypes,
       );
 
+      const stageSchedules: ReviewSchedule[] = [];
+      const isStage = submittedSession.type === 'stage_assessment';
       const committed = await this.learningSessionRepository.commitSubmission(
         submittedSession,
         records,
         async (tx) => {
+          if (isStage) {
+            await reserveStageDay(tx, submittedSession, records);
+            await tx.userEvent.create({data:{userId,eventKey:'STAGE_RESULT:' + sessionId,
+              type:'STAGE_SYNC_PENDING',payload:{sessionId}}});
+            for (const record of records) {
+              // Count activity once without letting ordinary task completion alter tomorrow's plan.
+              const task = this.findTodayPracticeTask(userId,record.knowledgePointId);
+              if (task) await this.learningProgressRepository.incrementStudyTaskProgress({
+                userId,taskId:task.id,completedQuestionIncrement:1,correctIncrement:record.correct ? 1 : 0,
+                minutesIncrement:Math.max(1,Math.round(record.timeSpentSec/60)),
+              },tx);
+              if (!record.correct) stageSchedules.push(await this.persistReviewScheduleForWrongRecord(record,tx));
+            }
+          }
           await this.scoreCenterService?.applyAttempts(userId, records, tx);
           if (submittedSession.type === 'transfer_probe' && submittedSession.actionId) {
             await this.recordTransferProbeEvidence(tx, userId, submittedSession.actionId, records, snapshotQuestions);
@@ -5447,14 +5558,20 @@ export class StudyService implements OnModuleInit {
       Object.assign(session, submittedSession);
       this.practiceSessions.set(sessionId, session);
       this.records.push(...records);
-      await this.refreshNodeMasteryCache(userId);
-      for (const record of records) {
-        await this.applyPracticeProgressToTasks(userId, record);
+      const synchronizationWarnings: string[] = [];
+      if (isStage) {
+        for (const schedule of stageSchedules) this.commitReviewScheduleMemory(schedule);
+        try { await this.refreshNodeMasteryCache(userId); }
+        catch { synchronizationWarnings.push('mastery_cache'); }
+      } else {
+        await this.refreshNodeMasteryCache(userId);
+        for (const record of records) {
+          await this.applyPracticeProgressToTasks(userId, record);
+        }
       }
       await this.trackUserEvent(userId, 'session.submit', { sessionId, type: session.type });
-      const synchronizationWarnings: string[] = [];
       for (const record of records) {
-        if (!record.correct) {
+        if (!record.correct && (!isStage || !this.learningSessionRepository.enabled)) {
           try {
             await this.ensureReviewSchedule(record);
           } catch (error) {
@@ -5472,7 +5589,7 @@ export class StudyService implements OnModuleInit {
         workflowResult = session.type === 'practice_set' && session.resourceId
           ? this.createPracticeSetResult(session.resourceId, userId, records)
           : session.type === 'stage_assessment'
-            ? await this.createStageAssessmentResult(userId, records)
+            ? await this.synchronizeStage(userId, submittedSession, records)
             : undefined;
       } catch (error) {
         this.logger.error(
@@ -5494,11 +5611,8 @@ export class StudyService implements OnModuleInit {
         }
       }
 
-      if (session.type === 'stage_assessment') {
-        await this.triggerLearningLoop(userId, {
-          triggerType: 'stage_assessment',
-          sourceId: sessionId,
-        });
+      if (isStage && workflowResult && 'synchronizationWarnings' in workflowResult) {
+        synchronizationWarnings.push(...workflowResult.synchronizationWarnings);
       }
 
       const correctCount = objectiveAccuracy.objectiveCorrectCount;
@@ -6453,4 +6567,15 @@ export function resolveYearPaperRequest(input: {
     return { error: '真题套卷为整卷结构，请使用模拟卷类型（不要与专项卷混用）' };
   }
   return { year: input.year };
+}
+
+
+type StageAnswer = {questionId:string; selectedAnswer:string; timeSpentSec:number;
+  selfScore?:number; maxScore?:number; confidence?:'确定'|'不确定'|'完全不会'; usedHint?:boolean;
+  answerModified?:boolean; gradingMode?:string};
+type StageResponse = Awaited<ReturnType<StudyService['createStageAssessmentResult']>> & { synchronizationWarnings: string[] };
+
+function stageFingerprint(answers: StageAnswer[]) {
+  return JSON.stringify(answers.map(a => [a.questionId,a.selectedAnswer,a.timeSpentSec,a.selfScore,a.maxScore,
+    a.confidence,a.usedHint,a.answerModified,a.gradingMode]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))));
 }

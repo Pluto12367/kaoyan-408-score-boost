@@ -68,6 +68,8 @@ async function loadStageAssessmentPanel() {
     './studentActionDestination': destination,
   });
   return compileModule('apps/web/src/features/assessment/StageAssessmentPanel.tsx', {
+    react: { useState: initial => [initial, () => {}], useEffect: () => {} },
+    '../../api/endpoints/dashboard': { fetchStageHistory: async () => [] },
     'react/jsx-runtime': createJsxRuntime(),
     'lucide-react': { ClipboardCheck: 'ClipboardCheck', RefreshCw: 'RefreshCw' },
     '../student/actions/adapters/assessmentActionAdapter': assessmentActions,

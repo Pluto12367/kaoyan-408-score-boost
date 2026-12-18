@@ -1594,10 +1594,13 @@ function Workspace({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 const practiceResult = result.workflowResult as PracticeSetResult;
                 setPracticeSetResult(practiceResult);
                 setPracticeStatus(`专项练习完成：正确率 ${practiceResult.accuracyRate}%，练习记录和错题本已更新。`);
+              } else if (completedType === 'stage_assessment' && !result.workflowResult) {
+                setStageResult(null);
+                setAssessmentStatus('已交卷，测评结果同步失败，请在测评历史中重试同步。');
               } else if (completedType === 'stage_assessment' && result.workflowResult) {
                 const assessmentResult = result.workflowResult as StageAssessmentResult;
                 setStageResult(assessmentResult);
-                setAssessmentStatus(`阶段测评完成：${assessmentResult.score} 分，需复盘 ${assessmentResult.reviewItems.length} 处。`);
+                setAssessmentStatus(result.synchronizationWarnings?.length ? `已交卷，部分同步失败：${result.synchronizationWarnings.join("、")}，请在测评历史中查看同步状态。` : `阶段测评完成：${assessmentResult.score} 分，需复盘 ${assessmentResult.reviewItems.length} 处。`);
               }
               if (completedType !== 'paper') {
                 setReasonQueue(result.records

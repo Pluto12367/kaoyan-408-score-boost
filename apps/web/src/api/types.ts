@@ -176,12 +176,20 @@ export interface StageAssessmentResult {
   totalQuestions: number;
   correctCount: number;
   score: number;
+  answeredCount?: number;
+  unansweredCount?: number;
+  selfAssessedCount?: number;
+  answeredAccuracyRate?: number | null;
+  completionRate?: number;
+  qualification?: 'partial' | 'complete';
   objectiveQuestionCount?: number;
   objectiveCorrectCount?: number;
   objectiveAccuracyRate?: number | null;
   objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
   objectiveAccuracyReason?: string | null;
   adjustment: {
+    applied?: boolean;
+    reason?: string | null;
     previousStage: string;
     stage: string;
     planPhase: string;

@@ -403,11 +403,14 @@ async function runJourney() {
     assert.ok(stageResult.adjustment?.stage, 'the assessment produced a stage decision');
     assert.ok(stageResult.adjustment?.message, 'and a student-facing explanation');
     const profileAfter = await prisma.user.findUnique({ where: { id: ids.student }, select: { remainingDays: true, studyStage: true } });
-    assert.ok(profileAfter.remainingDays > profileBefore.remainingDays,
-      `sub-60 assessment extends the foundation window (remainingDays ${profileBefore.remainingDays} → ${profileAfter.remainingDays})`);
-    record('Day7-assessment', `stage assessment: score=0 → stage=${stageResult.adjustment.stage}, remainingDays ${profileBefore.remainingDays}→${profileAfter.remainingDays} (assessment changed the plan inputs)`);
+    assert.equal(profileAfter.remainingDays, profileBefore.remainingDays);
+    if (stageQuestions.length > 3) {
+      assert.equal(stageResult.adjustment.applied, false);
+      assert.equal(profileAfter.studyStage, profileBefore.studyStage);
+    }
+    record('Day7-assessment', 'stage score=0, remaining days unchanged');
     const planAfterAssessment = await getJson(`${apiUrl}/today/plan`, ids.studentHeaders);
-    record('Day7-plan', `plan regenerated along the adjusted profile (today tasks=${(planAfterAssessment?.priorityTasks ?? []).length})`);
+    record('Day7-plan', `plan available after assessment (today tasks=${(planAfterAssessment?.priorityTasks ?? []).length})`);
   } else {
     record('Day7-assessment', 'NO_CONTENT: stage assessment selector returned no questions for this account (honest content/threshold gap, not fabricated)');
   }

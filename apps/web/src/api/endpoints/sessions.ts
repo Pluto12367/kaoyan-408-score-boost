@@ -58,6 +58,7 @@ export interface SessionSubmitResult {
   objectiveAccuracyStatus?: 'ready' | 'insufficient_data';
   objectiveAccuracyReason?: string | null;
   totalActiveMs: number;
+  synchronizationWarnings?: string[];
   workflowResult?: PracticeSetResult | StageAssessmentResult;
   records: Array<{ questionId: string; correct: boolean; mistakeReason: MistakeReason | null; timeSpentSec: number; gradingMode?: string; selfScore?: number; maxScore?: number; confidence?: ConfidenceLevel; usedHint?: boolean; answerModified?: boolean }>;
 }

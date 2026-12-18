@@ -377,3 +377,17 @@ export async function fetchTeacherClassAnalytics() {
   if (!response.ok) throw new Error(`Teacher class analytics request failed with ${response.status}`);
   return response.json();
 }
+
+export async function fetchStageHistory(): Promise<Array<{id: string; submittedAt: string | null; score: number | null; synchronizationPending?: boolean; answeredCount?: number; totalQuestions?: number}>> {
+  const response = await fetchWithAuth(`${API_BASE_URL}/assessments/stage/history`);
+  if (!response.ok) throw new Error('测评历史加载失败（' + response.status + '）');
+  return response.json();
+}
+
+export async function recoverStageResult(sessionId: string) {
+  const response = await fetchWithAuth(`${API_BASE_URL}/assessments/stage/${encodeURIComponent(sessionId)}/recover`, {method:'POST'});
+  if (!response.ok) throw new Error('测评同步未完成，请稍后重试。');
+  const result = await response.json();
+  if (result.synchronizationWarnings?.length) throw new Error('测评结果已保存，学习计划仍待同步。');
+  return result as import('../types').StageAssessmentResult;
+}

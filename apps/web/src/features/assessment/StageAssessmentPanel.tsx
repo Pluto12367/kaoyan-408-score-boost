@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { fetchStageHistory, recoverStageResult } from '../../api/endpoints/dashboard';
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import type { StageAssessment, StageAssessmentResult } from '../../api';
 import type { RoleSection } from '../../layouts/RoleNavigation';
@@ -29,6 +31,8 @@ const resultActions: Array<{
 ];
 
 function buildAssessmentVerdict(result: StageAssessmentResult, expected: number) {
+  if (result.adjustment.applied === false) return result.adjustment.message;
+  if (result.adjustment.applied) return '本次完整测评已用于判断学习阶段。';
   if (result.totalQuestions < expected) return '本次为部分作答，仅展示已答题表现，暂不判断阶段。';
   if (result.totalQuestions < 3) return '题量较少，仅供本次复盘，暂不判断阶段。';
   if (result.score >= 85) return '当前阶段基本达标，可以进入下一轮巩固。';
@@ -43,6 +47,30 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
   );
   const assessmentId = assessmentReviewAction?.context.assessmentId ?? result?.id ?? null;
   const assessmentActionByType = new Map(assessmentActions.map((action) => [action.type, action]));
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof fetchStageHistory>>>([]);
+  const [error, setError] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function recover(id: string) {
+    setRetrying(true);
+    setNotice('');
+    try {
+      const restored = await recoverStageResult(id);
+      setNotice('同步完成。' + restored.adjustment.message);
+      setRefresh(n => n + 1);
+    } catch (failure) {
+      setNotice(failure instanceof Error ? failure.message : '同步失败，请稍后重试。');
+    } finally { setRetrying(false); }
+  }
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setHistory([]);
+    setError('');
+    fetchStageHistory().then(rows => { if (active) setHistory(rows); })
+      .catch(() => { if (active) setError('测评历史加载失败'); });
+    return () => { active = false; };
+  }, [assessment.userId, result?.id, refresh, status]);
   const hasQuestions = assessment.questions.length > 0;
 
   return (
@@ -75,7 +103,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
         </div>
       ) : null}
       {!result && !hasQuestions ? (
-        <p className="task-status">先生成阶段测评，再开始作答。</p>
+        <p className="task-status">可用客观题不足，暂时无法生成阶段测评。</p>
       ) : null}
       {result ? (
         <div
@@ -84,6 +112,13 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
           data-assessment-action-types={assessmentActions.map((action) => action.type).join(' ')}
         >
           <strong>本次得分 {result.score} / 100</strong>
+          {result.answeredCount !== undefined && <p>
+            已答 {result.answeredCount}/{result.totalQuestions}，未答 {result.unansweredCount}，
+            完成率 {result.completionRate == null ? '暂无' : Math.round(result.completionRate * 100) + '%'}。
+            客观题答对 {result.correctCount}/{result.objectiveQuestionCount}，
+            已答客观题正确率 {result.answeredAccuracyRate == null ? '暂无' : Math.round(result.answeredAccuracyRate * 100) + '%'}。
+            自评 {result.selfAssessedCount} 题，不计入得分。
+          </p>}
           <div className="assessment-action-panel">
             <article>
               <span>测评结论</span>
@@ -91,7 +126,7 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
             </article>
             <article>
               <span>下一步行动</span>
-              <p>本次答对 {result.correctCount}/{result.totalQuestions} 题，需复盘 {result.reviewItems.length} 项。先把测评暴露的问题转成练习、复盘和报告证据。</p>
+              <p>需复盘 {result.reviewItems.length} 项。先把测评暴露的问题转成练习、复盘和报告证据。</p>
             </article>
             <div className="assessment-action-grid">
               {resultActions.map((action, index) => {
@@ -116,11 +151,23 @@ export function StageAssessmentPanel({ assessment, result, status, onSubmit, onG
             </div>
           </div>
           <p>{result.adjustment.message}</p>
-          <p>下一阶段：{result.adjustment.stage} / {result.adjustment.planPhase}</p>
+          {result.adjustment.applied !== false && <p>下一阶段：{result.adjustment.stage} / {result.adjustment.planPhase}</p>}
           <p>答对 {result.correctCount}/{result.totalQuestions} 题，复盘项 {result.reviewItems.length} 个。</p>
           <ul>{result.nextActions.map((action) => <li key={action}>{action}</li>)}</ul>
         </div>
       ) : null}
+      <details>
+        <summary>阶段测评历史（按当前客观题口径重算）</summary>
+        <button type="button" onClick={() => setRefresh(n => n + 1)}>刷新历史</button>
+        {error && <p role="alert">{error}，请重试。</p>}
+        {notice && <p role="status">{notice}</p>}
+        {history.map(row => <p key={row.id}>
+          {row.submittedAt && new Date(row.submittedAt).toLocaleString()} · {row.score === null ? '评分依据不足' : row.score + ' 分'}
+          {row.answeredCount !== undefined && ` · 已答 ${row.answeredCount}/${row.totalQuestions}`}
+          {row.synchronizationPending && <button type="button" disabled={retrying}
+            onClick={() => void recover(row.id)}>重试同步</button>}
+        </p>)}
+      </details>
     </section>
   );
 }

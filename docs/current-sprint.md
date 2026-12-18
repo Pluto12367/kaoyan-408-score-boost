@@ -1,5 +1,9 @@
 # Current Sprint
 
+## STUDY-TRUST-001 · PR-001（2026-12-18）
+
+R1–R4 七项审查问题已在工作区修复。构建、全量回归、双实例真实 PostgreSQL + HTTP 并发、故障重启恢复、浏览器重试及专项验证 PASS。PDF 工具用例 SKIPPED（缺 qpdf）。未提交、未部署。Owner 独立验收 UNVERIFIED。[复验报告](qa/2026-12-18/study-trust-001/09-PR-001-R1-R4.md)。
+
 ## UI-REDESIGN-001 视觉与交互重构（2026-12-17，Phase 1–3 完成；Owner 已选 C 方向；Phase 4 进行中）
 
 - 范围：前端视觉与交互重构（`apps/web` 样式与展示层），不涉及 Schema、API 契约、评分/掌握度语义、环境变量或生产配置；未提交、未 push、未部署。

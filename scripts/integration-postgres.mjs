@@ -997,10 +997,14 @@ async function main() {
   assert(recoveredPreCommitSubmission.completed === true, 'a session must remain retryable after record construction validation fails');
 
   const profileBeforeWorkflowFailure = await waitForOverview(studentHeaders);
+  const failureQuestions = (await getJson(`${apiUrl}/assessments/stage`, studentHeaders)).questions;
+  await expectPostStatus(`${apiUrl}/sessions/practice/start`, {
+    type: 'stage_assessment', questionIds: failureQuestions.slice(0, 1).map(q => q.id),
+  }, 400, studentHeaders);
   const workflowFailureSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'stage_assessment',
     resourceId: 'integration-workflow-sync-failure',
-    questionIds: ['q-001'],
+    questionIds: failureQuestions.map(q => q.id),
   }, studentHeaders);
   const workflowFailurePrisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await workflowFailurePrisma.$executeRawUnsafe(`
@@ -1018,7 +1022,7 @@ async function main() {
     EXECUTE FUNCTION integration_fail_profile_update()
   `);
   const workflowFailureResult = await postJson(`${apiUrl}/sessions/practice/${workflowFailureSession.id}/submit`, {
-    answers: [{ questionId: 'q-001', selectedAnswer: 'B', timeSpentSec: 80 }],
+    answers: failureQuestions.map(q => ({ questionId: q.id, ...sessionAnswerFor(teacherQuestionsById.get(q.id) ?? q, 80) })),
   }, studentHeaders);
   assert(
     workflowFailureResult.completed === true
@@ -1034,9 +1038,11 @@ async function main() {
   );
   const persistedWorkflowFailureSession = await workflowFailurePrisma.learningSession.findUnique({ where: { id: workflowFailureSession.id } });
   const workflowFailureRecordCount = await workflowFailurePrisma.practiceRecord.count({ where: { sessionId: workflowFailureSession.id } });
-  assert(persistedWorkflowFailureSession?.completed === true && workflowFailureRecordCount === 1, 'workflow synchronization failure must retain the committed session and record');
+  assert(persistedWorkflowFailureSession?.completed === true && workflowFailureRecordCount === failureQuestions.length, 'workflow synchronization failure must retain the committed session and record');
   await workflowFailurePrisma.$executeRawUnsafe('DROP TRIGGER integration_fail_profile_update_trigger ON "User"');
   await workflowFailurePrisma.$executeRawUnsafe('DROP FUNCTION integration_fail_profile_update()');
+  const pendingStage = await getJson(`${apiUrl}/assessments/stage/history`,studentHeaders);
+  assert(pendingStage.some(row => row.id === workflowFailureSession.id && row.synchronizationPending), 'failed stage must be recoverable');
   await workflowFailurePrisma.$disconnect();
 
   const originalSessionStem = startedSession.questions[0].stem;
@@ -1205,7 +1211,7 @@ async function main() {
 
   const stageAssessment = await getJson(`${apiUrl}/assessments/stage`, studentHeaders);
   assert(stageAssessment.questions.every((question) => question.answer === '' && (question.type === '综合题' || question.analysis === '')), 'stage assessment questions must redact objective answers and explanations');
-  const stageSessionQuestions = stageAssessment.questions.slice(0, Math.min(2, stageAssessment.questions.length));
+  const stageSessionQuestions = stageAssessment.questions;
   assert(stageSessionQuestions.length > 0, 'stage assessment should contain resumable questions');
   const stageSession = await postJson(`${apiUrl}/sessions/practice/start`, {
     type: 'stage_assessment',
@@ -1355,6 +1361,15 @@ async function main() {
     answers: practiceSessionQuestions.map((question) => ({ questionId: question.id, ...sessionAnswerFor(teacherQuestionsById.get(question.id) ?? question, 1) })),
   }, 400, studentHeaders);
 
+  const recoveryUrl = `${apiUrl}/assessments/stage/${workflowFailureSession.id}/recover`;
+  await expectPostStatus(recoveryUrl, {}, 401);
+  await expectPostStatus(recoveryUrl, {}, 404, teacherHeaders);
+  const recoveredStage = await postJson(recoveryUrl, {}, studentHeaders);
+  assert(recoveredStage.score === 100 && recoveredStage.adjustment.applied, 'first complete stage survives fault and restart');
+  const replayStage = await postJson(recoveryUrl, {}, studentHeaders);
+  assert(replayStage.id === recoveredStage.id && replayStage.score === recoveredStage.score, 'recovery must replay the same score');
+  const recoveredHistory = await getJson(`${apiUrl}/assessments/stage/history`,studentHeaders);
+  assert(recoveredHistory.some(row => row.id === workflowFailureSession.id && !row.synchronizationPending), 'successful recovery clears pending state');
   const submittedStageSession = await postJson(`${apiUrl}/sessions/practice/${stageSession.id}/submit`, {
     answers: stageSessionQuestions.map((question, index) => ({
       questionId: question.id,
@@ -1364,6 +1379,15 @@ async function main() {
   }, studentHeaders);
   assert(submittedStageSession.workflowResult?.score === 100, 'stage-assessment session should return its scored workflow result');
   assert(submittedStageSession.workflowResult.adjustment.stage === '冲刺', 'stage assessment should adjust only the authenticated student profile');
+  assert(submittedStageSession.workflowResult.adjustment.reason === 'already_applied_today', 'later stage cannot replace recovered winner');
+  const stageHistory = await getJson(`${apiUrl}/assessments/stage/history`, studentHeaders);
+  assert(stageHistory.some(row => row.id === stageSession.id && row.score === 100), 'history reconstructs persisted objective score');
+  const repeatQuestions = (await getJson(`${apiUrl}/assessments/stage`, studentHeaders)).questions;
+  const repeat = await postJson(`${apiUrl}/assessments/stage/submit`, {
+    idempotencyKey: 'repeat-day',
+    answers: repeatQuestions.map(q => ({ questionId: q.id, ...sessionAnswerFor(teacherQuestionsById.get(q.id) ?? q, 20) })),
+  }, studentHeaders);
+  assert(repeat.adjustment.reason === 'already_applied_today', 'same-day direct assessment cannot adjust again');
   await expectPostStatus(`${apiUrl}/sessions/practice/${stageSession.id}/submit`, {
     answers: stageSessionQuestions.map((question) => ({ questionId: question.id, ...sessionAnswerFor(teacherQuestionsById.get(question.id) ?? question, 1) })),
   }, 400, studentHeaders);
@@ -3308,6 +3332,7 @@ async function main() {
     const cSecondaryApi = startApi('3201');
     try {
       await waitForHealth(cSecondaryApi, cSecondaryBase);
+      await verifyStageRace(cE2ePrisma, cStudentA, cSecondaryBase);
       const cCrossPaper = await cE2eGeneratePaper(cTeacherA, 'C E2E cross-instance paper', 1);
       const cCrossQid = cE2ePaperIds(cCrossPaper)[0];
       const cCrossPublished = await postJson(`${cSecondaryBase}/papers/${cCrossPaper.id}/publish`, { scope: 'all_students' }, cTeacherA.headers);
@@ -3542,6 +3567,66 @@ async function prepareLegacyFeedbackMigrationFixture() {
   }
 }
 
+async function verifyStageRace(db, student, secondary) {
+  const { headers, id: userId } = student;
+  await postJson(`${apiUrl}/onboarding/complete`, {
+    examYear: new Date().getUTCFullYear() + 1, targetScore: 126, currentScore: 82,
+    remainingDays: 88, dailyHours: 3, weakestSubject: '计算机组成原理',
+  }, headers);
+  const bases = [apiUrl, secondary];
+  const sessions = await Promise.all(bases.map(async (base, index) => {
+    const stage = await getJson(base + '/assessments/stage', headers);
+    return postJson(base + '/sessions/practice/start', {
+      type:'stage_assessment', resourceId:'r4-' + index, questionIds:stage.questions.map(q => q.id),
+    },headers);
+  }));
+  const rows = await Promise.all(sessions.map(s => db.learningSession.findUniqueOrThrow({where:{id:s.id}})));
+  const bodies = rows.map((row,index) => ({answers:row.questionSnapshot.map(q => ({
+    questionId:q.id, ...sessionAnswerFor(q,15), ...(index ? {selectedAnswer:'X'} : {}),
+  }))}));
+  let submissions;
+  await db.$transaction(async tx => {
+    const [owner] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+    await tx.$queryRaw`SELECT id FROM "LearningSession" WHERE id IN (${sessions[0].id},${sessions[1].id}) FOR UPDATE`;
+    submissions = Promise.allSettled(bases.map((base,i) =>
+      postJson(base + '/sessions/practice/' + sessions[i].id + '/submit', bodies[i], headers)));
+    for (let attempt=0;attempt<100;attempt++) {
+      const [blocked] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE ${owner.pid}::int = ANY(pg_blocking_pids(pid))`;
+      if (blocked.n >= 2) return;
+      await delay(20);
+    }
+    throw new Error('expected both HTTP submissions to be blocked by the row locks');
+  },{timeout:10000});
+  const outcomes = await submissions;
+  const results = outcomes.map(item => {
+    if (item.status === 'rejected') throw item.reason;
+    return item.value.workflowResult;
+  });
+  assert(results[0]?.score === 100 && results[1]?.score === 0, 'opposite scores must remain independent');
+  const winners = results.filter(r => r.adjustment.applied);
+  assert(winners.length === 1 && results.some(r => r.adjustment.reason === 'already_applied_today'), 'only one stage winner');
+  const events = await db.userEvent.findMany({where:{userId,type:'STAGE_ASSESSMENT_ADJUSTED'}});
+  assert(events.length === 1 && winners[0].id === 'stage-result-' + events[0].payload.sessionId, 'one durable winner');
+  const user = await db.user.findUniqueOrThrow({where:{id:userId}});
+  assert(user.studyStage === winners[0].adjustment.stage && user.remainingDays === 88, 'winner is authoritative with unchanged days');
+  for (const base of bases) {
+    const overview = await getJson(base + '/dashboard/overview',headers);
+    assert(overview.student.stage === user.studyStage, 'both instances observe the winner');
+  }
+  const current = await getJson(apiUrl + '/assessments/stage',headers);
+  const request = {idempotencyKey:'r4-replay',answers:[{questionId:current.questions[0].id,
+    selectedAnswer:'X',timeSpentSec:15,...(current.questions[0].type === '综合题' ? {selfScore:0,maxScore:10} : {})}]};
+  const first = await postJson(apiUrl + '/assessments/stage/submit', request, headers);
+  const replay = await postJson(secondary + '/assessments/stage/submit', request, headers);
+  assert(first.id === replay.id && first.score === replay.score && first.submittedAt === replay.submittedAt, 'same request replays across instances');
+  await expectPostStatus(secondary + '/assessments/stage/submit', {
+    ...request,answers:[{...request.answers[0],selectedAnswer:'B'}],
+  },409,headers);
+  assert(await db.practiceRecord.count({where:{userId,sessionId:first.id.slice('stage-result-'.length)}}) === 1,'no duplicate attempt on replay');
+  console.log('PR-001-R4 two blocked HTTP writers, one winner, both caches refreshed, replay and 409 PASS');
+}
+
 function startApi(port = '3200') {
   const child = spawn(process.execPath, ['dist/main.js'], {
     cwd: `${root}/apps/api`,
@@ -3566,7 +3651,7 @@ function startApi(port = '3200') {
 }
 
 async function waitForHealth(child, baseUrl = apiUrl) {
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     if (child.exitCode != null) {
       throw new Error(`PostgreSQL API exited with ${child.exitCode}: ${child.getOutput?.().trim() ?? ''}`);

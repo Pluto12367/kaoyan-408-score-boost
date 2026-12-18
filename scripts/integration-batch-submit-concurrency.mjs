@@ -336,7 +336,7 @@ async function verifyAfterBoot() {
       timeSpentSec: 8,
     })),
   }, headers);
-  assert.ok(assessment.totalQuestions === 3, 'stage assessment accepted 3 answers');
+  assert.ok(assessment.answeredCount === 3, 'stage assessment accepted 3 answers');
   const masteryAfter = await prisma.userKnowledgeMastery.findUnique({
     where: { userId_knowledgeNodeId: { userId: studentId, knowledgeNodeId: ids.node } },
   });

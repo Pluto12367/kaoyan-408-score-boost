@@ -351,12 +351,27 @@ export class StudyController {
     return this.stageAssessmentQuery.getStageAssessmentCompat(this.resolveUserId(user, viewUserId));
   }
 
+  @Get('assessments/stage/history')
+  @UseGuards(RoleGuard)
+  @Roles('student', 'teacher', 'admin')
+  stageHistory(@CurrentUser() user: UserProfile, @Query('userId') viewUserId?: string) {
+    return this.studyService.stageHistory(this.resolveUserId(user, viewUserId));
+  }
+
+  @Post('assessments/stage/:sessionId/recover')
+  @UseGuards(RoleGuard)
+  @Roles('student', 'teacher', 'admin')
+  recoverStage(@CurrentUser() user: UserProfile, @Param('sessionId') sessionId: string) {
+    return this.studyService.recoverStage(user.id, sessionId);
+  }
+
   @Post('assessments/stage/submit')
   @UseGuards(RoleGuard)
   @Roles('student', 'teacher', 'admin')
   submitStageAssessment(
     @CurrentUser() user: UserProfile,
     @Body() input: {
+      idempotencyKey?: string;
       answers?: Array<{ questionId: string; selectedAnswer: string; timeSpentSec: number }>;
     },
   ) {

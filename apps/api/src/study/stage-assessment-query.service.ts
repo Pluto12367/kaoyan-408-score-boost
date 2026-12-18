@@ -19,6 +19,7 @@ export class StageAssessmentQueryService {
 
   async getStageAssessmentCompat(userId: string, asOf: Date = new Date()): Promise<LegacyStageAssessmentDto> {
     if (this.legacy) {
+      await this.legacy.refreshStageProfile?.(userId);
       return this.legacy.getStageAssessment(userId) as unknown as LegacyStageAssessmentDto;
     }
     const snapshot = await this.projection.getSnapshot(userId, asOf);

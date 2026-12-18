@@ -22,7 +22,18 @@ function methodBody(signature) {
   return rest.slice(0, end);
 }
 
-const BATCH_METHODS = ['async submitPaper(', 'async submitPracticeSet(', 'async submitStageAssessment('];
+const BATCH_METHODS = ['async submitPaper(', 'async submitPracticeSet('];
+
+test('阶段测评直接提交只走一次会话事务，禁止并发或额外写练习记录', () => {
+  const body = methodBody('async submitStageAssessment(');
+  assert.doesNotMatch(body, /Promise\.all|createPracticeRecord/);
+  assert.equal(body.split('await this.submitPracticeSession(').length, 2);
+  assert.match(body, /submitPracticeSession\(session.id, userId, \{ answers \}\)/);
+  const session = methodBody('async submitPracticeSession(');
+  assert.match(session, /finalAnswers\.map/);
+  assert.match(session, /this\.buildPracticeRecord/);
+  assert.equal(session.split('await this.learningSessionRepository.commitSubmission(').length, 2);
+});
 
 for (const signature of BATCH_METHODS) {
   test(`${signature} 逐题顺序提交，禁止 Promise.all 并发 createPracticeRecord`, () => {
